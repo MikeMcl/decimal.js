@@ -68,7 +68,22 @@ T('toNearest', function () {
   t('-0', -1, -3);
   t('3', 1.5, -3, 0);
   t('-0', -1.5, -3, 1);
-  t('-3', -1.5, -3, 2);
+  t('-0', -1.5, -3, 2);
+
+  // #287 The sign of the step must not affect the rounding direction.
+  t('9', '9.499', '-0.5', 3);
+  t('1.5', '1.39', '-0.25', 2);
+  t('-520', -524, -20, 2);
+  t('9.5', '9.25', '-0.5', 7);
+  t('9', '9.25', '-0.5', 8);
+
+  [1.5, -1.5, 9.25, -9.25, 524, -524].forEach(function (n) {
+    [0.5, 3, 20].forEach(function (v) {
+      for (var rm = 0; rm < 9; rm++) {
+        t(new Decimal(n).toNearest(v, rm).valueOf(), n, -v, rm);
+      }
+    });
+  });
 
   t('123', 123.456);
   t('123', 123.456, 1);

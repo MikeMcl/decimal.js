@@ -2188,6 +2188,11 @@
 
     // If y is not zero, calculate the nearest multiple of y to x.
     if (y.d[0]) {
+
+      // The multiples of y are the same as the multiples of abs(y), so ignore the sign of y to
+      // prevent it from reversing the direction of directional rounding modes.
+      y.s = 1;
+
       external = false;
       x = divide(x, y, 0, rm, 1).times(y);
       external = true;
