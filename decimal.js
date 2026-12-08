@@ -2058,7 +2058,7 @@
    *
    */
   P.toFraction = function (maxD) {
-    var d, d0, d1, d2, e, k, n, n0, n1, pr, q, r,
+    var d, d0, d1, d2, e, k, n, n0, n1, pr, q, r, xn, xden,
       x = this,
       xd = x.d,
       Ctor = x.constructor;
@@ -2085,8 +2085,10 @@
 
     external = false;
     n = new Ctor(digitsToString(xd));
+    xn = n;
+    xden = d;
     pr = Ctor.precision;
-    Ctor.precision = e = xd.length * LOG_BASE * 2;
+    Ctor.precision = e = Math.max(xd.length * LOG_BASE * 2, e + 1);
 
     for (;;)  {
       q = divide(n, d, 0, 1, 1);
@@ -2099,17 +2101,21 @@
       n0 = d2;
       d2 = d;
       d = n.minus(q.times(d2));
+      if (d.isZero()) break;
       n = d2;
     }
 
     d2 = divide(maxD.minus(d0), d1, 0, 1, 1);
     n0 = n0.plus(d2.times(n1));
     d0 = d0.plus(d2.times(d1));
-    n0.s = n1.s = x.s;
-
-    // Determine which fraction is closer to x, n0/d0 or n1/d1?
-    r = divide(n1, d1, e, 1).minus(x).abs().cmp(divide(n0, d0, e, 1).minus(x).abs()) < 1
+    // Determine which fraction is closer to x, n0/d0 or n1/d1, by exact comparison
+    // using cross-multiplication: |n1/d1 - xn/xden| <= |n0/d0 - xn/xden| is equivalent
+    // to |n1*xden - xn*d1| * d0 <= |n0*xden - xn*d0| * d1.
+    r = n1.times(xden).minus(xn.times(d1)).abs().times(d0)
+        .cmp(n0.times(xden).minus(xn.times(d0)).abs().times(d1)) < 1
         ? [n1, d1] : [n0, d0];
+
+    r[0].s = x.s;
 
     Ctor.precision = pr;
     external = true;

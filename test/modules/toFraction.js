@@ -204,6 +204,26 @@ T('toFraction', function () {
   t('2469,20', '123.45', new Decimal('123e399'));
   t('2469,20', '123.45', new Decimal('123'));
 
+  // Regression tests: the exact fraction for tiny values, and the closest fraction when the
+  // maximum denominator is close to the exact denominator.
+  var f = new Decimal('0.999999999999999999999999e-70').toFraction();
+  T.assertEqualDecimal(new Decimal('999999999999999999999999'), f[0]);
+  T.assertEqualDecimal(new Decimal('1e94'), f[1]);
+
+  t('50,561797752809', '0.000000000089', '999999999999');
+
+  // Regression tests: ROUND_FLOOR.
+  Decimal.set({ rounding: 3 });
+  t('0,1', '0');
+  t('0,1', '-0');
+  t('1,2', '0.5');
+  t('1,2', '0.5', 100);
+  t('-1,2', '-0.5');
+  t('3,1', '3');
+  t('15432,125', '123.456');
+  t('8395,68', '123.456', 100);
+  Decimal.set({ rounding: 4 });
+
   tx(function () {new Decimal('123.45').toFraction('')}, ".toFraction('')");
   tx(function () {new Decimal('123.45').toFraction(' ')}, ".toFraction(' ')");
   tx(function () {new Decimal('123.45').toFraction('\t')}, ".toFraction('\t')");
