@@ -3605,7 +3605,7 @@
    * Parse the value of a new Decimal `x` from a string `str`, which is not a decimal value.
    */
   function parseOther(x, str) {
-    var base, Ctor, divisor, i, isFloat, len, p, xd, xe;
+    var base, bits, Ctor, estimate, i, n, power, xd, xe;
 
     if (str.indexOf('_') > -1) {
       str = str.replace(/(\d)_(?=\d)/g, '$1');
@@ -3632,50 +3632,60 @@
     i = str.search(/p/i);
 
     if (i > 0) {
-      p = +str.slice(i + 1);
+      power = +str.slice(i + 1);
       str = str.substring(2, i);
     } else {
+      power = 0;
       str = str.slice(2);
     }
 
-    // Convert `str` as an integer then divide the result by `base` raised to a power such that the
-    // fraction part will be restored.
+    // Remove the radix point and account for it in the power of two.
+    bits = base === 16 ? 4 : base === 8 ? 3 : 1;
     i = str.indexOf('.');
-    isFloat = i >= 0;
-    Ctor = x.constructor;
-
-    if (isFloat) {
+    if (i >= 0) {
+      power -= (str.length - i - 1) * bits;
       str = str.replace('.', '');
-      len = str.length;
-      i = len - i;
-
-      // log[10](16) = 1.2041... , log[10](88) = 1.9444....
-      divisor = intPow(Ctor, new Ctor(base), i, i * 2);
     }
 
+    // Cancel trailing radix factors before computing a negative power.
+    if (power < 0) {
+      i = str.length;
+      n = mathfloor(-power / bits);
+      while (i > 1 && n > 0 && str.charCodeAt(i - 1) === 48) {
+        i--;
+        n--;
+      }
+      power += (str.length - i) * bits;
+      str = str.slice(0, i);
+    }
+
+    Ctor = x.constructor;
     xd = convertBase(str, base, BASE);
     xe = xd.length - 1;
-
-    // Remove trailing zeros.
     for (i = xe; xd[i] === 0; --i) xd.pop();
     if (i < 0) return new Ctor(x.s * 0);
     x.e = getBase10Exponent(xd, xe);
     x.d = xd;
-    external = false;
 
-    // At what precision to perform the division to ensure exact conversion?
-    // maxDecimalIntegerPartDigitCount = ceil(log[10](b) * otherBaseIntegerPartDigitCount)
-    // log[10](2) = 0.30103, log[10](8) = 0.90309, log[10](16) = 1.20412
-    // E.g. ceil(1.2 * 3) = 4, so up to 4 decimal digits are needed to represent 3 hex int digits.
-    // maxDecimalFractionPartDigitCount = {Hex:4|Oct:3|Bin:1} * otherBaseFractionPartDigitCount
-    // Therefore using 4 * the number of digits of str will always be enough.
-    if (isFloat) x = divide(x, divisor, len * 4);
+    if (power) {
+      // Rule out values well outside the exponent range before building a power.
+      // Leave a margin for the estimate and check the exact exponent below.
+      estimate = x.e + power * 0.3010299956639812;
+      if (estimate > Ctor.maxE + 8) return new Ctor(x.s * Infinity);
+      if (estimate < Ctor.minE - 8) return new Ctor(x.s * 0);
 
-    // Multiply by the binary exponent part if present.
-    if (p) x = x.times(Math.abs(p) < 54 ? mathpow(2, p) : Decimal.pow(2, p));
-    external = true;
+      // Both 2^n and 5^n have at most n + 1 decimal digits.
+      // For negative powers use 2^-n = 5^n * 10^-n.
+      n = Math.abs(power);
+      external = false;
+      xd = intPow(Ctor, new Ctor(power < 0 ? 5 : 2), n, n + 1);
+      external = false;
+      x = x.times(xd);
+      if (power < 0) x = x.times(new Ctor('1e-' + n));
+      external = true;
+    }
 
-    return x;
+    return finalise(x);
   }
 
 

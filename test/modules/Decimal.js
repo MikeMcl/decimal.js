@@ -300,4 +300,32 @@ T('Decimal', function () {
   tx(function () {new Decimal('9.99--')}, "'9.99--'");
   tx(function () {new Decimal('9.99++')}, "'9.99++'");
   tx(function () {new Decimal('0 0')}, "'0 0'");
+  // Power-of-two exponents must be applied exactly during construction,
+  // independently of the precision settings of the original and cloned constructors.
+  var savedPrecision = Decimal.precision,
+    D = Decimal.clone({precision: 40});
+
+  try {
+    [10, 20, 40].forEach(function (precision) {
+      Decimal.set({precision: precision});
+      ['0b1', '0o1', '0x1'].forEach(function (mantissa) {
+        T.assertEqual('1267650600228229401496703205376', new D(mantissa + 'p100').toFixed());
+        T.assertEqual('0.000000000931322574615478515625', new D(mantissa + 'p-30').toFixed());
+      });
+    });
+
+    T.assertEqual('1901475900342344102245054808064', new D('0x1.8p100').toFixed());
+    T.assertEqual('1', new D('0x0.01p8').toFixed());
+    T.assertEqual('1', new D('0x1' + Array(257).join('0') + 'p-1024').toFixed());
+    T.assertEqual('2', new D('0x1.' + Array(257).join('0') + 'p1').toFixed());
+
+    D.set({precision: 1, maxE: 1, minE: -1});
+    T.assertEqual('12', new D('0x1.8p3').toFixed());
+    T.assertEqual('0.75', new D('0x1.8p-1').toFixed());
+    T.assertEqual('Infinity', new D('0x1p1000').toFixed());
+    T.assertEqual('-0', new D('-0x1p-1000').valueOf());
+  } finally {
+    Decimal.set({precision: savedPrecision});
+  }
+
 });
