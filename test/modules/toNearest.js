@@ -68,7 +68,28 @@ T('toNearest', function () {
   t('-0', -1, -3);
   t('3', 1.5, -3, 0);
   t('-0', -1.5, -3, 1);
-  t('-3', -1.5, -3, 2);
+  t('-0', -1.5, -3, 2);
+
+  t('9', '9.499', '-0.5', Decimal.ROUND_FLOOR);
+  t('1.5', '1.39', '-0.25', Decimal.ROUND_CEIL);
+  t('-520', -524, -20, Decimal.ROUND_CEIL);
+  t('9.5', '9.25', '-0.5', Decimal.ROUND_HALF_CEIL);
+  t('9', '9.25', '-0.5', Decimal.ROUND_HALF_FLOOR);
+
+  // A step and its negation describe the same set of multiples in every rounding mode.
+  ['0', '-0', '1.25', '-1.25', '1.39', '-1.39', '1.5', '-1.5'].forEach(function (n) {
+    ['0.5', '3'].forEach(function (step) {
+      var x = new Decimal(n), negativeStep = new Decimal('-' + step), rm;
+      for (rm = 0; rm < 9; rm++) {
+        Decimal.rounding = rm;
+        t(x.toNearest(step, rm).valueOf(), x, negativeStep, rm);
+        t(x.toNearest(step).valueOf(), x, negativeStep);
+      }
+      T.assertEqual(n, x.valueOf());
+      T.assertEqual('-' + step, negativeStep.valueOf());
+    });
+  });
+  Decimal.rounding = 4;
 
   t('123', 123.456);
   t('123', 123.456, 1);

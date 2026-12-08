@@ -2182,6 +2182,8 @@
 
     // If y is not zero, calculate the nearest multiple of y to x.
     if (y.d[0]) {
+      // The sign of the step must not reverse directed rounding.
+      y.s = 1;
       external = false;
       x = divide(x, y, 0, rm, 1).times(y);
       external = true;
