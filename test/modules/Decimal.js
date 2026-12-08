@@ -319,6 +319,15 @@ T('Decimal', function () {
     T.assertEqual('1', new D('0x1' + Array(257).join('0') + 'p-1024').toFixed());
     T.assertEqual('2', new D('0x1.' + Array(257).join('0') + 'p1').toFixed());
 
+    // Large powers are built exactly: each product below is exactly representable at
+    // precision 3000, so it is an integer only if both factors are exact.
+    var E = Decimal.clone({precision: 3000});
+    T.assertEqual('1', new E('0x1p-2000').times(new E('0x1p2000')).toFixed());
+    T.assertEqual('3', new E('0x3p-1999').times(new E('0o1p1999')).toFixed());
+    T.assertEqual('-5', new E('-0b101p-2345').times(new E('0x1p2345')).toFixed());
+    T.assertEqual(1398, new D('0x1p-2000').sd());
+    T.assertEqual(603, new D('0x1p2000').sd());
+
     D.set({precision: 1, maxE: 1, minE: -1});
     T.assertEqual('12', new D('0x1.8p3').toFixed());
     T.assertEqual('0.75', new D('0x1.8p-1').toFixed());

@@ -3240,6 +3240,71 @@
   }
 
 
+  /*
+   * Return a new Decimal whose value is `b` (2 or 5) raised to the positive integer power `n`,
+   * computed exactly.
+   *
+   * The power is built by repeated squaring on a little-endian array of base 1e7 words. Each
+   * square adds the products for one result word together before carrying, which needs far fewer
+   * divisions than a long multiplication. At most 40 products of words below 1e7 are added before
+   * the sum is reduced, so every intermediate value stays below 2^53.
+   */
+  function intPowExact(Ctor, b, n) {
+    var bits, carry, e, h, i, j, k, m, r, rd, s, sh, t, wL,
+
+      // Start from a power of `b` small enough to be exact as a Number.
+      c = b === 2 ? 29 : 12,
+      wd = [];
+
+    // Record the low bits of `n` until the remaining high part is a small power of `b`.
+    for (bits = []; n > c; n = mathfloor(n / 2)) bits.push(n % 2);
+    for (t = mathpow(b, n); t; t = mathfloor(t / BASE)) wd.push(t % BASE);
+
+    for (k = bits.length; k--;) {
+
+      // Square. Result word `i` receives twice the products wd[j] * wd[i - j] with j < i - j,
+      // plus wd[i / 2]^2 when `i` is even.
+      wL = wd.length;
+      rd = [];
+      carry = 0;
+      for (i = 0; i < 2 * wL - 1; i++) {
+        s = sh = 0;
+        j = i < wL ? 0 : i - wL + 1;
+        m = (i + 1) >> 1;
+        while (j < m) {
+          for (e = j + 40 < m ? j + 40 : m; j < e; j++) s += wd[j] * wd[i - j];
+          h = mathfloor(s / BASE);
+          sh += h;
+          s -= h * BASE;
+        }
+        t = 2 * s + carry;
+        if (i % 2 === 0) t += wd[i / 2] * wd[i / 2];
+        h = mathfloor(t / BASE);
+        rd.push(t - h * BASE);
+        carry = h + 2 * sh;
+      }
+      if (carry) rd.push(carry);
+      wd = rd;
+
+      // Multiply by `b` if the bit is set.
+      if (bits[k]) {
+        for (carry = i = 0; i < wd.length; i++) {
+          t = wd[i] * b + carry;
+          carry = mathfloor(t / BASE);
+          wd[i] = t - carry * BASE;
+        }
+        if (carry) wd.push(carry);
+      }
+    }
+
+    r = new Ctor(1);
+    r.d = wd.reverse();
+    r.e = getBase10Exponent(r.d, r.d.length - 1);
+
+    return r;
+  }
+
+
   function isOdd(n) {
     return n.d[n.d.length - 1] & 1;
   }
@@ -3674,13 +3739,10 @@
       if (estimate > Ctor.maxE + 8) return new Ctor(x.s * Infinity);
       if (estimate < Ctor.minE - 8) return new Ctor(x.s * 0);
 
-      // Both 2^n and 5^n have at most n + 1 decimal digits.
       // For negative powers use 2^-n = 5^n * 10^-n.
       n = Math.abs(power);
       external = false;
-      xd = intPow(Ctor, new Ctor(power < 0 ? 5 : 2), n, n + 1);
-      external = false;
-      x = x.times(xd);
+      x = x.times(intPowExact(Ctor, power < 0 ? 5 : 2, n));
       if (power < 0) x = x.times(new Ctor('1e-' + n));
       external = true;
     }
