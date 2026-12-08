@@ -4666,7 +4666,7 @@ function pow(x, y) {
  * `sd`, or `Decimal.precision` if `sd` is omitted, significant digits (or less if trailing zeros
  * are produced).
  *
- * [sd] {number} Significant digits. Integer, 0 to MAX_DIGITS inclusive.
+ * [sd] {number} Significant digits. Integer, 1 to MAX_DIGITS inclusive.
  *
  */
 function random(sd) {
