@@ -1830,7 +1830,8 @@
    *
    */
   P.tangent = P.tan = function () {
-    var pr, rm,
+    var c, k, pr, rm, s,
+      guard = 10,
       x = this,
       Ctor = x.constructor;
 
@@ -1839,12 +1840,21 @@
 
     pr = Ctor.precision;
     rm = Ctor.rounding;
-    Ctor.precision = pr + 10;
     Ctor.rounding = 1;
 
-    x = x.sin();
-    x.s = 1;
-    x = divide(x, new Ctor(1).minus(x.times(x)).sqrt(), pr + 10, 0);
+    // tan(x) = sin(x) / sqrt(1 - sin(x)^2). Near an odd multiple of pi/2, 1 - sin(x)^2 cancels
+    // about 2 * -log10(cos(x)) digits, so repeat with that many more guard digits.
+    for (;;) {
+      Ctor.precision = pr + guard;
+      s = x.sin();
+      s.s = 1;
+      c = new Ctor(1).minus(s.times(s)).sqrt();
+      k = c.isZero() ? 2 * guard : -2 * c.e;
+      if (k + 10 <= guard) break;
+      guard = k + 10;
+    }
+
+    x = divide(s, c, pr + guard, 0);
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
