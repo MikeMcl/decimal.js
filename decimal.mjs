@@ -4845,6 +4845,62 @@ function sub(x, y) {
 }
 
 
+function compareSparseSum(a, ai, b, bi) {
+  var ap, bp;
+
+  for (; ai >= 0 || bi >= 0; ai--, bi--) {
+    ap = ai >= 0 ? a[ai][0] : -Infinity;
+    bp = bi >= 0 ? b[bi][0] : -Infinity;
+    if (ap !== bp) return ap > bp ? 1 : -1;
+    if (a[ai][1] !== b[bi][1]) return a[ai][1] > b[bi][1] ? 1 : -1;
+  }
+
+  return 0;
+}
+
+
+function normalizeSparseSum(entries) {
+  var carry = 0,
+    carryPos = 0,
+    i = 0,
+    len = entries.length,
+    out = [],
+    p, val;
+
+  if (!len) return out;
+
+  entries.sort(function (a, b) {
+    return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+  });
+
+  while (i < len || carry) {
+    if (carry && (i >= len || entries[i][0] > carryPos)) {
+      p = carryPos;
+      val = carry;
+    } else {
+      p = entries[i][0];
+      val = carry && p === carryPos ? carry : 0;
+    }
+
+    carry = 0;
+    while (i < len && entries[i][0] === p) {
+      val += entries[i++][1];
+      if (val >= 1e15) {
+        carry += mathfloor(val / BASE);
+        val %= BASE;
+      }
+    }
+
+    carry += mathfloor(val / BASE);
+    val %= BASE;
+    if (val) out.push([p, val]);
+    carryPos = p + 1;
+  }
+
+  return out;
+}
+
+
 /*
  * Return a new Decimal whose value is the sum of the arguments, rounded to `precision`
  * significant digits using rounding mode `rounding`.
@@ -4855,15 +4911,144 @@ function sub(x, y) {
  *
  */
 function sum() {
-  var i = 0,
+  var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, infSign, isTruncated, j, k, len,
+    minPos, neg, negEntries, p, pLo, pTop, pos, posEntries, pr, rm, sign, tailCmp, target,
+    topBorrow, v, val, vd, X, xi, xp, xv, Y, yi, yp, yv,
     args = arguments,
-    x = new this(args[i]);
+    Ctor = this,
+    i = 0;
 
-  external = false;
-  for (; x.s && ++i < args.length;) x = x.plus(args[i]);
-  external = true;
+  if (args.length <= 1) return finalise(new Ctor(args[0]), Ctor.precision, Ctor.rounding);
 
-  return finalise(x, this.precision, this.rounding);
+  posEntries = [];
+  negEntries = [];
+  infSign = 0;
+  hasNegZero = 0;
+  hasPosZero = 0;
+
+  for (; i < args.length; i++) {
+    v = new Ctor(args[i]);
+
+    if (!v.d) {
+      if (!v.s) return new Ctor(NaN);
+      if (infSign && infSign !== v.s) return new Ctor(NaN);
+      infSign = v.s;
+    } else if (!infSign) {
+      vd = v.d;
+      if (!vd[0]) {
+        if (v.s < 0) hasNegZero = 1;
+        else hasPosZero = 1;
+      } else {
+        baseExp = mathfloor(v.e / LOG_BASE);
+        target = v.s > 0 ? posEntries : negEntries;
+        for (j = 0; j < vd.length; j++) {
+          if (vd[j]) target.push([baseExp - j, vd[j]]);
+        }
+      }
+    }
+  }
+
+  if (infSign) return new Ctor(infSign * Infinity);
+
+  pr = Ctor.precision;
+  rm = Ctor.rounding;
+
+  if (!posEntries.length && !negEntries.length) {
+    return new Ctor(hasNegZero && (!hasPosZero || rm === 3) ? -0 : 0);
+  }
+
+  pos = normalizeSparseSum(posEntries);
+  neg = normalizeSparseSum(negEntries);
+  sign = 0;
+
+  for (xi = pos.length - 1, yi = neg.length - 1; xi >= 0 || yi >= 0; xi--, yi--) {
+    xp = xi >= 0 ? pos[xi][0] : -Infinity;
+    yp = yi >= 0 ? neg[yi][0] : -Infinity;
+    if (xp !== yp) {
+      sign = xp > yp ? 1 : -1;
+      break;
+    }
+    if (pos[xi][1] !== neg[yi][1]) {
+      sign = pos[xi][1] > neg[yi][1] ? 1 : -1;
+      break;
+    }
+  }
+
+  if (!sign) return new Ctor(rm === 3 ? -0 : 0);
+
+  if (sign < 0) {
+    X = neg;
+    Y = pos;
+    p = xi;
+    xi = yi;
+    yi = p;
+  } else {
+    X = pos;
+    Y = neg;
+  }
+
+  pTop = X[xi][0];
+  xv = X[xi][1];
+  hasY = yi >= 0 && Y[yi][0] === pTop;
+  yv = hasY ? Y[yi][1] : 0;
+  topBorrow = 0;
+
+  if (xv - yv === 1 && compareSparseSum(X, xi - 1, Y, hasY ? yi - 1 : yi) < 0) {
+    topBorrow = 1;
+    xi--;
+    if (hasY) yi--;
+    pTop--;
+    while (
+      !(xi >= 0 && X[xi][0] === pTop) &&
+      yi >= 0 && Y[yi][0] === pTop && Y[yi][1] === BASE - 1
+    ) {
+      yi--;
+      pTop--;
+    }
+    if (compareSparseSum(X, xi, Y, yi) >= 0) {
+      yi++;
+      pTop++;
+    }
+  }
+
+  k = Math.ceil(pr / LOG_BASE);
+  minPos = xi >= 0 ? X[0][0] : pTop;
+  if (yi >= 0 && Y[0][0] < minPos) minPos = Y[0][0];
+  pLo = pTop - k > minPos ? pTop - k : minPos;
+  len = pTop - pLo + 1;
+  d = new Array(len);
+
+  for (j = 0, p = pTop; j < len; j++, p--) {
+    xv = xi >= 0 && X[xi][0] === p ? X[xi--][1] : 0;
+    yv = yi >= 0 && Y[yi][0] === p ? Y[yi--][1] : 0;
+    d[j] = xv - yv;
+  }
+
+  if (topBorrow) d[0] += BASE;
+
+  tailCmp = compareSparseSum(X, xi, Y, yi);
+  borrow = tailCmp < 0 ? 1 : 0;
+  isTruncated = tailCmp !== 0;
+
+  for (j = len - 1; j >= 0; j--) {
+    val = d[j] - borrow;
+    if (val < 0) {
+      val += BASE;
+      borrow = 1;
+    } else {
+      borrow = 0;
+    }
+    d[j] = val;
+  }
+
+  while (d.length > 1 && d[d.length - 1] === 0) d.pop();
+
+  v = new Ctor(0);
+  v.s = sign;
+  v.d = d;
+  v.e = getBase10Exponent(d, pTop);
+
+  return finalise(v, pr, rm, isTruncated);
 }
 
 
