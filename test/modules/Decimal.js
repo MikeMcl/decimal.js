@@ -104,6 +104,10 @@ T('Decimal', function () {
     return Math.floor(Math.random() * 0x20000000000000 / Math.pow(10, Math.random() * 16 | 0));
   }
 
+  // Non-decimal strings are rounded to `precision`, so use a precision high enough for these exact
+  // conversions.
+  Decimal.set({ precision: 200 });
+
   // Test random integers against Number.prototype.toString(base).
   for (var k, i = 0; i < 127; i++) {
     k = randInt();
@@ -152,11 +156,80 @@ T('Decimal', function () {
   t('-16777216.00000000023283064365386962890625', '-0x1000000.00000001');
   t('325927753012307620476767402981591827744994693483231017778102969592507', '0xc16de7aa5bf90c3755ef4dea45e982b351b6e00cd25a82dcfe0646abb');
 
+  // A `p` exponent defines a power-of-two exponent. The value is rounded to `precision`
+  // significant digits using rounding mode `rounding`.
+  var tp = function (expected, str, sd, rm) {
+    var D = Decimal.clone({ precision: sd, rounding: rm });
+    T.assertEqual(expected, new D(str).toExponential());
+  }
+
+  // 2^-30 has 21 significant digits, so with a precision of 20 there is an exact tie.
+  tp('9.3132257461547851563e-10', '0x1p-30', 20, 0);
+  tp('9.3132257461547851562e-10', '0x1p-30', 20, 1);
+  tp('9.3132257461547851563e-10', '0x1p-30', 20, 2);
+  tp('9.3132257461547851562e-10', '0x1p-30', 20, 3);
+  tp('9.3132257461547851563e-10', '0x1p-30', 20, 4);
+  tp('9.3132257461547851562e-10', '0x1p-30', 20, 5);
+  tp('9.3132257461547851562e-10', '0x1p-30', 20, 6);
+  tp('9.3132257461547851563e-10', '0x1p-30', 20, 7);
+  tp('9.3132257461547851562e-10', '0x1p-30', 20, 8);
+  tp('9.31322574615478515625e-10', '0x1p-30', 40, 4);
+
+  // The rounding digit is 5 and is followed by non-zero digits.
+  tp('9.3132257461547851e-10', '0x1p-30', 17, 1);
+  tp('9.3132257461547852e-10', '0x1p-30', 17, 4);
+  tp('9.3132257461547852e-10', '0x1p-30', 17, 5);
+
+  tp('2.98023223876953125e-8', '0x1p-25', 20, 4);
+  tp('1.048576e+6', '0x1p20', 20, 4);
+  tp('1.4757395258967641293e+20', '0x1p67', 20, 4);
+  tp('1.2676506002282294015e+30', '0x1p100', 20, 4);
+  tp('1.267650600228229401496703205376e+30', '0x1p100', 31, 4);
+  tp('1.267650600228229401496703205376e+30', '0x1p100', 40, 4);
+  tp('1.0715086071862673209e+301', '0x1p1000', 20, 4);
+  tp('-9.3132257461547851563e-10', '-0x1p-30', 20, 0);
+  tp('-9.3132257461547851563e-10', '-0x1p-30', 20, 4);
+
+  // Other bases.
+  tp('1.3969838619232177734e-9', '0b1.1p-30', 20, 4);
+  tp('1.3969838619232177734e-9', '0o1.4p-30', 20, 4);
+  tp('1.3969838619232177734375e-9', '0x1.8p-30', 40, 4);
+  tp('3e+0', '0x1.8p1', 20, 4);
+  tp('4.088e+3', '0xff.8p4', 20, 4);
+  tp('1.6e+1', '0x1P+4', 20, 4);
+  tp('1.6e+1', '0B1P+4', 20, 4);
+  tp('1.6e+1', '0O2P+3', 20, 4);
+
+  // Trailing zeros are absorbed into the exponent.
+  tp('2.56e+2', '0x100p0', 20, 4);
+  tp('1e+0', '0x1.00p0', 20, 4);
+  tp('2.56e+2', '0x1.000p8', 20, 4);
+  tp('0e+0', '0x0.0p100', 20, 4);
+  tp('1.6e+1', '0x1P+4', 20, 4);
+
+  // Each constructor uses its own precision and range.
+  T.assertEqual('1.2677e+30', new (Decimal.clone({ precision: 5 }))('0x1p100').toExponential());
+  T.assertEqual('1.267650600228229401496703205376e+30',
+    new (Decimal.clone({ precision: 40 }))('0x1p100').toExponential());
+  T.assertEqual('Infinity', new (Decimal.clone({ maxE: 1 }))('0x1p60').toString());
+  T.assertEqual('0', new (Decimal.clone({ minE: -1 }))('0x1p-60').toString());
+
+  Decimal.set({ precision: 40 });
+
   // Test parsing.
 
   var tx = function (fn, msg) {
     T.assertException(fn, msg);
   }
+
+  // Invalid power-of-two exponents.
+  tx(function () { new Decimal('0x1p') }, "'0x1p'");
+  tx(function () { new Decimal('0x1p+') }, "'0x1p+'");
+  tx(function () { new Decimal('0x1p1e5') }, "'0x1p1e5'");
+  tx(function () { new Decimal('0x1p9007199254740992') }, "'0x1p9007199254740992'");
+  tx(function () { new Decimal('0x1p' + '9'.repeat(20)) }, "'0x1p999...'");
+  tx(function () { new Decimal('0b1p9007199254740992') }, "'0b1p9007199254740992'");
+  tx(function () { new Decimal('0o7p9007199254740992') }, "'0o7p9007199254740992'");
 
   t('NaN', NaN);
   t('NaN', -NaN);

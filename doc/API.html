@@ -282,6 +282,13 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
         for decimal values, and <code>p</code> or <code>P</code> defines a power-of-two exponent for
         non-decimal values, i.e. binary, hexadecimal or octal.
       </dd>
+      <dd>
+        Unlike decimal string values, non-decimal string values are rounded to
+        <a href='#precision'><code>precision</code></a> significant digits using rounding mode
+        <a href='#rounding'><code>rounding</code></a>. Conversion from another base may be inexact,
+        and the result is subject to the range defined by <a href='#maxE'><code>maxE</code></a> and
+        <a href='#minE'><code>minE</code></a>.
+      </dd>
     </dl>
     <p>Returns a new Decimal object instance.</p>
     <p>Throws on an invalid <code>value</code>.</p>
@@ -943,8 +950,7 @@ Decimal.precision = 0
     <p>The <i>maximum</i> number of significant digits of the result of an operation.</p>
     <p>
       All functions which return a Decimal will round the return value to <code>precision</code>
-      significant digits except <a href='#decimal'><code>Decimal</code></a>,
-      <a href='#abs'><code>absoluteValue</code></a>,
+      significant digits except <a href='#abs'><code>absoluteValue</code></a>,
       <a href='#ceil'><code>ceil</code></a>,
       <a href='#clamp'><code>clampedTo</code></a>,
       <a href='#floor'><code>floor</code></a>,
@@ -953,6 +959,11 @@ Decimal.precision = 0
       <a href='#toDP'><code>toDecimalPlaces</code></a>,
       <a href='#toNearest'><code>toNearest</code></a> and
       <a href='#trunc'><code>truncated</code></a>.
+    </p>
+    <p>
+      The <a href='#decimal'><code>Decimal</code></a> constructor does not round decimal string,
+      number, BigInt or Decimal values, but non-decimal string values (binary, hexadecimal or
+      octal) are rounded to <code>precision</code> significant digits using <code>rounding</code>.
     </p>
     <p>
       See <code><a href='#Pi'>Pi</a></code> for the precision limit of the trigonometric methods.
@@ -1237,7 +1248,11 @@ Decimal.rounding                   // 2</pre>
     <p>A Decimal instance is immutable in the sense that it is not changed by its methods.</p>
     <p>Methods that return a Decimal can be chained:</p>
     <pre>x = new Decimal(2).times('999.999999999999999').dividedBy(4).ceil()</pre>
-    <p>Methods do not round their arguments before execution.</p>
+    <p>
+      Methods do not round their arguments before execution, except that non-decimal string
+      arguments are rounded to <a href='#precision'><code>precision</code></a> when parsed (see
+      <a href='#decimal'><code>Decimal</code></a>).
+    </p>
     <p>
       The treatment of <code>&plusmn;0</code>, <code>&plusmn;Infinity</code> and <code>NaN</code>
       is consistent with how JavaScript treats these values.

@@ -100,7 +100,7 @@ As with JavaScript numbers, strings can contain underscores as separators to imp
 x = new Decimal('2_147_483_647')
 ```
 
-String values in binary, hexadecimal or octal notation are also accepted if the appropriate prefix is included.
+String values in binary, hexadecimal or octal notation are also accepted if the appropriate prefix is included. Unlike decimal string values, these are rounded to `precision` significant digits, and a `p` exponent can be used to specify a power-of-two exponent.
 
 ```js
 x = new Decimal('0xff.f')            // '255.9375'

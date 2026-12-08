@@ -1,3 +1,8 @@
+#### 11.0.0
+* Unreleased
+* Fix #285: non-decimal string values with a `p` exponent are now correctly rounded to `precision` significant digits using rounding mode `rounding`, and `maxE` and `minE` are respected. They were previously sometimes parsed inexactly, or rounded to the precision of the wrong Decimal constructor.
+* Document that non-decimal string values are rounded to `precision`, unlike decimal string values.
+
 #### 10.6.0
 * 06/07/2025
 * Add `BigInt` support to TypeScript definitions

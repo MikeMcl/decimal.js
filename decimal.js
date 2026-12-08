@@ -119,6 +119,10 @@
     LOG_BASE = 7,
     MAX_SAFE_INTEGER = 9007199254740991,
 
+    // Less than the exact values to allow for floating-point error in the estimates that use them.
+    LOG10_2 = 0.30102999566398119521,  // log[10](2)
+    LOG10_5 = 0.69897000433601880479,  // log[10](5)
+
     LN10_PRECISION = LN10.length - 1,
     PI_PRECISION = PI.length - 1,
 
@@ -2484,31 +2488,32 @@
 
   /*
    *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
-   *                           finiteToString, naturalExponential, naturalLogarithm
+   *                           finiteToString, naturalExponential, naturalLogarithm,
+   *                           parseNonDecimal
    *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toNearest,
    *                           P.toPrecision, P.toSignificantDigits, toStringBinary, random
    *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm
-   *  convertBase              toStringBinary, parseOther
+   *  convertBase              toStringBinary, parseNonDecimal
    *  cos                      P.cos
    *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
    *                           P.logarithm, P.modulo, P.squareRoot, P.tan, P.tanh, P.toFraction,
    *                           P.toNearest, toStringBinary, naturalExponential, naturalLogarithm,
-   *                           taylorSeries, atan2, parseOther
+   *                           taylorSeries, atan2
    *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cos, P.cosh,
    *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
    *                           P.modulo, P.negated, P.plus, P.round, P.sin, P.sinh, P.squareRoot,
    *                           P.tan, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
    *                           P.truncated, divide, getLn10, getPi, naturalExponential,
-   *                           naturalLogarithm, ceil, floor, round, trunc
+   *                           naturalLogarithm, ceil, floor, round, trunc, parseNonDecimal
    *  finiteToString           P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
    *                           toStringBinary
-   *  getBase10Exponent        P.minus, P.plus, P.times, parseOther
+   *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getLn10                  P.logarithm, naturalLogarithm
    *  getPi                    P.acos, P.asin, P.atan, toLessThanHalfPi, atan2
-   *  getPrecision             P.precision, P.toFraction
+   *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
-   *  intPow                   P.toPower, parseOther
+   *  intPow                   P.toPower, parseNonDecimal
    *  isOdd                    toLessThanHalfPi
    *  maxOrMin                 max, min
    *  naturalExponential       P.naturalExponential, P.toPower
@@ -2516,6 +2521,7 @@
    *                           P.toPower, naturalExponential
    *  nonFiniteToString        finiteToString, toStringBinary
    *  parseDecimal             Decimal
+   *  parseNonDecimal          parseOther
    *  parseOther               Decimal
    *  sin                      P.sin
    *  taylorSeries             P.cosh, P.sinh, cos, sin
@@ -2524,7 +2530,8 @@
    *  truncate                 intPow
    *
    *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getLn10, getPi,
-   *                           naturalLogarithm, config, parseOther, random, Decimal
+   *                           naturalLogarithm, config, parseNonDecimal, parseOther, random,
+   *                           Decimal
    */
 
 
@@ -3213,7 +3220,7 @@
    * Return a new Decimal whose value is the value of Decimal `x` to the power `n`, where `n` is an
    * integer of type number.
    *
-   * Implements 'exponentiation by squaring'. Called by `pow` and `parseOther`.
+   * Implements 'exponentiation by squaring'. Called by `pow` and `parseNonDecimal`.
    *
    */
   function intPow(Ctor, x, n, pr) {
@@ -3616,7 +3623,7 @@
    * Parse the value of a new Decimal `x` from a string `str`, which is not a decimal value.
    */
   function parseOther(x, str) {
-    var base, Ctor, divisor, i, isFloat, len, p, xd, xe;
+    var base;
 
     if (str.indexOf('_') > -1) {
       str = str.replace(/(\d)_(?=\d)/g, '$1');
@@ -3628,63 +3635,143 @@
       return x;
     }
 
-    if (isHex.test(str))  {
+    if (isHex.test(str)) {
       base = 16;
       str = str.toLowerCase();
-    } else if (isBinary.test(str))  {
+    } else if (isBinary.test(str)) {
       base = 2;
-    } else if (isOctal.test(str))  {
+    } else if (isOctal.test(str)) {
       base = 8;
     } else {
       throw Error(invalidArgument + str);
     }
 
-    // Is there a binary exponent part?
+    return parseNonDecimal(x, str, base);
+  }
+
+
+  /*
+   * Parse the value of a new Decimal `x` from a non-decimal string `str` in base `base`, optionally
+   * with a power-of-two exponent, and return it rounded to `Ctor.precision` significant digits
+   * using rounding mode `Ctor.rounding`.
+   *
+   * `base` is 2, 8 or 16.
+   * `str` includes the base prefix, e.g. '0b1.1p-4', '0o7.4' or '0xff.8p+12'.
+   */
+  function parseNonDecimal(x, str, base) {
+    var d, ext, five, i, k, maxExact, nd, p, pow, prod, pr, s, t, truncated, xd, xe,
+      bits = base == 16 ? 4 : base == 8 ? 3 : 1,
+      fractionLength = 0,
+      sign = x.s,
+      Ctor = x.constructor,
+      sd = Ctor.precision,
+      rm = Ctor.rounding,
+      input = str;
+
+    // Is there a power-of-two exponent part?
     i = str.search(/p/i);
 
     if (i > 0) {
       p = +str.slice(i + 1);
-      str = str.substring(2, i);
+      str = str.slice(2, i);
+      if (p < -MAX_SAFE_INTEGER || p > MAX_SAFE_INTEGER) {
+        throw Error(invalidArgument + input);
+      }
     } else {
+      p = 0;
       str = str.slice(2);
     }
 
-    // Convert `str` as an integer then divide the result by `base` raised to a power such that the
-    // fraction part will be restored.
+    // Remove any decimal point and count the fractional digits.
     i = str.indexOf('.');
-    isFloat = i >= 0;
-    Ctor = x.constructor;
 
-    if (isFloat) {
+    if (i > -1) {
+      fractionLength = str.length - i - 1;
       str = str.replace('.', '');
-      len = str.length;
-      i = len - i;
+    }
 
-      // log[10](16) = 1.2041... , log[10](88) = 1.9444....
-      divisor = intPow(Ctor, new Ctor(base), i, i * 2);
+    // Remove trailing zero digits. As the base is a power of two,
+    // they can be absorbed into the binary exponent `d`.
+    t = str.length;
+
+    while (t > 0 && str.charCodeAt(t - 1) == 48) --t;
+
+    d = p + (str.length - t - fractionLength) * bits;
+    str = str.slice(0, t);
+
+    if (!str) {
+
+      // Zero.
+      x.e = 0;
+      x.d = [0];
+      return x;
+    }
+
+    if (d < -MAX_SAFE_INTEGER || d > MAX_SAFE_INTEGER) {
+      throw Error(invalidArgument + input);
     }
 
     xd = convertBase(str, base, BASE);
     xe = xd.length - 1;
 
-    // Remove trailing zeros.
-    for (i = xe; xd[i] === 0; --i) xd.pop();
-    if (i < 0) return new Ctor(x.s * 0);
+    // Remove trailing zero words.
+    for (; xd[xe] === 0; --xe) xd.pop();
+
     x.e = getBase10Exponent(xd, xe);
     x.d = xd;
-    external = false;
+    truncated = false;
+    ext = external;
 
-    // At what precision to perform the division to ensure exact conversion?
-    // maxDecimalIntegerPartDigitCount = ceil(log[10](b) * otherBaseIntegerPartDigitCount)
-    // log[10](2) = 0.30103, log[10](8) = 0.90309, log[10](16) = 1.20412
-    // E.g. ceil(1.2 * 3) = 4, so up to 4 decimal digits are needed to represent 3 hex int digits.
-    // maxDecimalFractionPartDigitCount = {Hex:4|Oct:3|Bin:1} * otherBaseFractionPartDigitCount
-    // Therefore using 4 * the number of digits of str will always be enough.
-    if (isFloat) x = divide(x, divisor, len * 4);
+    // The value is now `x` multiplied by a power of two. If the exact result would have no more
+    // than `sd` significant digits, compute it exactly, otherwise compute the first `sd + 1` digits
+    // (and sufficient guard digits) and round once.
+    if (d) {
+      external = false;
+      nd = getPrecision(xd);
 
-    // Multiply by the binary exponent part if present.
-    if (p) x = x.times(Math.abs(p) < 54 ? mathpow(2, p) : Decimal.pow(2, p));
+      if (d > 0) {
+
+        // The exact result is an integer.
+        // The number of trailing zeros of `x * 2^d` is at most the number of factors of 5 of `x`.
+        // If `d` is large enough, the exact result has more than `sd + 1` digits.
+        maxExact = mathfloor((sd + 2 + 3.34 * nd) / LOG10_2);
+
+        if (d > maxExact) {
+          pr = sd + 4 * nd + 40;
+          truncated = true;
+        } else {
+          pr = mathfloor(d * LOG10_2) + 3;
+        }
+
+        pow = intPow(Ctor, new Ctor(2), d, pr);
+        external = false;
+        x = x.times(pow);
+      } else {
+
+        // x * 2^-k = x * 5^k * 10^-k, which is exact when computed with enough digits.
+        // The number of trailing zeros of `x * 5^k` is at most the number of factors of 2 of `x`.
+        k = -d;
+        maxExact = mathfloor((sd + 2 + 3.34 * nd) / LOG10_5);
+
+        if (k > maxExact) {
+          pr = sd + 4 * nd + 40;
+          truncated = true;
+        } else {
+          pr = mathfloor(k * LOG10_5) + 3;
+        }
+
+        five = intPow(Ctor, new Ctor(5), k, pr);
+        external = false;
+        prod = x.times(five);
+        s = digitsToString(prod.d);
+        x = new Ctor(s + 'e' + (prod.e + 1 - s.length - k));
+        x.s = sign;
+      }
+    }
+
     external = true;
+    x = finalise(x, sd, rm, truncated);
+    external = ext;
 
     return x;
   }
