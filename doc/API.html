@@ -545,7 +545,7 @@ a.equals(b)                    // true</pre>
 
 
     <h5 id="Dhypot">
-      hypot<code class='inset'>.hypot([x [, y, ...]]) <i>&rArr; Decimal</i></code>
+      hypot<code class='inset'>.hypot([x [, y [, ...]]]) <i>&rArr; Decimal</i></code>
     </h5>
     <p>
       <code>x</code>: <i>number|string|bigInt|Decimal</i><br />
@@ -624,7 +624,7 @@ a.equals(b)                    // true</pre>
 
 
     <h5 id="Dmax">
-      max<code class='inset'>.max(x [, y, ...]) <i>&rArr; Decimal</i></code>
+      max<code class='inset'>.max(x [, y [, ...]]) <i>&rArr; Decimal</i></code>
     </h5>
     <p>
       <code>x</code>: <i>number|string|bigInt|Decimal</i><br />
@@ -636,7 +636,7 @@ a.equals(b)                    // true</pre>
 
 
     <h5 id="Dmin">
-      min<code class='inset'>.min(x [, y, ...]) <i>&rArr; Decimal</i></code>
+      min<code class='inset'>.min(x [, y [, ...]]) <i>&rArr; Decimal</i></code>
     </h5>
     <p>
       <code>x</code>: <i>number|string|bigInt|Decimal</i><br />
@@ -868,7 +868,7 @@ a.equals(b)                    // true</pre>
 
 
 
-    <h5 id="Dsum">sum<code class='inset'>.sum(x [, y, ...]) <i>&rArr; Decimal</i></code></h5>
+    <h5 id="Dsum">sum<code class='inset'>.sum([x [, y [, ...]]]) <i>&rArr; Decimal</i></code></h5>
     <p>
       <code>x</code>: <i>number|string|bigInt|Decimal</i><br />
       <code>y</code>: <i>number|string|bigInt|Decimal</i>
@@ -876,14 +876,22 @@ a.equals(b)                    // true</pre>
     <p>
       Returns a new Decimal whose value is the sum of the <code>arguments</code>,
       rounded to <a href='#precision'><code>precision</code></a> significant digits using
-      rounding mode <a href='#rounding'><code>rounding</code></a>.<br />
+      rounding mode <a href='#rounding'><code>rounding</code></a>.
+    </p>
+    <p>  
       Only the result is rounded, not the intermediate summations.
+    </p>
+    <p>
+      If there are no arguments, <code>0</code> is returned.
     </p>
     <pre>
 x = 5
 y = '16'
 z = new Decimal(-11)
-Decimal.sum(x, y, z)           // '10'</pre>
+Decimal.sum(x, y, z)           // '10'
+
+Decimal.sum('1e+20000', '-1e+20000', '1e-20000', '2e-20000')
+// '3e-20000'</pre>
 
 
 

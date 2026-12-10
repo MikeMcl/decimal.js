@@ -5014,29 +5014,35 @@
    *
    */
   function sum() {
-    var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, infSign, isTruncated, j, k, len,
-      minPos, neg, negEntries, p, pLo, pTop, pos, posEntries, pr, rm, sign, tailCmp, target,
-      topBorrow, v, val, vd, X, xi, xp, xv, Y, yi, yp, yv,
+    var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, i, isTruncated, j, k, len,
+      minPos, neg, negEntries, nonFinSign, p, pLo, pTop, pos, posEntries, sign, tailCmp,
+      target, topBorrow, v, val, vd, x, xi, xp, xv, y, yi, yp, yv,
       args = arguments,
       Ctor = this,
-      i = 0;
+      pr = Ctor.precision,
+      rm = Ctor.rounding;
 
-    if (args.length <= 1) return finalise(new Ctor(args[0]), Ctor.precision, Ctor.rounding);
+    if (args.length < 3) {
+      switch (args.length) {
+        case 0: return new Ctor(0);
+        case 1: return finalise(new Ctor(args[0]), pr, rm);
+        case 2: return new Ctor(args[0]).plus(args[1]);
+      }
+    }
 
     posEntries = [];
     negEntries = [];
-    infSign = 0;
+    nonFinSign = 0;
     hasNegZero = 0;
     hasPosZero = 0;
 
-    for (; i < args.length; i++) {
+    for (i = 0; i < args.length; i++) {
       v = new Ctor(args[i]);
 
       if (!v.d) {
-        if (!v.s) return new Ctor(NaN);
-        if (infSign && infSign !== v.s) return new Ctor(NaN);
-        infSign = v.s;
-      } else if (!infSign) {
+        if (nonFinSign == 0) nonFinSign = v.s;
+        else if (v.s != nonFinSign) nonFinSign = NaN;
+      } else if (nonFinSign == 0) {
         vd = v.d;
         if (!vd[0]) {
           if (v.s < 0) hasNegZero = 1;
@@ -5051,10 +5057,7 @@
       }
     }
 
-    if (infSign) return new Ctor(infSign * Infinity);
-
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
+    if (nonFinSign != 0) return new Ctor(nonFinSign * Infinity);
 
     if (!posEntries.length && !negEntries.length) {
       return new Ctor(hasNegZero && (!hasPosZero || rm === 3) ? -0 : 0);
@@ -5063,8 +5066,10 @@
     pos = normalizeSparseSum(posEntries);
     neg = normalizeSparseSum(negEntries);
     sign = 0;
+    xi = pos.length - 1;
+    yi = neg.length - 1;
 
-    for (xi = pos.length - 1, yi = neg.length - 1; xi >= 0 || yi >= 0; xi--, yi--) {
+    for (; xi >= 0 || yi >= 0; xi--, yi--) {
       xp = xi >= 0 ? pos[xi][0] : -Infinity;
       yp = yi >= 0 ? neg[yi][0] : -Infinity;
       if (xp !== yp) {
@@ -5080,56 +5085,58 @@
     if (!sign) return new Ctor(rm === 3 ? -0 : 0);
 
     if (sign < 0) {
-      X = neg;
-      Y = pos;
+      x = neg;
+      y = pos;
       p = xi;
       xi = yi;
       yi = p;
     } else {
-      X = pos;
-      Y = neg;
+      x = pos;
+      y = neg;
     }
 
-    pTop = X[xi][0];
-    xv = X[xi][1];
-    hasY = yi >= 0 && Y[yi][0] === pTop;
-    yv = hasY ? Y[yi][1] : 0;
+    pTop = x[xi][0];
+    xv = x[xi][1];
+    hasY = yi >= 0 && y[yi][0] === pTop;
+    yv = hasY ? y[yi][1] : 0;
     topBorrow = 0;
 
-    if (xv - yv === 1 && compareSparseSum(X, xi - 1, Y, hasY ? yi - 1 : yi) < 0) {
+    if (xv - yv === 1 && compareSparseSum(
+      x, xi - 1, y, hasY ? yi - 1 : yi) < 0
+    ) {
       topBorrow = 1;
       xi--;
       if (hasY) yi--;
       pTop--;
       while (
-        !(xi >= 0 && X[xi][0] === pTop) &&
-        yi >= 0 && Y[yi][0] === pTop && Y[yi][1] === BASE - 1
+        !(xi >= 0 && x[xi][0] === pTop) &&
+        yi >= 0 && y[yi][0] === pTop && y[yi][1] === BASE - 1
       ) {
         yi--;
         pTop--;
       }
-      if (compareSparseSum(X, xi, Y, yi) >= 0) {
+      if (compareSparseSum(x, xi, y, yi) >= 0) {
         yi++;
         pTop++;
       }
     }
 
     k = Math.ceil(pr / LOG_BASE);
-    minPos = xi >= 0 ? X[0][0] : pTop;
-    if (yi >= 0 && Y[0][0] < minPos) minPos = Y[0][0];
+    minPos = xi >= 0 ? x[0][0] : pTop;
+    if (yi >= 0 && y[0][0] < minPos) minPos = y[0][0];
     pLo = pTop - k > minPos ? pTop - k : minPos;
     len = pTop - pLo + 1;
     d = new Array(len);
 
     for (j = 0, p = pTop; j < len; j++, p--) {
-      xv = xi >= 0 && X[xi][0] === p ? X[xi--][1] : 0;
-      yv = yi >= 0 && Y[yi][0] === p ? Y[yi--][1] : 0;
+      xv = xi >= 0 && x[xi][0] === p ? x[xi--][1] : 0;
+      yv = yi >= 0 && y[yi][0] === p ? y[yi--][1] : 0;
       d[j] = xv - yv;
     }
 
     if (topBorrow) d[0] += BASE;
 
-    tailCmp = compareSparseSum(X, xi, Y, yi);
+    tailCmp = compareSparseSum(x, xi, y, yi);
     borrow = tailCmp < 0 ? 1 : 0;
     isTruncated = tailCmp !== 0;
 

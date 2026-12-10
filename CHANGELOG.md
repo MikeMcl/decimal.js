@@ -1,5 +1,8 @@
 #### 11.0.0
 * Unreleased
+* #291 Fix `sum` losing precision when large terms cancel. The intermediate summations are now exact, so the result does not depend on the order of the arguments.
+* `sum` now throws for an invalid argument in any position. Previously an argument following a `NaN`, or following infinities of both signs, was never converted and so could pass unchecked.
+* `sum` with no arguments now returns `0` rather than throwing.
 * Fix #285: non-decimal string values with a `p` exponent are now correctly rounded to `precision` significant digits using rounding mode `rounding`, and `maxE` and `minE` are respected. They were previously sometimes parsed inexactly, or rounded to the precision of the wrong Decimal constructor.
 * Document that non-decimal string values are rounded to `precision`, unlike decimal string values.
 
