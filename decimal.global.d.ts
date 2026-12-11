@@ -78,7 +78,7 @@ export declare class Decimal {
   readonly e: number;
   readonly s: number;
 
-  constructor(n: DecimalValue);
+  constructor(x: DecimalValue);
 
   absoluteValue(): Decimal;
   abs(): Decimal;
@@ -88,8 +88,8 @@ export declare class Decimal {
   clampedTo(min: Decimal.Value, max: Decimal.Value): Decimal;
   clamp(min: Decimal.Value, max: Decimal.Value): Decimal;
 
-  comparedTo(n: DecimalValue): number;
-  cmp(n: DecimalValue): number;
+  comparedTo(x: DecimalValue): number;
+  cmp(x: DecimalValue): number;
 
   cosine(): Decimal;
   cos(): Decimal;
@@ -100,22 +100,22 @@ export declare class Decimal {
   decimalPlaces(): number;
   dp(): number;
 
-  dividedBy(n: DecimalValue): Decimal;
-  div(n: DecimalValue): Decimal;
+  dividedBy(x: DecimalValue): Decimal;
+  div(x: DecimalValue): Decimal;
 
-  dividedToIntegerBy(n: DecimalValue): Decimal;
-  divToInt(n: DecimalValue): Decimal;
+  dividedToIntegerBy(x: DecimalValue): Decimal;
+  divToInt(x: DecimalValue): Decimal;
 
-  equals(n: DecimalValue): boolean;
-  eq(n: DecimalValue): boolean;
+  equals(x: DecimalValue): boolean;
+  eq(x: DecimalValue): boolean;
 
   floor(): Decimal;
 
-  greaterThan(n: DecimalValue): boolean;
-  gt(n: DecimalValue): boolean;
+  greaterThan(x: DecimalValue): boolean;
+  gt(x: DecimalValue): boolean;
 
-  greaterThanOrEqualTo(n: DecimalValue): boolean;
-  gte(n: DecimalValue): boolean;
+  greaterThanOrEqualTo(x: DecimalValue): boolean;
+  gte(x: DecimalValue): boolean;
 
   hyperbolicCosine(): Decimal;
   cosh(): Decimal;
@@ -159,20 +159,20 @@ export declare class Decimal {
 
   isZero(): boolean;
 
-  lessThan(n: DecimalValue): boolean;
-  lt(n: DecimalValue): boolean;
+  lessThan(x: DecimalValue): boolean;
+  lt(x: DecimalValue): boolean;
 
-  lessThanOrEqualTo(n: DecimalValue): boolean;
-  lte(n: DecimalValue): boolean;
+  lessThanOrEqualTo(x: DecimalValue): boolean;
+  lte(x: DecimalValue): boolean;
 
-  logarithm(n?: DecimalValue): Decimal;
-  log(n?: DecimalValue): Decimal;
+  logarithm(x?: DecimalValue): Decimal;
+  log(x?: DecimalValue): Decimal;
 
-  minus(n: DecimalValue): Decimal;
-  sub(n: DecimalValue): Decimal;
+  minus(x: DecimalValue): Decimal;
+  sub(x: DecimalValue): Decimal;
 
-  modulo(n: DecimalValue): Decimal;
-  mod(n: DecimalValue): Decimal;
+  modulo(x: DecimalValue): Decimal;
+  mod(x: DecimalValue): Decimal;
 
   naturalExponential(): Decimal;
   exp(): Decimal;
@@ -183,8 +183,8 @@ export declare class Decimal {
   negated(): Decimal;
   neg(): Decimal;
 
-  plus(n: DecimalValue): Decimal;
-  add(n: DecimalValue): Decimal;
+  plus(x: DecimalValue): Decimal;
+  add(x: DecimalValue): Decimal;
 
   precision(includeZeros?: boolean): number;
   sd(includeZeros?: boolean): number;
@@ -200,8 +200,8 @@ export declare class Decimal {
   tangent() : Decimal;
   tan() : Decimal;
 
-  times(n: DecimalValue): Decimal;
-  mul(n: DecimalValue) : Decimal;
+  times(x: DecimalValue): Decimal;
+  mul(x: DecimalValue) : Decimal;
 
   toBinary(significantDigits?: number): string;
   toBinary(significantDigits: number, rounding: DecimalRounding): string;
@@ -217,7 +217,7 @@ export declare class Decimal {
   toFixed(decimalPlaces?: number): string;
   toFixed(decimalPlaces: number, rounding: DecimalRounding): string;
 
-  toFraction(max_denominator?: DecimalValue): [numerator: Decimal, denominator: Decimal];
+  toFraction(maxDenominator?: DecimalValue): [numerator: Decimal, denominator: Decimal];
 
   toHexadecimal(significantDigits?: number): string;
   toHexadecimal(significantDigits: number, rounding: DecimalRounding): string;
@@ -226,15 +226,15 @@ export declare class Decimal {
 
   toJSON(): string;
 
-  toNearest(n: DecimalValue, rounding?: DecimalRounding): Decimal;
+  toNearest(x: DecimalValue, rounding?: DecimalRounding): Decimal;
 
   toNumber(): number;
 
   toOctal(significantDigits?: number): string;
   toOctal(significantDigits: number, rounding: DecimalRounding): string;
 
-  toPower(n: DecimalValue): Decimal;
-  pow(n: DecimalValue): Decimal;
+  toPower(x: DecimalValue): Decimal;
+  pow(x: DecimalValue): Decimal;
 
   toPrecision(significantDigits?: number): string;
   toPrecision(significantDigits: number, rounding: DecimalRounding): string;
@@ -251,49 +251,53 @@ export declare class Decimal {
 
   valueOf(): string;
 
-  static abs(n: DecimalValue): Decimal;
-  static acos(n: DecimalValue): Decimal;
-  static acosh(n: DecimalValue): Decimal;
+  static abs(x: DecimalValue): Decimal;
+  static acos(x: DecimalValue): Decimal;
+  static acosh(x: DecimalValue): Decimal;
   static add(x: DecimalValue, y: DecimalValue): Decimal;
-  static asin(n: DecimalValue): Decimal;
-  static asinh(n: DecimalValue): Decimal;
-  static atan(n: DecimalValue): Decimal;
-  static atanh(n: DecimalValue): Decimal;
+  static asin(x: DecimalValue): Decimal;
+  static asinh(x: DecimalValue): Decimal;
+  static atan(x: DecimalValue): Decimal;
+  static atanh(x: DecimalValue): Decimal;
   static atan2(y: DecimalValue, x: DecimalValue): Decimal;
-  static cbrt(n: DecimalValue): Decimal;
-  static ceil(n: DecimalValue): Decimal;
-  static clamp(n: Decimal.Value, min: Decimal.Value, max: Decimal.Value): Decimal;
+  static cbrt(x: DecimalValue): Decimal;
+  static ceil(x: DecimalValue): Decimal;
+  static clamp(x: Decimal.Value, min: Decimal.Value, max: Decimal.Value): Decimal;
   static clone(object?: DecimalConfig): DecimalConstructor;
   static config(object: DecimalConfig): DecimalConstructor;
-  static cos(n: DecimalValue): Decimal;
-  static cosh(n: DecimalValue): Decimal;
+  static cos(x: DecimalValue): Decimal;
+  static cosh(x: DecimalValue): Decimal;
   static div(x: DecimalValue, y: DecimalValue): Decimal;
-  static exp(n: DecimalValue): Decimal;
-  static floor(n: DecimalValue): Decimal;
-  static hypot(...n: DecimalValue[]): Decimal;
+  static exp(x: DecimalValue): Decimal;
+  static floor(x: DecimalValue): Decimal;
+  static hypot(arr: DecimalValue[]): Decimal;
+  static hypot(...x: DecimalValue[]): Decimal;
   static isDecimal(object: any): object is Decimal;
-  static ln(n: DecimalValue): Decimal;
-  static log(n: DecimalValue, base?: DecimalValue): Decimal;
-  static log2(n: DecimalValue): Decimal;
-  static log10(n: DecimalValue): Decimal;
-  static max(...n: DecimalValue[]): Decimal;
-  static min(...n: DecimalValue[]): Decimal;
+  static ln(x: DecimalValue): Decimal;
+  static log(x: DecimalValue, base?: DecimalValue): Decimal;
+  static log2(x: DecimalValue): Decimal;
+  static log10(x: DecimalValue): Decimal;
+  static max(arr: DecimalValue[]): Decimal;
+  static max(...x: DecimalValue[]): Decimal;
+  static min(arr: DecimalValue[]): Decimal;
+  static min(...x: DecimalValue[]): Decimal;
   static mod(x: DecimalValue, y: DecimalValue): Decimal;
   static mul(x: DecimalValue, y: DecimalValue): Decimal;
   static noConflict(): DecimalConstructor;   // Browser only
   static pow(base: DecimalValue, exponent: DecimalValue): Decimal;
   static random(significantDigits?: number): Decimal;
-  static round(n: DecimalValue): Decimal;
+  static round(x: DecimalValue): Decimal;
   static set(object: DecimalConfig): DecimalConstructor;
-  static sign(n: DecimalValue): number;
-  static sin(n: DecimalValue): Decimal;
-  static sinh(n: DecimalValue): Decimal;
-  static sqrt(n: DecimalValue): Decimal;
+  static sign(x: DecimalValue): number;
+  static sin(x: DecimalValue): Decimal;
+  static sinh(x: DecimalValue): Decimal;
+  static sqrt(x: DecimalValue): Decimal;
   static sub(x: DecimalValue, y: DecimalValue): Decimal;
-  static sum(...n: Decimal.Value[]): Decimal;
-  static tan(n: DecimalValue): Decimal;
-  static tanh(n: DecimalValue): Decimal;
-  static trunc(n: DecimalValue): Decimal;
+  static sum(arr: DecimalValue[]): Decimal;
+  static sum(...x: DecimalValue[]): Decimal;
+  static tan(x: DecimalValue): Decimal;
+  static tanh(x: DecimalValue): Decimal;
+  static trunc(x: DecimalValue): Decimal;
 
   static readonly default?: DecimalConstructor;
   static readonly Decimal?: DecimalConstructor;
@@ -319,4 +323,4 @@ export declare class Decimal {
   static readonly EUCLID: 9;
 }
 
-export declare function Decimal(n: Decimal.Value): Decimal;
+export declare function Decimal(x: Decimal.Value): Decimal;

@@ -1,5 +1,9 @@
 #### 11.0.0
 * Unreleased
+* `hypot`, `max`, `min` and `sum` now accept either the values as arguments or a single array of values. Only an array is expanded, and only when it is the sole argument.
+* `max` and `min` with no values now return `-Infinity` and `Infinity`, as `Math.max` and `Math.min` do, rather than throwing.
+* `max`, `min` and `hypot` now throw for an invalid argument in any position. A `NaN` previously ended the comparison in `max` and `min`, and an infinite argument ended `hypot`, before the remaining arguments were converted.
+* TypeScript: declare the array overloads of `hypot`, `max`, `min` and `sum` in both `decimal.d.ts` and `decimal.global.d.ts`, name the value parameters `x` (was `n`) and the rest parameters `...x`, and rename `max_denominator` to `maxDenominator`.
 * #291 Fix `sum` losing precision when large terms cancel. The intermediate summations are now exact, so the result does not depend on the order of the arguments.
 * `sum` now throws for an invalid argument in any position. Previously an argument following a `NaN`, or following infinities of both signs, was never converted and so could pass unchecked.
 * `sum` with no arguments now returns `0` rather than throwing.

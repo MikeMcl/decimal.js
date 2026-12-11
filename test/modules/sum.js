@@ -248,6 +248,22 @@ T('sum', function () {
   tx(function () { Decimal.sum('1', 'rubbish', NaN); }, 'sum("1", "rubbish", NaN)');
   tx(function () { Decimal.sum('Infinity', '-Infinity', 'rubbish'); },
     'sum("Infinity", "-Infinity", "rubbish")');
+  tx(function () { Decimal.sum(['1', 'rubbish']); }, 'sum(["1", "rubbish"])');
+
+  // The arguments can also be given as a single array.
+  t('0', 20, 4, [[]]);
+  t('0.5', 20, 4, [['1e30', '0.5', '-1e30']]);
+  t('12345', 5, 4, [['12344.5', '-1e-40', '1e-35']]);
+  t('1e+10000', 20, 4, [['1e20000', 0, '-1e20000', '1e10000']]);
+
+  // Only an array is expanded: array-likes, such as typed arrays and arguments objects, are values.
+  tx(function () { Decimal.sum(new Float64Array([1, 2])); }, 'sum(Float64Array)');
+  tx(function () { Decimal.sum((function () { return arguments; })('1', '2')); },
+    'sum(arguments object)');
+  tx(function () { Decimal.sum({ length: 2, 0: '1', 1: '2' }); }, 'sum(array-like object)');
+
+  // A string is a value, not an array of digits.
+  t('123', 20, 4, ['123']);
 
   t = function (expected, actual) {
     T.assertEqual(expected, actual);

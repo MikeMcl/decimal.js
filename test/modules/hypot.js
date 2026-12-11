@@ -6,6 +6,7 @@ T('hypot', function () {
     Decimal.precision = pr;
     Decimal.rounding = rm;
     T.assertEqual(expected, Decimal.hypot(a, b).valueOf());
+    T.assertEqual(expected, Decimal.hypot([a, b]).valueOf());
   }
 
   Decimal.config({
@@ -16,6 +17,20 @@ T('hypot', function () {
     minE: -9e15,
     maxE: 9e15
   });
+
+  // No values is zero, as for Math.hypot.
+  T.assertEqual('0', Decimal.hypot().valueOf());
+  T.assertEqual('0', Decimal.hypot([]).valueOf());
+
+  // An infinite argument takes precedence over a NaN, as for Math.hypot.
+  T.assertEqual('Infinity', Decimal.hypot(Infinity, NaN).valueOf());
+  T.assertEqual('Infinity', Decimal.hypot(NaN, Infinity).valueOf());
+
+  // An invalid argument throws, whatever its position, and whether it is a variadic argument or
+  // an element of an array.
+  T.assertException(function () { Decimal.hypot(Infinity, 'rubbish'); }, 'hypot(Infinity, "rubbish")');
+  T.assertException(function () { Decimal.hypot(NaN, 'rubbish'); }, 'hypot(NaN, "rubbish")');
+  T.assertException(function () { Decimal.hypot([Infinity, 'rubbish']); }, 'hypot([Infinity, "rubbish"])');
 
   t('1', 'NaN', 20, 4, 'NaN');
   t('NaN', '1', 20, 4, 'NaN');

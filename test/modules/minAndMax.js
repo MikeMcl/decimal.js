@@ -5,6 +5,8 @@ T('min and max', function () {
   function t(min, max, arr) {
     T.assertEqual(new Decimal(max).valueOf(), Decimal.max.apply(Decimal, arr).valueOf());
     T.assertEqual(new Decimal(min).valueOf(), Decimal.min.apply(Decimal, arr).valueOf());
+    T.assertEqual(new Decimal(max).valueOf(), Decimal.max(arr).valueOf());
+    T.assertEqual(new Decimal(min).valueOf(), Decimal.min(arr).valueOf());
   }
 
   Decimal.config({
@@ -26,6 +28,20 @@ T('min and max', function () {
   t(NaN, NaN, [Infinity, -2, 'NaN', 0, -1, -Infinity]);
   t(NaN, NaN, ['NaN', Infinity, -2, 0, -1, -Infinity]);
   t(NaN, NaN, [Infinity, -2, NaN, 0, -1, -Infinity]);
+
+  // No values: the maximum is -Infinity and the minimum is Infinity, as for Math.max and
+  // Math.min, whether the arguments are absent or an empty array.
+  T.assertEqual('-Infinity', Decimal.max().valueOf());
+  T.assertEqual('Infinity', Decimal.min().valueOf());
+  T.assertEqual('-Infinity', Decimal.max([]).valueOf());
+  T.assertEqual('Infinity', Decimal.min([]).valueOf());
+
+  // An invalid argument throws, whatever its position, and whether it is a variadic argument or
+  // an element of an array.
+  T.assertException(function () { Decimal.max(1, NaN, 'rubbish'); }, 'max(1, NaN, "rubbish")');
+  T.assertException(function () { Decimal.min(1, NaN, 'rubbish'); }, 'min(1, NaN, "rubbish")');
+  T.assertException(function () { Decimal.max([1, NaN, 'rubbish']); }, 'max([1, NaN, "rubbish"])');
+  T.assertException(function () { Decimal.min([1, NaN, 'rubbish']); }, 'min([1, NaN, "rubbish"])');
 
   t(0, 0, [0, 0, 0]);
   t(-0, 0, [-0, 0, 0]);

@@ -161,8 +161,6 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
  *  lessThan                  lt
  *  lessThanOrEqualTo         lte
  *  logarithm                 log
- *  [maximum]                 [max]
- *  [minimum]                 [min]
  *  minus                     sub
  *  modulo                    mod
  *  naturalExponential        exp
@@ -1214,30 +1212,6 @@ P.logarithm = P.log = function (base) {
 
   return finalise(r, pr, rm);
 };
-
-
-/*
- * Return a new Decimal whose value is the maximum of the arguments and the value of this Decimal.
- *
- * arguments {number|string|bigint|Decimal}
- *
-P.max = function () {
-  Array.prototype.push.call(arguments, this);
-  return maxOrMin(this.constructor, arguments, -1);
-};
- */
-
-
-/*
- * Return a new Decimal whose value is the minimum of the arguments and the value of this Decimal.
- *
- * arguments {number|string|bigint|Decimal}
- *
-P.min = function () {
-  Array.prototype.push.call(arguments, this);
-  return maxOrMin(this.constructor, arguments, 1);
-};
- */
 
 
 /*
@@ -2483,6 +2457,7 @@ P.valueOf = P.toJSON = function () {
 
 
 /*
+ *  argumentList             hypot, max, min, sum
  *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
  *                           finiteToString, naturalExponential, naturalLogarithm,
  *                           parseNonDecimal
@@ -3262,24 +3237,43 @@ function isOdd(n) {
 /*
  * Handle `max` (`n` is -1) and `min` (`n` is 1).
  */
-function maxOrMin(Ctor, args, n) {
-  var k, y,
-    x = new Ctor(args[0]),
-    i = 0;
+/*
+ * Return the values to iterate: the sole argument if it is an array, otherwise the arguments
+ * themselves.
+ *
+ * args {Array|Object} The arguments of a variadic method.
+ *
+ */
+function argumentList(args) {
+  return args.length == 1 &&
+    Object.prototype.toString.call(args[0]) == '[object Array]' ? args[0] : args;
+}
 
-  for (; ++i < args.length;) {
+
+function maxOrMin(Ctor, args, n) {
+  var i, k, len, x, y;
+
+  args = argumentList(args);
+  len = args.length;
+
+  // The maximum of no values is -Infinity and the minimum of no values
+  // is Infinity, same as Math.max and Math.min.
+  if (!len) return new Ctor(n * Infinity);
+
+  x = new Ctor(args[0]);
+
+  for (i = 1; i < len; i++) {
     y = new Ctor(args[i]);
 
-    // NaN?
+    // NaN? Convert the remaining arguments also, but compare no further.
     if (!y.s) {
       x = y;
-      break;
-    }
+    } else if (x.s) {
+      k = x.cmp(y);
 
-    k = x.cmp(y);
-
-    if (k === n || k === 0 && x.s === n) {
-      x = y;
+      if (k === n || k === 0 && x.s === n) {
+        x = y;
+      }
     }
   }
 
@@ -4610,31 +4604,34 @@ function floor(x) {
  *
  * hypot(a, b, ...) = sqrt(a^2 + b^2 + ...)
  *
- * arguments {number|string|bigint|Decimal}
+ * arguments {number|string|bigint|Decimal}, or an Array
  *
  */
 function hypot() {
-  var i, n,
-    t = new this(0);
+  var n,
+    args = argumentList(arguments),
+    t = new this(0),
+    i = 0,
+    inf = 0,
+    len = args.length;
 
   external = false;
 
-  for (i = 0; i < arguments.length;) {
-    n = new this(arguments[i++]);
+  for (; i < len;) {
+    n = new this(args[i++]);
+
     if (!n.d) {
-      if (n.s) {
-        external = true;
-        return new this(1 / 0);
-      }
-      t = n;
-    } else if (t.d) {
+      if (n.s) inf = 1;
+      else t = n;
+    } else if (!inf && t.d) {
       t = t.plus(n.times(n));
     }
   }
 
   external = true;
 
-  return t.sqrt();
+  // An infinite argument takes precedence over a NaN, same as Math.hypot.
+  return inf ? new this(1 / 0) : t.sqrt();
 }
 
 
@@ -4702,7 +4699,7 @@ function log10(x) {
 /*
  * Return a new Decimal whose value is the maximum of the arguments.
  *
- * arguments {number|string|bigint|Decimal}
+ * arguments {number|string|bigint|Decimal}, or an Array
  *
  */
 function max() {
@@ -4713,7 +4710,7 @@ function max() {
 /*
  * Return a new Decimal whose value is the minimum of the arguments.
  *
- * arguments {number|string|bigint|Decimal}
+ * arguments {number|string|bigint|Decimal}, or an Array
  *
  */
 function min() {
@@ -5006,14 +5003,14 @@ function normalizeSparseSum(entries) {
  *
  * Only the result is rounded, not the intermediate calculations.
  *
- * arguments {number|string|bigint|Decimal}
+ * arguments {number|string|bigint|Decimal}, or an Array
  *
  */
 function sum() {
   var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, i, isTruncated, j, k, len,
     minPos, neg, negEntries, nonFinSign, p, pLo, pTop, pos, posEntries, sign, tailCmp,
     target, topBorrow, v, val, vd, x, xi, xp, xv, y, yi, yp, yv,
-    args = arguments,
+    args = argumentList(arguments),
     Ctor = this,
     pr = Ctor.precision,
     rm = Ctor.rounding;
