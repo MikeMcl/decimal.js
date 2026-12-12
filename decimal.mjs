@@ -3615,9 +3615,16 @@ function parseDecimal(x, str) {
  * Parse the value of a new Decimal `x` from a string `str`, which is not a decimal value.
  */
 function parseOther(x, str) {
-  var base;
+  var base, exponent;
 
   if (str.indexOf('_') > -1) {
+    if (/^0x/i.test(str)) {
+      // Hexadecimal significand digits can include letters, but exponent digits cannot.
+      exponent = str.search(/p/i);
+      if (exponent < 0) exponent = str.length;
+      str = str.slice(0, exponent).replace(/([0-9a-f])_(?=[0-9a-f])/gi, '$1') +
+        str.slice(exponent);
+    }
     str = str.replace(/(\d)_(?=\d)/g, '$1');
     if (isDecimal.test(str)) return parseDecimal(x, str);
   } else if (str === 'Infinity' || str === 'NaN') {
