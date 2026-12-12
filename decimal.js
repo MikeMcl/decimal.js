@@ -1412,7 +1412,7 @@
    *
    */
   P.modulo = P.mod = function (y) {
-    var q,
+    var q, r,
       x = this,
       Ctor = x.constructor;
 
@@ -1443,7 +1443,12 @@
 
     external = true;
 
-    return x.minus(q);
+    r = x.minus(q);
+
+    // Truncated division gives a zero remainder the sign of the dividend.
+    if (Ctor.modulo == 1 && r.isZero()) r.s = x.s;
+
+    return r;
   };
 
 
