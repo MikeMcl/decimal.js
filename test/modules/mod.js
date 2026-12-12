@@ -872,6 +872,18 @@ T('modulo', function () {
   t( -34, 5, '1');
   t( -34, -5, '-4');
 
+  // A zero remainder has the sign of the divisor, whatever the rounding mode.
+  t(6, 3, '0');
+  t(6, -3, '-0');
+  t(-6, 3, '0');
+  t(-6, -3, '-0');
+  t(0, -3, '-0');
+  t(-0, 3, '0');
+  Decimal.rounding = Decimal.ROUND_FLOOR;
+  t(6, 3, '0');
+  t(-6, 3, '0');
+  Decimal.rounding = Decimal.ROUND_HALF_UP;
+
   // Euclidean division (ROUND_EUCLID).
   Decimal.modulo = 9;
 
@@ -888,6 +900,16 @@ T('modulo', function () {
   t( -34, 5, '1');
   t( -34, -5, '1');
 
+  // A zero remainder is always positive, whatever the rounding mode.
+  t(-0, 3, '0');
+  t(-0, -3, '0');
+  Decimal.rounding = Decimal.ROUND_FLOOR;
+  t(6, 3, '0');
+  t(6, -3, '0');
+  t(-6, 3, '0');
+  t(-6, -3, '0');
+  Decimal.rounding = Decimal.ROUND_HALF_UP;
+
   // IEEE 754 Remainder division (ROUND_HALF_EVEN).
   Decimal.modulo = 6;
 
@@ -902,6 +924,18 @@ T('modulo', function () {
   t( -16.3, 4.1, '0.1');
   t( 17.8, -4.1, '1.4');
   t( -17.8, -4.1, '-1.4');
+
+  // A zero remainder has the sign of the dividend, whatever the rounding mode.
+  t(6, 3, '0');
+  t(6, -3, '0');
+  t(-6, 3, '-0');
+  t(-6, -3, '-0');
+  t(0, -3, '0');
+  t(-0, 3, '-0');
+  Decimal.rounding = Decimal.ROUND_FLOOR;
+  t(6, 3, '0');
+  t(6, -3, '0');
+  Decimal.rounding = Decimal.ROUND_HALF_UP;
 
   t = function (a, b, expected, sd, rm) {
     Decimal.precision = sd;

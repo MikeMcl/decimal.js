@@ -1387,8 +1387,8 @@ P.minus = P.sub = function (y) {
  *   n % 0 =  N
  *   n % N =  N
  *   n % I =  n
- *   0 % n =  0
- *  -0 % n = -0
+ *   0 % n =  0    (if modulo is 3, the zero has the sign of n)
+ *  -0 % n = -0    (if modulo is 3, the zero has the sign of n, and if 9, the result is 0)
  *   0 % 0 =  N
  *   0 % N =  N
  *   0 % I =  0
@@ -1417,10 +1417,8 @@ P.modulo = P.mod = function (y) {
   // Return NaN if x is ±Infinity or NaN, or y is NaN or ±0.
   if (!x.d || !y.s || y.d && !y.d[0]) return new Ctor(NaN);
 
-  // Return x if y is ±Infinity or x is ±0.
-  if (!y.d || x.d && !x.d[0]) {
-    return finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
-  }
+  // Return x if y is ±Infinity.
+  if (!y.d) return finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
 
   // Prevent rounding of intermediate calculations.
   external = false;
@@ -1441,8 +1439,9 @@ P.modulo = P.mod = function (y) {
 
   r = x.minus(q);
 
-  // Truncated division gives a zero remainder the sign of the dividend.
-  if (Ctor.modulo == 1 && r.isZero()) r.s = x.s;
+  // A zero remainder has the sign of the divisor for floored division, is positive for Euclidian
+  // division, and otherwise has the sign of the dividend.
+  if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : x.s;
 
   return r;
 };

@@ -13,6 +13,7 @@
 * `config` and `set` now leave all settings unchanged if any value is invalid. Previously the values before the invalid one were applied.
 * `hypot` now applies `maxE` and `minE` to its arguments before the calculation, as `sum` does.
 * Fix `atanh` sometimes rounding incorrectly due to its result being rounded twice.
+* Fix #280: the sign of a zero returned by `mod` now depends on the `modulo` mode rather than on `rounding`. With the default `modulo`, it is the sign of the dividend, as with JavaScript's `%`, so `-6 mod 3` is now `-0`.
 
 #### 10.6.0
 * 06/07/2025
