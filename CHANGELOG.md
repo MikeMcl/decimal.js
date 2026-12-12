@@ -14,6 +14,7 @@
 * `hypot` now applies `maxE` and `minE` to its arguments before the calculation, as `sum` does.
 * Fix `atanh` sometimes rounding incorrectly due to its result being rounded twice.
 * Fix #280: the sign of a zero returned by `mod` now depends on the `modulo` mode rather than on `rounding`. With the default `modulo`, it is the sign of the dividend, as with JavaScript's `%`, so `-6 mod 3` is now `-0`.
+* Fix #284: `tan` losing digits for arguments near an odd multiple of pi/2.
 
 #### 10.6.0
 * 06/07/2025

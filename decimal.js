@@ -1805,7 +1805,7 @@
    *
    */
   P.tangent = P.tan = function () {
-    var pr, rm, wpr,
+    var cos, isCot, pr, rm, sin, wpr, y,
       x = this,
       Ctor = x.constructor;
 
@@ -1817,12 +1817,18 @@
     wpr = pr + 10;
 
     // Changes Ctor.precision and Ctor.rounding.
-    x = sine(Ctor, toLessThanHalfPi(Ctor, x, wpr + Math.max(x.e, x.sd()) + LOG_BASE));
+    x = toLessThanHalfPi(Ctor, x, wpr + Math.max(x.e, x.sd()) + LOG_BASE);
+
+    // If x > pi/4 use tan(x) = cot(pi/2 - x), as 1 - sin(x)^2 loses digits when x is near pi/2.
+    // getPi cannot throw here as toLessThanHalfPi has already called it with the same precision.
+    y = getPi(Ctor, Ctor.precision, 1).times(0.5).minus(x);
+    isCot = y.lt(x);
+    sin = sine(Ctor, isCot ? y : x);
 
     Ctor.precision = wpr;
-    x = finalise(x, wpr, 1, true);
-    x.s = 1;
-    x = divide(x, new Ctor(1).minus(x.times(x)).sqrt(), wpr, 0);
+    sin = finalise(sin, wpr, 1, true);
+    cos = new Ctor(1).minus(sin.times(sin)).sqrt();
+    x = isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
@@ -2488,7 +2494,7 @@
    *                           toStringBinary
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getLn10                  P.logarithm, naturalLogarithm
-   *  getPi                    P.acos, P.asin, P.atan, toLessThanHalfPi, atan2
+   *  getPi                    P.acos, P.asin, P.atan, P.tan, toLessThanHalfPi, atan2
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
    *  intPow                   P.toPower, parseNonDecimal
