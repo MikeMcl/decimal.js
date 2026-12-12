@@ -17,6 +17,11 @@ T('sin', function () {
     maxE: 9e15
   });
 
+  // The configuration must be unchanged after the precision limit is exceeded.
+  Decimal.precision = 1020;
+  T.assertException(function () { Decimal.sin(1); }, 'sin(1) with precision 1020');
+  T.assertEqual('1020, 4', Decimal.precision + ', ' + Decimal.rounding);
+
   t('NaN', 40, 4, 'NaN');
   t('0', 20, 4, '0');
   t('-0', 20, 4, '-0');

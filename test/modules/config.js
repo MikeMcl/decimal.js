@@ -368,6 +368,13 @@ T('config', function () {
   t(Decimal.precision === 50);
   t(Decimal.rounding === 4);
 
+  // None of the settings are changed if any of the values is invalid.
+  tx(function () {Decimal.config({precision: 30, rounding: 9})}, "precision: 30, rounding: 9");
+  t(Decimal.precision === 50);
+
+  tx(function () {Decimal.config({defaults: true, crypto: 2})}, "defaults: true, crypto: 2");
+  t(Decimal.precision === 50);
+
   // Decimal.set is an alias for Decimal.config
   T.assertEqual(Decimal.set, Decimal.config);
 });

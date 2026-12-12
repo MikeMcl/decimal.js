@@ -17,6 +17,11 @@ T('pow', function () {
     maxE: 9e15
   });
 
+  // The configuration must be unchanged after the precision limit is exceeded.
+  Decimal.precision = 1020;
+  T.assertException(function () { Decimal.pow(2.5, 0.3); }, 'pow(2.5, 0.3) with precision 1020');
+  T.assertEqual('1020, 4', Decimal.precision + ', ' + Decimal.rounding);
+
   t('9', '0.5', '3', 7, 4);
   t('9', '0.5', '3', 26, 4);
   t('0.9999999999', '6', '0.999999999400000000149999999980000000001', 39, 4);

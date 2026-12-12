@@ -9,6 +9,10 @@
 * `sum` with no arguments now returns `0` rather than throwing.
 * Fix #285: non-decimal string values with a `p` exponent are now correctly rounded to `precision` significant digits using rounding mode `rounding`, and `maxE` and `minE` are respected. They were previously sometimes parsed inexactly, or rounded to the precision of the wrong Decimal constructor.
 * Document that non-decimal string values are rounded to `precision`, unlike decimal string values.
+* #266 #268 #270 Fix the global state not being restored when an error is thrown. `precision` and/or `rounding` were left changed when `atan2`, `atanh`, `cos`, `pow`, `sin` or `tan` exceeded the precision limit, and results were no longer rounded after an invalid argument was passed to `hypot`.
+* `config` and `set` now leave all settings unchanged if any value is invalid. Previously the values before the invalid one were applied.
+* `hypot` now applies `maxE` and `minE` to its arguments before the calculation, as `sum` does.
+* Fix `atanh` sometimes rounding incorrectly due to its result being rounded twice.
 
 #### 10.6.0
 * 06/07/2025

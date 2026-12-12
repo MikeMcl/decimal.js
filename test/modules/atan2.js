@@ -17,6 +17,11 @@ T('atan2', function () {
     maxE: 9e15
   });
 
+  // The configuration must be unchanged after the precision limit is exceeded.
+  Decimal.precision = 1024;
+  T.assertException(function () { Decimal.atan2(1, -2); }, 'atan2(1, -2) with precision 1024');
+  T.assertEqual('1024, 4', Decimal.precision + ', ' + Decimal.rounding);
+
   t('NaN', '1', 20, 4, 'NaN');
   t('NaN', 'Infinity', 20, 4, 'NaN');
   t('0', 'NaN', 20, 4, 'NaN');

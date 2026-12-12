@@ -305,10 +305,9 @@
 
     pr = Ctor.precision;
     rm = Ctor.rounding;
-    Ctor.precision = pr + Math.max(x.e, x.sd()) + LOG_BASE;
-    Ctor.rounding = 1;
 
-    x = cosine(Ctor, toLessThanHalfPi(Ctor, x));
+    // Changes Ctor.precision and Ctor.rounding.
+    x = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr + Math.max(x.e, x.sd()) + LOG_BASE));
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
@@ -875,15 +874,14 @@
 
     x = divide(x.plus(1), new Ctor(1).minus(x), wpr + pr, 1);
 
-    Ctor.precision = pr + 4;
-    Ctor.rounding = 1;
-
-    x = x.ln();
-
     Ctor.precision = pr;
-    Ctor.rounding = rm;
+    external = false;
 
-    return x.times(0.5);
+    x = naturalLogarithm(x, pr + 4).times(0.5);
+
+    external = true;
+
+    return finalise(x, pr, rm, true);
   };
 
 
@@ -1677,10 +1675,9 @@
 
     pr = Ctor.precision;
     rm = Ctor.rounding;
-    Ctor.precision = pr + Math.max(x.e, x.sd()) + LOG_BASE;
-    Ctor.rounding = 1;
 
-    x = sine(Ctor, toLessThanHalfPi(Ctor, x));
+    // Changes Ctor.precision and Ctor.rounding.
+    x = sine(Ctor, toLessThanHalfPi(Ctor, x, pr + Math.max(x.e, x.sd()) + LOG_BASE));
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
@@ -1804,7 +1801,7 @@
    *
    */
   P.tangent = P.tan = function () {
-    var pr, rm,
+    var pr, rm, wpr,
       x = this,
       Ctor = x.constructor;
 
@@ -1813,12 +1810,15 @@
 
     pr = Ctor.precision;
     rm = Ctor.rounding;
-    Ctor.precision = pr + 10;
-    Ctor.rounding = 1;
+    wpr = pr + 10;
 
-    x = x.sin();
+    // Changes Ctor.precision and Ctor.rounding.
+    x = sine(Ctor, toLessThanHalfPi(Ctor, x, wpr + Math.max(x.e, x.sd()) + LOG_BASE));
+
+    Ctor.precision = wpr;
+    x = finalise(x, wpr, 1, true);
     x.s = 1;
-    x = divide(x, new Ctor(1).minus(x.times(x)).sqrt(), pr + 10, 0);
+    x = divide(x, new Ctor(1).minus(x.times(x)).sqrt(), wpr, 0);
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
@@ -2314,7 +2314,7 @@
     if (e > Ctor.maxE + 1 || e < Ctor.minE - 1) return new Ctor(e > 0 ? s / 0 : 0);
 
     external = false;
-    Ctor.rounding = x.s = 1;
+    x.s = 1;
 
     // Estimate the extra guard digits needed to ensure five correct rounding digits from
     // naturalLogarithm(x). Example of failure without these extra digits (precision: 10):
@@ -2348,7 +2348,6 @@
 
     r.s = s;
     external = true;
-    Ctor.rounding = rm;
 
     return finalise(r, pr, rm);
   };
@@ -2498,9 +2497,9 @@
    *  parseDecimal             Decimal
    *  parseNonDecimal          parseOther
    *  parseOther               Decimal
-   *  sin                      P.sin
+   *  sin                      P.sin, P.tan
    *  taylorSeries             P.cosh, P.sinh, cos, sin
-   *  toLessThanHalfPi         P.cos, P.sin
+   *  toLessThanHalfPi         P.cos, P.sin, P.tan
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
    *  truncate                 intPow
    *
@@ -3856,12 +3855,18 @@
 
 
   // Return the absolute value of `x` reduced to less than or equal to half pi.
-  function toLessThanHalfPi(Ctor, x) {
-    var t,
+  // Sets `Ctor.precision` to `sd` and `Ctor.rounding` to 1. The caller must restore them.
+  function toLessThanHalfPi(Ctor, x, sd) {
+    var halfPi, t,
       isNeg = x.s < 0,
-      pi = getPi(Ctor, Ctor.precision, 1),
-      halfPi = pi.times(0.5);
 
+      // This may throw so it must come before any change to the global state.
+      pi = getPi(Ctor, sd, 1);
+
+    Ctor.precision = sd;
+    Ctor.rounding = 1;
+
+    halfPi = pi.times(0.5);
     x = x.abs();
 
     if (x.lte(halfPi)) {
@@ -4206,7 +4211,7 @@
   function atan2(y, x) {
     y = new this(y);
     x = new this(x);
-    var r,
+    var pi, r,
       pr = this.precision,
       rm = this.rounding,
       wpr = pr + 4;
@@ -4232,13 +4237,16 @@
 
     // Both non-zero and finite
     } else if (x.s < 0) {
+
+      // This may throw so it must come before any change to the global state.
+      pi = getPi(this, wpr, 1);
+
       this.precision = wpr;
       this.rounding = 1;
       r = this.atan(divide(y, x, wpr, 1));
-      x = getPi(this, wpr, 1);
       this.precision = pr;
       this.rounding = rm;
-      r = y.s < 0 ? r.minus(x) : r.plus(x);
+      r = y.s < 0 ? r.minus(pi) : r.plus(pi);
     } else {
       r = this.atan(divide(y, x, wpr, 1));
     }
@@ -4300,10 +4308,13 @@
    *
    * E.g. Decimal.config({ precision: 20, rounding: 4 })
    *
+   * If any of the values is invalid, an error is thrown and none of the settings are changed.
+   *
    */
   function config(obj) {
     if (!obj || typeof obj !== 'object') throw Error(decimalError + 'Object expected');
     var i, p, v,
+      settings = {},
       useDefaults = obj.defaults === true,
       ps = [
         'precision', 1, MAX_DIGITS,
@@ -4316,30 +4327,33 @@
       ];
 
     for (i = 0; i < ps.length; i += 3) {
-      if (p = ps[i], useDefaults) this[p] = DEFAULTS[p];
+      if (p = ps[i], useDefaults) settings[p] = DEFAULTS[p];
       if ((v = obj[p]) !== void 0) {
-        if (mathfloor(v) === v && v >= ps[i + 1] && v <= ps[i + 2]) this[p] = v;
+        if (mathfloor(v) === v && v >= ps[i + 1] && v <= ps[i + 2]) settings[p] = v;
         else throw Error(invalidArgument + p + ': ' + v);
       }
     }
 
-    if (p = 'crypto', useDefaults) this[p] = DEFAULTS[p];
+    if (p = 'crypto', useDefaults) settings[p] = DEFAULTS[p];
     if ((v = obj[p]) !== void 0) {
       if (v === true || v === false || v === 0 || v === 1) {
         if (v) {
           if (typeof crypto != 'undefined' && crypto &&
             (crypto.getRandomValues || crypto.randomBytes)) {
-            this[p] = true;
+            settings[p] = true;
           } else {
             throw Error(cryptoUnavailable);
           }
         } else {
-          this[p] = false;
+          settings[p] = false;
         }
       } else {
         throw Error(invalidArgument + p + ': ' + v);
       }
     }
+
+    // All the values are valid.
+    for (p in settings) if (settings.hasOwnProperty(p)) this[p] = settings[p];
 
     return this;
   }
@@ -4621,20 +4635,20 @@
       inf = 0,
       len = args.length;
 
-    external = false;
-
     for (; i < len;) {
+
+      // This may throw so `external` must be true here.
       n = new this(args[i++]);
 
       if (!n.d) {
         if (n.s) inf = 1;
         else t = n;
       } else if (!inf && t.d) {
+        external = false;
         t = t.plus(n.times(n));
+        external = true;
       }
     }
-
-    external = true;
 
     // An infinite argument takes precedence over a NaN, same as Math.hypot.
     return inf ? new this(1 / 0) : t.sqrt();

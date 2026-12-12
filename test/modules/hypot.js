@@ -32,6 +32,9 @@ T('hypot', function () {
   T.assertException(function () { Decimal.hypot(NaN, 'rubbish'); }, 'hypot(NaN, "rubbish")');
   T.assertException(function () { Decimal.hypot([Infinity, 'rubbish']); }, 'hypot([Infinity, "rubbish"])');
 
+  // Results must still be rounded to `precision` after an invalid argument throws.
+  T.assertEqual('2', new Decimal('1.00000000000000000000000000000000000000000000000001').plus(1).valueOf());
+
   t('1', 'NaN', 20, 4, 'NaN');
   t('NaN', '1', 20, 4, 'NaN');
   t('Infinity', 'NaN', 20, 4, 'Infinity');
