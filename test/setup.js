@@ -11,7 +11,12 @@ T = (function () {
     tests();
     time = new Date() - time;
     T.result = [passed, testNumber, time];
-    if (passed !== testNumber) write('\n');
+    if (passed !== testNumber) {
+      write('\n');
+
+      // Exit with a failing status once all the tests have run.
+      if (typeof window == 'undefined') process.exitCode = 1;
+    }
     write(' ' + passed + ' of ' + testNumber + ' tests passed in ' + time + ' ms\n');
   }
 
