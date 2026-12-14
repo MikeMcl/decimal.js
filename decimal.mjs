@@ -674,7 +674,7 @@ P.hyperbolicSine = P.sinh = function () {
  * Domain: [-Infinity, Infinity]
  * Range: [-1, 1]
  *
- * tanh(x) = sinh(x) / cosh(x)
+ * tanh(x) = (exp(2x) - 1) / (exp(2x) + 1)
  *
  * tanh(0)         = 0
  * tanh(-0)        = -0
@@ -684,19 +684,44 @@ P.hyperbolicSine = P.sinh = function () {
  *
  */
 P.hyperbolicTangent = P.tanh = function () {
-  var pr, rm,
+  var a, bounds, n, r,
     x = this,
-    Ctor = x.constructor;
+    Ctor = x.constructor,
+    pr = Ctor.precision,
+    rm = Ctor.rounding,
+    ext = external,
+    guard = 10;
 
   if (!x.isFinite()) return new Ctor(x.s);
   if (x.isZero()) return new Ctor(x);
 
-  pr = Ctor.precision;
-  rm = Ctor.rounding;
-  Ctor.precision = pr + 7;
-  Ctor.rounding = 1;
+  external = false;
+  try {
+    a = x.abs();
+    n = Math.max(pr, x.sd());
 
-  return divide(x.sinh(), x.cosh(), Ctor.precision = pr, Ctor.rounding = rm);
+    // 0 < 1 - tanh(a) < 2 exp(-2a) and 0 < a - tanh(a) < a^3 / 3.
+    if (a.gte(2 * (pr + 2))) {
+      r = new Ctor(1).minus('1e-' + (pr + 1));
+    } else if (2 * a.e < -n - 3) {
+      r = a.minus('1e' + (a.e - n - 1));
+    } else {
+      for (;;) {
+        Ctor.precision = 2 * (pr + guard) + n + 20;
+        bounds = tanhBounds(a, pr + guard);
+        bounds[0].s = bounds[1].s = x.s;
+        r = finalise(bounds[0], pr, rm);
+        if (r.eq(finalise(bounds[1], pr, rm))) break;
+        guard *= 2;
+      }
+    }
+  } finally {
+    external = ext;
+    Ctor.precision = pr;
+  }
+
+  r.s = x.s;
+  return finalise(r, pr, rm);
 };
 
 
@@ -2261,13 +2286,25 @@ P.toOctal = function (sd, rm) {
  *
  */
 P.toPower = P.pow = function (y) {
-  var e, k, pr, r, rm, s,
+  var e, k, pr, r, rm, s, yn,
     x = this,
-    Ctor = x.constructor,
-    yn = +(y = new Ctor(y));
+    Ctor = x.constructor;
 
-  // Either ±Infinity, NaN or ±0?
-  if (!x.d || !y.d || !x.d[0] || !y.d[0]) return new Ctor(mathpow(+x, yn));
+  y = new Ctor(y);
+
+  if (!y.s) return new Ctor(NaN);
+  if (y.d && !y.d[0]) return new Ctor(1);
+  if (!x.s) return new Ctor(NaN);
+
+  if (!y.d) {
+    k = x.abs().cmp(1);
+    return new Ctor(!k ? NaN : k == y.s ? Infinity : 0);
+  }
+
+  if (!x.d || !x.d[0]) {
+    s = x.s < 0 && y.isInt() && isOdd(y) ? -1 : 1;
+    return new Ctor((x.d ? y.s < 0 : y.s > 0) ? s / 0 : s * 0);
+  }
 
   x = new Ctor(x);
 
@@ -2277,6 +2314,8 @@ P.toPower = P.pow = function (y) {
   rm = Ctor.rounding;
 
   if (y.eq(1)) return finalise(x, pr, rm);
+
+  yn = +y;
 
   // y exponent
   e = mathfloor(y.e / LOG_BASE);
@@ -2296,7 +2335,7 @@ P.toPower = P.pow = function (y) {
     if (e < y.d.length - 1) return new Ctor(NaN);
 
     // Result is positive if x is negative and the last digit of integer y is even.
-    if ((y.d[e] & 1) == 0) s = 1;
+    if (!isOdd(y)) s = 1;
 
     // if x.eq(-1)
     if (x.e == 0 && x.d[0] == 1 && x.d.length == 1) {
@@ -2317,7 +2356,7 @@ P.toPower = P.pow = function (y) {
   // Exponent estimate may be incorrect e.g. x: 0.999999999999999999, y: 2.29, e: 0, r.e: -1.
 
   // Overflow/underflow?
-  if (e > Ctor.maxE + 1 || e < Ctor.minE - 1) return new Ctor(e > 0 ? s / 0 : 0);
+  if (e > Ctor.maxE + 1 || e < Ctor.minE - 1) return new Ctor(e > 0 ? s / 0 : s * 0);
 
   external = false;
   x.s = 1;
@@ -2329,7 +2368,17 @@ P.toPower = P.pow = function (y) {
   k = Math.min(12, (e + '').length);
 
   // r = x^y = exp(y*ln(x))
-  r = naturalExponential(y.times(naturalLogarithm(x, pr + k)), pr);
+  r = y.times(naturalLogarithm(x, pr + k));
+
+  // Preserve the side of 1 when the exponential correction is below the rounding digits.
+  if (r.e < -pr - 1) {
+    r = r.plus(1);
+    r.s = s;
+    external = true;
+    return finalise(r, pr, rm);
+  }
+
+  r = naturalExponential(r, pr);
 
   // r may be Infinity, e.g. (0.9999999999999999).pow(-1e+40)
   if (r.d) {
@@ -2476,16 +2525,16 @@ P.valueOf = P.toJSON = function () {
  *  convertBase              toStringBinary, parseNonDecimal
  *  cos                      P.cos
  *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
- *                           P.logarithm, P.modulo, P.squareRoot, P.tan, P.tanh, P.toFraction,
+ *                           P.logarithm, P.modulo, P.squareRoot, P.tan, P.toFraction,
  *                           P.toNearest, toStringBinary, naturalExponential, naturalLogarithm,
- *                           taylorSeries, atan2
+ *                           tanhBounds, taylorSeries, atan2
  *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cos, P.cosh,
  *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
  *                           P.modulo, P.negated, P.plus, P.round, P.sin, P.sinh, P.squareRoot,
- *                           P.tan, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
+ *                           P.tan, P.tanh, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
  *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
  *                           P.truncated, divide, getLn10, getPi, naturalExponential,
- *                           naturalLogarithm, ceil, floor, round, trunc, parseNonDecimal
+ *                           naturalLogarithm, tanhBounds, ceil, floor, round, trunc, parseNonDecimal
  *  finiteToString           P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
  *                           toStringBinary
  *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
@@ -2494,7 +2543,7 @@ P.valueOf = P.toJSON = function () {
  *  getPrecision             P.precision, P.toFraction, parseNonDecimal
  *  getZeroString            digitsToString, finiteToString
  *  intPow                   P.toPower, parseNonDecimal
- *  isOdd                    toLessThanHalfPi
+ *  isOdd                    P.toPower, toLessThanHalfPi
  *  maxOrMin                 max, min
  *  naturalExponential       P.naturalExponential, P.toPower
  *  naturalLogarithm         P.acosh, P.asinh, P.atanh, P.logarithm, P.naturalLogarithm,
@@ -2504,6 +2553,7 @@ P.valueOf = P.toJSON = function () {
  *  parseNonDecimal          parseOther
  *  parseOther               Decimal
  *  sin                      P.sin, P.tan
+ *  tanhBounds               P.tanh
  *  taylorSeries             P.cosh, P.sinh, cos, sin
  *  toLessThanHalfPi         P.cos, P.sin, P.tan
  *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
@@ -3241,7 +3291,8 @@ function intPow(Ctor, x, n, pr) {
 
 
 function isOdd(n) {
-  return n.d[n.d.length - 1] & 1;
+  // An integer's units word may be an implicit zero.
+  return n.d[mathfloor(n.e / LOG_BASE)] & 1;
 }
 
 
@@ -3813,6 +3864,42 @@ function sine(Ctor, x) {
   }
 
   return x;
+}
+
+
+// Bound tanh(x) via v / (v + 2), keeping v = exp(2x) - 1 through each squaring.
+function tanhBounds(x, sd) {
+  var err, i, j, r, sum, t, v,
+    Ctor = x.constructor,
+    k = 0,
+    n = 1;
+
+  x = x.times(2);
+  while (x.e > -2) {
+    x = x.times(0.03125);
+    k += 5;
+  }
+
+  sd += Math.ceil(k * LOG10_2);
+  t = sum = x = finalise(x, sd, 1);
+
+  for (;;) {
+    t = divide(t.times(x), new Ctor(++n), sd, 1);
+    if (t.e < x.e - sd) break;
+    sum = sum.plus(t);
+  }
+
+  // Each term retains at least (1 - u)^(2n) >= 1 - 2nu of its value, u = 10^(1-sd).
+  // The exact sum is at most (sum + 2t)/(1 - 2nu) since successive ratios are below 1/2.
+  err = (4 * n + 4) + 'e' + (sum.e + 2 - sd);
+  r = [sum, sum.plus(err)];
+  for (i = 0; i < 2; i++) {
+    v = r[i];
+    for (j = k; j--;) v = finalise(v.times(v.plus(2)), sd, 1 - i);
+    r[i] = divide(v, v.plus(2), sd, 1 - i);
+  }
+
+  return r;
 }
 
 
