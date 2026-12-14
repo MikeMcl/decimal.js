@@ -882,8 +882,8 @@ T('modulo', function () {
   // The same rule applies when the divisor is infinite.
   t(0, '-Infinity', '-0');
   t(-0, 'Infinity', '0');
-  t(5, '-Infinity', '5');
-  t(-5, 'Infinity', '-5');
+  t(5, '-Infinity', '-Infinity');
+  t(-5, 'Infinity', 'Infinity');
   Decimal.rounding = Decimal.ROUND_FLOOR;
   t(6, 3, '0');
   t(-6, 3, '0');
@@ -912,7 +912,7 @@ T('modulo', function () {
   t(-0, 'Infinity', '0');
   t(-0, '-Infinity', '0');
   t(5, '-Infinity', '5');
-  t(-5, 'Infinity', '-5');
+  t(-5, 'Infinity', 'Infinity');
   Decimal.rounding = Decimal.ROUND_FLOOR;
   t(6, 3, '0');
   t(6, -3, '0');
@@ -946,6 +946,40 @@ T('modulo', function () {
   t(6, 3, '0');
   t(6, -3, '0');
   Decimal.rounding = Decimal.ROUND_HALF_UP;
+
+  // The sign of the remainder for each modulo mode, as given in the API documentation, including
+  // when the remainder is zero or the divisor is infinite, and whatever the rounding mode.
+  // Each row: dividend, divisor, and the expected result for modulo modes 0, 1, 2, 3, 6 and 9.
+  [
+    [ '5',         '3', '-1',        '2',  '-1',        '2',         '-1', '2'],
+    [ '5',        '-3', '-1',        '2',  '2',         '-1',        '-1', '2'],
+    ['-5',         '3', '1',         '-2', '-2',        '1',         '1',  '1'],
+    ['-5',        '-3', '1',         '-2', '1',         '-2',        '1',  '1'],
+    [ '6',         '3', '-0',        '0',  '-0',        '0',         '0',  '0'],
+    [ '6',        '-3', '-0',        '0',  '0',         '-0',        '0',  '0'],
+    ['-6',         '3', '0',         '-0', '-0',        '0',         '-0', '0'],
+    ['-6',        '-3', '0',         '-0', '0',         '-0',        '-0', '0'],
+    [ '0',         '3', '-0',        '0',  '-0',        '0',         '0',  '0'],
+    [ '0',        '-3', '-0',        '0',  '0',         '-0',        '0',  '0'],
+    ['-0',         '3', '0',         '-0', '-0',        '0',         '-0', '0'],
+    ['-0',        '-3', '0',         '-0', '0',         '-0',        '-0', '0'],
+    [ '5',  'Infinity', '-Infinity', '5',  '-Infinity', '5',         '5',  '5'],
+    [ '5', '-Infinity', '-Infinity', '5',  '5',         '-Infinity', '5',  '5'],
+    ['-5',  'Infinity', 'Infinity',  '-5', '-5',        'Infinity',  '-5', 'Infinity'],
+    ['-5', '-Infinity', 'Infinity',  '-5', 'Infinity',  '-5',        '-5', 'Infinity'],
+    [ '0',  'Infinity', '-0',        '0',  '-0',        '0',         '0',  '0'],
+    [ '0', '-Infinity', '-0',        '0',  '0',         '-0',        '0',  '0'],
+    ['-0',  'Infinity', '0',         '-0', '-0',        '0',         '-0', '0'],
+    ['-0', '-Infinity', '0',         '-0', '0',         '-0',        '-0', '0']
+  ].forEach(function (row) {
+    [0, 1, 2, 3, 6, 9].forEach(function (modulo, i) {
+      Decimal.modulo = modulo;
+      Decimal.rounding = Decimal.ROUND_FLOOR;
+      t(row[0], row[1], row[i + 2]);
+      Decimal.rounding = Decimal.ROUND_HALF_UP;
+      t(row[0], row[1], row[i + 2]);
+    });
+  });
 
   t = function (a, b, expected, sd, rm) {
     Decimal.precision = sd;

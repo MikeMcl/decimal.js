@@ -1209,6 +1209,19 @@ Decimal.set({ toExpPos: 0 })</pre>
        </tr>
     </table>
     <p>
+      The sign of the remainder given in the table also applies to a remainder of zero, so, for
+      example, <code>6 mod -3</code> is <code>-0</code> if <code>modulo</code> is <code>3</code>.
+      If <code>modulo</code> is <code>6</code>, a remainder of zero has the same sign as the
+      dividend.
+    </p>
+    <p>
+      If the divisor is <code>&plusmn;Infinity</code>, a non-zero dividend is returned if it has
+      the sign given in the table, or if <code>modulo</code> is <code>6</code>. Otherwise, the
+      remainder is an infinity with the sign given in the table, so, for example,
+      <code>5 mod -Infinity</code> is <code>-Infinity</code> if <code>modulo</code> is
+      <code>3</code>.
+    </p>
+    <p>
       The rounding/modulo modes are available as enumerated properties of the Decimal constructor.
     </p>
     <pre>Decimal.set({ modulo: Decimal.EUCLID })

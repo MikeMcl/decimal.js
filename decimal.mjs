@@ -1386,12 +1386,13 @@ P.minus = P.sub = function (y) {
 /*
  *   n % 0 =  N
  *   n % N =  N
- *   n % I =  n
- *   0 % n =  0    (if modulo is 3, the zero has the sign of n)
- *  -0 % n = -0    (if modulo is 3, the zero has the sign of n, and if 9, the result is 0)
+ *   n % I =  n    (or I or -I, if n does not have the sign given below)
+ *   0 % n =  0    (or -0, see below)
+ *  -0 % n = -0    (or 0, see below)
  *   0 % 0 =  N
  *   0 % N =  N
- *   0 % I =  0
+ *   0 % I =  0    (or -0, see below)
+ *  -0 % I = -0    (or 0, see below)
  *   N % n =  N
  *   N % 0 =  N
  *   N % N =  N
@@ -1404,11 +1405,20 @@ P.minus = P.sub = function (y) {
  * Return a new Decimal whose value is the value of this Decimal modulo `y`, rounded to
  * `precision` significant digits using rounding mode `rounding`.
  *
- * The result depends on the modulo mode.
+ * The result depends on the modulo mode, which determines the sign of the remainder:
+ *
+ *   0  ROUND_UP      The opposite of the sign of the dividend.
+ *   1  ROUND_DOWN    The sign of the dividend.
+ *   2  ROUND_CEIL    The opposite of the sign of the divisor.
+ *   3  ROUND_FLOOR   The sign of the divisor.
+ *   9  EUCLID        Positive.
+ *
+ * For the other modes, the remainder may have either sign, but has the sign of the dividend if it
+ * is zero or if the divisor is infinite.
  *
  */
 P.modulo = P.mod = function (y) {
-  var q, r,
+  var m, q, r, s,
     x = this,
     Ctor = x.constructor;
 
@@ -1417,25 +1427,30 @@ P.modulo = P.mod = function (y) {
   // Return NaN if x is ±Infinity or NaN, or y is NaN or ±0.
   if (!x.d || !y.s || y.d && !y.d[0]) return new Ctor(NaN);
 
-  // Return x if y is ±Infinity, with the zero-sign rule below applied
-  // when x is zero.
+  m = Ctor.modulo;
+
+  // The sign of the remainder (for modes 4 to 8, only if it is zero or y is ±Infinity).
+  s = m == 0 ? -x.s : m == 2 ? -y.s : m == 3 ? y.s : m == 9 ? 1 : x.s;
+
+  // If y is ±Infinity, return x if it is zero or has the sign s, else return Infinity with sign s.
   if (!y.d) {
+    if (x.d[0] && x.s != s) return new Ctor(s / 0);
     r = finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
-    if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : x.s;
+    r.s = s;
     return r;
   }
 
   // Prevent rounding of intermediate calculations.
   external = false;
 
-  if (Ctor.modulo == 9) {
+  if (m == 9) {
 
     // Euclidian division: q = sign(y) * floor(x / abs(y))
     // result = x - q * y    where  0 <= result < abs(y)
     q = divide(x, y.abs(), 0, 3, 1);
     q.s *= y.s;
   } else {
-    q = divide(x, y, 0, Ctor.modulo, 1);
+    q = divide(x, y, 0, m, 1);
   }
 
   q = q.times(y);
@@ -1444,9 +1459,8 @@ P.modulo = P.mod = function (y) {
 
   r = x.minus(q);
 
-  // A zero remainder has the sign of the divisor for floored division, is positive for Euclidian
-  // division, and otherwise has the sign of the dividend.
-  if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : x.s;
+  // The sign of a zero must not depend on the rounding mode used by the subtraction.
+  if (r.isZero()) r.s = s;
 
   return r;
 };
