@@ -16,6 +16,7 @@
 * Fix #280: the sign of a zero returned by `mod` now depends on the `modulo` mode rather than on `rounding`. With the default `modulo`, it is the sign of the dividend, as with JavaScript's `%`, so `-6 mod 3` is now `-0`.
 * #294 The sign of the result of `mod` now also follows the `modulo` mode when the divisor is infinite. With the default `modulo` the dividend is still returned, but if `modulo` is `3`, for example, `5 mod -Infinity` is now `-Infinity`, as in Python, rather than `5`.
 * Fix #284: `tan` losing digits for arguments near an odd multiple of pi/2.
+* #269 Fix `random` throwing when `crypto` is `true` and more than 114688 digits are requested, by keeping within the Web Crypto limit for a single `getRandomValues` call.
 
 #### 10.6.0
 * 06/07/2025
