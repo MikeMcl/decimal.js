@@ -1412,7 +1412,8 @@
    *
    */
   P.modulo = P.mod = function (y) {
-    var q, r,
+    var k, m, q, r, shift, xe, ye,
+      ext = external,
       x = this,
       Ctor = x.constructor;
 
@@ -1424,28 +1425,54 @@
     // Return x if y is ±Infinity.
     if (!y.d) return finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
 
-    // Prevent rounding of intermediate calculations.
-    external = false;
-
-    if (Ctor.modulo == 9) {
-
-      // Euclidian division: q = sign(y) * floor(x / abs(y))
-      // result = x - q * y    where  0 <= result < abs(y)
-      q = divide(x, y.abs(), 0, 3, 1);
-      q.s *= y.s;
-    } else {
-      q = divide(x, y, 0, Ctor.modulo, 1);
+    function residue(a) {
+      return a.minus(divide(a, m, 0, 1, 1).times(m));
     }
 
-    q = q.times(y);
+    // Prevent rounding of intermediate calculations.
+    external = false;
+    try {
+      xe = mathfloor(x.e / LOG_BASE) - x.d.length + 1;
+      ye = mathfloor(y.e / LOG_BASE) - y.d.length + 1;
+      shift = xe - ye;
+      if (x.d[0] && shift > y.d.length) {
 
-    external = true;
+        // Work in base 1e7 words so even the largest exponent gap is a safe integer.
+        // Reducing modulo 2|y| also preserves the quotient parity for half-even ties.
+        x = new Ctor(x);
+        x.e -= xe * LOG_BASE;
+        y.e -= ye * LOG_BASE;
+        m = y.abs().times(2);
+        k = new Ctor(BASE);
+        for (; shift; shift = mathfloor(shift / 2)) {
+          if (shift % 2) x = residue(x.times(k));
+          if (shift > 1) k = residue(k.times(k));
+        }
+      } else {
+        ye = 0;
+      }
 
-    r = x.minus(q);
+      if (Ctor.modulo == 9) {
+
+        // Euclidian division: q = sign(y) * floor(x / abs(y))
+        // result = x - q * y    where  0 <= result < abs(y)
+        q = divide(x, y.abs(), 0, 3, 1);
+        q.s *= y.s;
+      } else {
+        q = divide(x, y, 0, Ctor.modulo, 1);
+      }
+
+      r = x.minus(q.times(y));
+      if (r.d[0]) r.e += ye * LOG_BASE;
+    } finally {
+      external = ext;
+    }
+
+    finalise(r, Ctor.precision, Ctor.rounding);
 
     // A zero remainder has the sign of the divisor for floored division, is positive for Euclidian
     // division, and otherwise has the sign of the dividend.
-    if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : x.s;
+    if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : this.s;
 
     return r;
   };
@@ -2012,7 +2039,7 @@
    *
    */
   P.toFixed = function (dp, rm) {
-    var str, y,
+    var ext, str, y,
       x = this,
       Ctor = x.constructor;
 
@@ -2024,7 +2051,14 @@
       if (rm === void 0) rm = Ctor.rounding;
       else checkInt32(rm, 0, 8);
 
-      y = finalise(new Ctor(x), dp + x.e + 1, rm);
+      // The rounded string can have an exponent outside the constructor's range.
+      ext = external;
+      external = false;
+      try {
+        y = finalise(new Ctor(x), dp + x.e + 1, rm);
+      } finally {
+        external = ext;
+      }
       str = finiteToString(y, false, dp + y.e + 1);
     }
 
@@ -2051,6 +2085,11 @@
       xd = x.d,
       Ctor = x.constructor;
 
+    if (maxD != null) {
+      maxD = new Ctor(maxD);
+      if (!maxD.isInt() || maxD.lt(1)) throw Error(invalidArgument + maxD);
+    }
+
     if (!xd) return new Ctor(x);
 
     n1 = d0 = new Ctor(1);
@@ -2061,15 +2100,8 @@
     k = e % LOG_BASE;
     d.d[0] = mathpow(10, k < 0 ? LOG_BASE + k : k);
 
-    if (maxD == null) {
-
-      // d is 10**e, the minimum max-denominator needed.
-      maxD = e > 0 ? d : n1;
-    } else {
-      n = new Ctor(maxD);
-      if (!n.isInt() || n.lt(n1)) throw Error(invalidArgument + n);
-      maxD = n.gt(d) ? (e > 0 ? d : n1) : n;
-    }
+    // d is 10**e, the minimum max-denominator needed.
+    if (maxD == null || maxD.gt(d)) maxD = e > 0 ? d : n1;
 
     external = false;
     n = new Ctor(digitsToString(xd));
@@ -4399,7 +4431,7 @@
    *
    */
   function clone(obj) {
-    var i, p, ps;
+    var i, p, ps, settings, v;
 
     /*
      * The Decimal constructor and exported function.
@@ -4579,11 +4611,17 @@
     Decimal.trunc = trunc;        // ES6
 
     if (obj === void 0) obj = {};
-    if (obj) {
-      if (obj.defaults !== true) {
-        ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
-        for (i = 0; i < ps.length;) if (!obj.hasOwnProperty(p = ps[i++])) obj[p] = this[p];
+    if (obj && typeof obj == 'object') {
+      settings = { defaults: obj.defaults === true };
+      ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
+
+      for (i = 0; i < ps.length; i++) {
+        p = ps[i];
+        v = settings.defaults || Object.prototype.hasOwnProperty.call(obj, p) ? obj[p] : void 0;
+        settings[p] = v === void 0 && !settings.defaults ? this[p] : v;
       }
+
+      obj = settings;
     }
 
     Decimal.config(obj);

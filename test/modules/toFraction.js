@@ -248,4 +248,15 @@ T('toFraction', function () {
   tx(function () {new Decimal('123.45').toFraction(-23)}, ".toFraction(-23)");
   tx(function () {new Decimal('123.45').toFraction(Infinity)}, ".toFraction(Infinity)");
   tx(function () {new Decimal('123.45').toFraction('-Infinity')}, ".toFraction('-Infinity')");
+
+  [Infinity, -Infinity, NaN].forEach(function (n) {
+    var x = new Decimal(n);
+    [0, -1, 0.5, Infinity, NaN].forEach(function (d) {
+      tx(function () { x.toFraction(d) }, n + '.toFraction(' + d + ')');
+    });
+    T.assertEqual(String(n), x.toFraction().valueOf());
+    T.assertEqual(String(n), x.toFraction(null).valueOf());
+    T.assertEqual(String(n), x.toFraction('2').valueOf());
+    T.assertEqual(String(n), x.toFraction(new Decimal(3)).valueOf());
+  });
 });

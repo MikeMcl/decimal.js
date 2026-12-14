@@ -140,5 +140,33 @@ T('clone', function () {
   D3 = Decimal.clone({ defaults: false });
 
   t(D3.rounding === 2);
+
+  var options = { precision: 5 };
+  var Child = Decimal.clone(Object.freeze({ precision: 5 }));
+  t(Child.precision === 5);
+  t(Child.rounding === Decimal.rounding);
+  Child.rounding = 0;
+  t(Decimal.rounding === 2);
+
+  Decimal.clone(options);
+  t(Object.keys(options).join() === 'precision');
+  t(Decimal.clone(Object.preventExtensions(options)).rounding === 2);
+  t(Decimal.clone(Object.freeze({ defaults: true, precision: 5 })).rounding === 4);
+  T.assertException(function () { Decimal.clone(Object.freeze({ precision: 0 })) }, 'precision: 0');
+
+  var Parent = Decimal.clone({ defaults: true, precision: 3 });
+  var missing = { precision: undefined };
+  t(Parent.clone(missing).precision === 3);
+  Child = Parent.clone(Object.freeze(missing));
+  t(Child.precision === 3);
+  t(new Child(1).plus('0.23456').valueOf() === '1.23');
+  t(Parent.clone(Object.freeze({ defaults: true, precision: undefined })).precision === 20);
+
+  var reads = 0;
+  var accessor = Object.defineProperty({}, 'precision', {
+    get: function () { return reads++ ? 0 : undefined }
+  });
+  t(Parent.clone(Object.freeze(accessor)).precision === 3);
+  t(reads === 1);
 });
 
