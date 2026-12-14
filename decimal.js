@@ -733,12 +733,12 @@
     if (k !== -1) {
       return k === 0
         // |x| is 1
-        ? x.isNeg() ? getPi(Ctor, pr, rm) : new Ctor(0)
+        ? x.isNeg() ? getAngle(Ctor, 1, 1) : new Ctor(0)
         // |x| > 1 or x is NaN
         : new Ctor(NaN);
     }
 
-    if (x.isZero()) return getPi(Ctor, pr + 4, rm).times(0.5);
+    if (x.isZero()) return getAngle(Ctor, 0.5, 1);
 
     // TODO? Special case acos(0.5) = pi/3 and acos(-0.5) = 2*pi/3
 
@@ -907,8 +907,7 @@
    *
    */
   P.inverseSine = P.asin = function () {
-    var halfPi, k,
-      pr, rm,
+    var k, pr, rm,
       x = this,
       Ctor = x.constructor;
 
@@ -919,16 +918,11 @@
     rm = Ctor.rounding;
 
     if (k !== -1) {
-
-      // |x| is 1
-      if (k === 0) {
-        halfPi = getPi(Ctor, pr + 4, rm).times(0.5);
-        halfPi.s = x.s;
-        return halfPi;
-      }
-
-      // |x| > 1 or x is NaN
-      return new Ctor(NaN);
+      return k === 0
+        // |x| is 1
+        ? getAngle(Ctor, 0.5, x.s)
+        // |x| > 1 or x is NaN
+        : new Ctor(NaN);
     }
 
     // TODO? Special case asin(1/2) = pi/6 and asin(-1/2) = -pi/6
@@ -973,17 +967,11 @@
 
     if (!x.isFinite()) {
       if (!x.s) return new Ctor(NaN);
-      if (pr + 4 <= PI_PRECISION) {
-        r = getPi(Ctor, pr + 4, rm).times(0.5);
-        r.s = x.s;
-        return r;
-      }
+      return getAngle(Ctor, 0.5, x.s);
     } else if (x.isZero()) {
       return new Ctor(x);
     } else if (x.abs().eq(1) && pr + 4 <= PI_PRECISION) {
-      r = getPi(Ctor, pr + 4, rm).times(0.25);
-      r.s = x.s;
-      return r;
+      return getAngle(Ctor, 0.25, x.s);
     }
 
     Ctor.precision = wpr = pr + 10;
@@ -2507,13 +2495,14 @@
    *                           P.modulo, P.negated, P.plus, P.round, P.sin, P.sinh, P.squareRoot,
    *                           P.tan, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
-   *                           P.truncated, divide, getLn10, getPi, naturalExponential,
+   *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
    *                           naturalLogarithm, ceil, floor, round, trunc, parseNonDecimal
    *  finiteToString           P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
    *                           toStringBinary
+   *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getLn10                  P.logarithm, naturalLogarithm
-   *  getPi                    P.acos, P.asin, P.atan, P.tan, toLessThanHalfPi, atan2
+   *  getPi                    P.tan, toLessThanHalfPi, atan2
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
    *  intPow                   P.toPower, parseNonDecimal
@@ -2532,8 +2521,8 @@
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
    *  truncate                 intPow
    *
-   *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getLn10, getPi,
-   *                           naturalLogarithm, config, parseNonDecimal, parseOther, random,
+   *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getAngle, getLn10,
+   *                           getPi, naturalLogarithm, config, parseNonDecimal, parseOther, random,
    *                           Decimal
    */
 
@@ -3163,6 +3152,24 @@
     }
 
     return str;
+  }
+
+
+  // Return pi * k with the sign s, rounded to `precision` using rounding mode `rounding`.
+  // k is 0.25, 0.5, 0.75 or 1.
+  function getAngle(Ctor, k, s) {
+    var r,
+      pr = Ctor.precision;
+
+    if ((k == 1 ? pr : pr + 4) > PI_PRECISION) throw Error(precisionLimitExceeded);
+
+    // Multiply exactly, so that the result is only rounded once, after its sign has been set.
+    external = false;
+    r = new Ctor(PI).times(k);
+    external = true;
+    r.s = s;
+
+    return finalise(r, pr, Ctor.rounding, true);
   }
 
 
@@ -4251,18 +4258,15 @@
 
     // Both ±Infinity
     } else if (!y.d && !x.d) {
-      r = getPi(this, wpr, 1).times(x.s > 0 ? 0.25 : 0.75);
-      r.s = y.s;
+      r = getAngle(this, x.s > 0 ? 0.25 : 0.75, y.s);
 
     // x is ±Infinity or y is ±0
     } else if (!x.d || y.isZero()) {
-      r = x.s < 0 ? getPi(this, pr, rm) : new this(0);
-      r.s = y.s;
+      r = x.s < 0 ? getAngle(this, 1, y.s) : new this(y.s * 0);
 
     // y is ±Infinity or x is ±0
     } else if (!y.d || x.isZero()) {
-      r = getPi(this, wpr, 1).times(0.5);
-      r.s = y.s;
+      r = getAngle(this, 0.5, y.s);
 
     // Both non-zero and finite
     } else if (x.s < 0) {

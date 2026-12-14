@@ -17,6 +17,8 @@
 * #294 The sign of the result of `mod` now also follows the `modulo` mode when the divisor is infinite. With the default `modulo` the dividend is still returned, but if `modulo` is `3`, for example, `5 mod -Infinity` is now `-Infinity`, as in Python, rather than `5`.
 * Fix #284: `tan` losing digits for arguments near an odd multiple of pi/2.
 * #269 Fix `random` throwing when `crypto` is `true` and more than 114688 digits are requested, by keeping within the Web Crypto limit for a single `getRandomValues` call.
+* #267 Fix `acos`, `asin`, `atan` and `atan2` sometimes rounding incorrectly when the result is a multiple of pi/4. If `rounding` was `ROUND_CEIL` or `ROUND_FLOOR`, negative results were rounded in the wrong direction.
+* Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.
 
 #### 10.6.0
 * 06/07/2025
