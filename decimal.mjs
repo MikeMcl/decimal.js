@@ -303,7 +303,7 @@ P.cosine = P.cos = function () {
   rm = Ctor.rounding;
 
   // Changes Ctor.precision and Ctor.rounding.
-  x = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr + Math.max(x.e, x.sd()) + LOG_BASE));
+  x = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr));
 
   Ctor.precision = pr;
   Ctor.rounding = rm;
@@ -1700,7 +1700,11 @@ P.sine = P.sin = function () {
   rm = Ctor.rounding;
 
   // Changes Ctor.precision and Ctor.rounding.
-  x = sine(Ctor, toLessThanHalfPi(Ctor, x, pr + Math.max(x.e, x.sd()) + LOG_BASE));
+  x = sine(Ctor, toLessThanHalfPi(Ctor, x, pr));
+
+  // The result is never exactly 1 here, so if it has reached 1 use a value just below it instead,
+  // so that it is rounded correctly.
+  if (x.gte(1)) x = new Ctor(1).minus('1e-' + (pr + 2));
 
   Ctor.precision = pr;
   Ctor.rounding = rm;
@@ -1836,10 +1840,10 @@ P.tangent = P.tan = function () {
   wpr = pr + 10;
 
   // Changes Ctor.precision and Ctor.rounding.
-  x = toLessThanHalfPi(Ctor, x, wpr + Math.max(x.e, x.sd()) + LOG_BASE);
+  x = toLessThanHalfPi(Ctor, x, wpr);
 
   // If x > pi/4 use tan(x) = cot(pi/2 - x), as 1 - sin(x)^2 loses digits when x is near pi/2.
-  // getPi cannot throw here as toLessThanHalfPi has already called it with the same precision.
+  // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
   y = getPi(Ctor, Ctor.precision, 1).times(0.5).minus(x);
   isCot = y.lt(x);
   sin = sine(Ctor, isCot ? y : x);
@@ -2509,8 +2513,9 @@ P.valueOf = P.toJSON = function () {
  *                           P.tan, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
  *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
  *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
- *                           naturalLogarithm, ceil, floor, round, trunc, parseNonDecimal
- *  finiteToString           P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
+ *                           naturalLogarithm, toLessThanHalfPi, ceil, floor, round, trunc,
+ *                           parseNonDecimal
+ *  finiteToString          P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
  *                           toStringBinary
  *  getAngle                 P.acos, P.asin, P.atan, atan2
  *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
@@ -3965,43 +3970,83 @@ function tinyPow(b, e) {
 }
 
 
-// Return the absolute value of `x` reduced to less than or equal to half pi.
-// Sets `Ctor.precision` to `sd` and `Ctor.rounding` to 1. The caller must restore them.
-function toLessThanHalfPi(Ctor, x, sd) {
-  var halfPi, t,
+// Return the absolute value of `x` reduced to less than or equal to half pi, with enough digits for
+// a trigonometric function of it to be calculated to `pr` significant digits.
+// Sets `quadrant`, `Ctor.precision` to the working precision required by the returned value, and
+// `Ctor.rounding` to 1. The caller must restore `Ctor.precision` and `Ctor.rounding`.
+function toLessThanHalfPi(Ctor, x, pr) {
+  var e, halfPi, isOddT, isOver, pi, r, sd, t, y,
+    d = 0,
     isNeg = x.s < 0,
+    precision = Ctor.precision,
+    rounding = Ctor.rounding;
 
-    // This may throw so it must come before any change to the global state.
-    pi = getPi(Ctor, sd, 1);
+  pr += LOG_BASE;
 
-  Ctor.precision = sd;
-  Ctor.rounding = 1;
+  // If abs(x) < 1 no reduction is needed. Allow for all the digits of x, as they may all affect the
+  // rounding of the result, e.g. sin(x) ~= x for tiny x.
+  if (x.e < 0) {
+    sd = pr + x.sd();
+    if (sd > PI_PRECISION) throw Error(precisionLimitExceeded);
+    Ctor.precision = sd;
+    Ctor.rounding = 1;
+    quadrant = isNeg ? 4 : 1;
+    return x.abs();
+  }
 
-  halfPi = pi.times(0.5);
+  // The reduction loses about e + d digits, where e is the exponent of x, as the error in pi is
+  // multiplied by the size of x, and d is the number of leading zeros in the distance from x to the
+  // nearest multiple of half pi. As d is not known until x has been reduced, start with some spare
+  // digits and only repeat the reduction if there were not enough.
+  e = x.e;
   x = x.abs();
 
-  if (x.lte(halfPi)) {
-    quadrant = isNeg ? 4 : 1;
-    return x;
-  }
+  for (;;) {
+    sd = pr + e + d;
 
-  t = x.divToInt(pi);
+    // The spare digits must not cause the precision limit to be exceeded.
+    if (sd < PI_PRECISION) sd = Math.min(sd + 20, PI_PRECISION);
 
-  if (t.isZero()) {
-    quadrant = isNeg ? 3 : 2;
-  } else {
-    x = x.minus(t.times(pi));
+    // This may throw so any change to the global state must be undone first.
+    Ctor.precision = precision;
+    Ctor.rounding = rounding;
+    pi = getPi(Ctor, sd, 1);
 
-    // 0 <= x < pi
-    if (x.lte(halfPi)) {
-      quadrant = isOdd(t) ? (isNeg ? 2 : 3) : (isNeg ? 4 : 1);
-      return x;
+    Ctor.precision = sd;
+    Ctor.rounding = 1;
+
+    halfPi = pi.times(0.5);
+    isOddT = false;
+    r = x;
+
+    if (x.gt(halfPi)) {
+      t = x.divToInt(pi);
+
+      if (!t.isZero()) {
+        r = x.minus(t.times(pi));
+        isOddT = isOdd(t);
+      }
     }
 
-    quadrant = isOdd(t) ? (isNeg ? 1 : 4) : (isNeg ? 3 : 2);
+    // 0 <= r < pi
+    y = halfPi.minus(r);
+    isOver = y.s < 0;
+    if (isOver) r = pi.minus(r);
+
+    // r and abs(y) are now the distances from x to the nearest even and odd multiples of half pi.
+    d = r.isZero() || y.isZero() ? sd - e : -Math.min(r.e, y.e);
+
+    if (sd >= pr + e + d) break;
   }
 
-  return x.minus(pi).abs();
+  quadrant = isOver
+    ? isOddT ? (isNeg ? 1 : 4) : (isNeg ? 3 : 2)
+    : isOddT ? (isNeg ? 2 : 3) : (isNeg ? 4 : 1);
+
+  // Keep only the digits that are needed, as any more would slow down the caller's calculation.
+  Ctor.precision = sd = Math.min(sd - e, pr + d + 3);
+
+  return finalise(r, sd, 1);
 }
 
 

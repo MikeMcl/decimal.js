@@ -2740,6 +2740,10 @@ Decimal.set({precision: 9}).tan(991_digit_number)</pre>
       <code>9 + 991</code>, is less than or equal to <code>1000</code>.
     </p>
     <p>
+      An argument that is extremely close to a multiple of pi/2 may require up to twice its precision
+      to be subtracted.
+    </p>
+    <p>
       If greater precision is required then the value of <code>PI</code> will need to be extended to
       about <code>25</code> digits more than the precision required. The time taken by the methods
       will then be the limiting factor.
