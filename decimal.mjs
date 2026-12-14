@@ -290,7 +290,7 @@ P.comparedTo = P.cmp = function (y) {
  *
  */
 P.cosine = P.cos = function () {
-  var pr, rm,
+  var n, pr, r, rm,
     x = this,
     Ctor = x.constructor;
 
@@ -303,12 +303,21 @@ P.cosine = P.cos = function () {
   rm = Ctor.rounding;
 
   // Changes Ctor.precision and Ctor.rounding.
-  x = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr));
+  r = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr));
+
+  // If the rounding digits are [49]9999 or [50]0000 recalculate the result with more digits.
+  // If abs(x) < 1 toLessThanHalfPi has already allowed for all the digits of x.
+  if (x.e >= 0 && checkRoundingDigits(r.d, pr, rm)) {
+    n = getExtraDigits(x, Ctor.precision);
+    Ctor.precision = pr;
+    Ctor.rounding = rm;
+    r = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr + n));
+  }
 
   Ctor.precision = pr;
   Ctor.rounding = rm;
 
-  return finalise(quadrant == 2 || quadrant == 3 ? x.neg() : x, pr, rm, true);
+  return finalise(quadrant == 2 || quadrant == 3 ? r.neg() : r, pr, rm, true);
 };
 
 
@@ -1689,7 +1698,7 @@ P.round = function () {
  *
  */
 P.sine = P.sin = function () {
-  var pr, rm,
+  var n, pr, r, rm,
     x = this,
     Ctor = x.constructor;
 
@@ -1700,16 +1709,25 @@ P.sine = P.sin = function () {
   rm = Ctor.rounding;
 
   // Changes Ctor.precision and Ctor.rounding.
-  x = sine(Ctor, toLessThanHalfPi(Ctor, x, pr));
+  r = sine(Ctor, toLessThanHalfPi(Ctor, x, pr));
+
+  // If the rounding digits are [49]9999 or [50]0000 recalculate the result with more digits.
+  // If abs(x) < 1 toLessThanHalfPi has already allowed for all the digits of x.
+  if (x.e >= 0 && r.lt(1) && checkRoundingDigits(r.d, pr, rm)) {
+    n = getExtraDigits(x, Ctor.precision);
+    Ctor.precision = pr;
+    Ctor.rounding = rm;
+    r = sine(Ctor, toLessThanHalfPi(Ctor, x, pr + n));
+  }
 
   // The result is never exactly 1 here, so if it has reached 1 use a value just below it instead,
   // so that it is rounded correctly.
-  if (x.gte(1)) x = new Ctor(1).minus('1e-' + (pr + 2));
+  if (r.gte(1)) r = new Ctor(1).minus('1e-' + (pr + 2));
 
   Ctor.precision = pr;
   Ctor.rounding = rm;
 
-  return finalise(quadrant > 2 ? x.neg() : x, pr, rm, true);
+  return finalise(quadrant > 2 ? r.neg() : r, pr, rm, true);
 };
 
 
@@ -1828,7 +1846,7 @@ P.squareRoot = P.sqrt = function () {
  *
  */
 P.tangent = P.tan = function () {
-  var cos, isCot, pr, rm, sin, wpr, y,
+  var cos, isCot, isRepeat, pr, r, rm, sd, sin, wpr, y,
     x = this,
     Ctor = x.constructor;
 
@@ -1839,24 +1857,33 @@ P.tangent = P.tan = function () {
   rm = Ctor.rounding;
   wpr = pr + 10;
 
-  // Changes Ctor.precision and Ctor.rounding.
-  x = toLessThanHalfPi(Ctor, x, wpr);
+  for (;;) {
 
-  // If x > pi/4 use tan(x) = cot(pi/2 - x), as 1 - sin(x)^2 loses digits when x is near pi/2.
-  // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
-  y = getPi(Ctor, Ctor.precision, 1).times(0.5).minus(x);
-  isCot = y.lt(x);
-  sin = sine(Ctor, isCot ? y : x);
+    // Changes Ctor.precision and Ctor.rounding.
+    r = toLessThanHalfPi(Ctor, x, wpr);
+    sd = Ctor.precision;
 
-  Ctor.precision = wpr;
-  sin = finalise(sin, wpr, 1, true);
-  cos = new Ctor(1).minus(sin.times(sin)).sqrt();
-  x = isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
+    // If r > pi/4 use tan(r) = cot(pi/2 - r), as 1 - sin(r)^2 loses digits when r is near pi/2.
+    // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
+    y = getPi(Ctor, sd, 1).times(0.5).minus(r);
+    isCot = y.lt(r);
+    sin = sine(Ctor, isCot ? y : r);
 
-  Ctor.precision = pr;
-  Ctor.rounding = rm;
+    Ctor.precision = wpr;
+    sin = finalise(sin, wpr, 1, true);
+    cos = new Ctor(1).minus(sin.times(sin)).sqrt();
+    r = isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
 
-  return finalise(quadrant == 2 || quadrant == 4 ? x.neg() : x, pr, rm, true);
+    Ctor.precision = pr;
+    Ctor.rounding = rm;
+
+    // If the rounding digits are [49]9999 or [50]0000 recalculate the result once with more digits.
+    if (isRepeat || !checkRoundingDigits(r.d, pr, rm)) break;
+    isRepeat = true;
+    wpr += getExtraDigits(x, sd);
+  }
+
+  return finalise(quadrant == 2 || quadrant == 4 ? r.neg() : r, pr, rm, true);
 };
 
 
@@ -2499,7 +2526,8 @@ P.valueOf = P.toJSON = function () {
  *                           parseNonDecimal
  *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toNearest,
  *                           P.toPrecision, P.toSignificantDigits, toStringBinary, random
- *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm
+ *  checkRoundingDigits      P.cos, P.logarithm, P.sin, P.tan, P.toPower, naturalExponential,
+ *                           naturalLogarithm
  *  convertBase              toStringBinary, parseNonDecimal
  *  cos                      P.cos
  *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
@@ -2519,6 +2547,7 @@ P.valueOf = P.toJSON = function () {
  *                           toStringBinary
  *  getAngle                 P.acos, P.asin, P.atan, atan2
  *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
+ *  getExtraDigits           P.cos, P.sin, P.tan
  *  getLn10                  P.logarithm, naturalLogarithm
  *  getPi                    P.tan, toLessThanHalfPi, atan2
  *  getPrecision             P.precision, P.toFraction, parseNonDecimal
@@ -3257,6 +3286,17 @@ function getLn10(Ctor, sd, pr) {
     throw Error(precisionLimitExceeded);
   }
   return finalise(new Ctor(LN10), sd, 1, true);
+}
+
+
+// Return the number of extra digits to use when a trigonometric result needs to be recalculated as
+// its rounding digits are all zeros or nines, etc.
+// Such a run of digits occurs when `x` is close to an argument that has a short result, e.g.
+// sin(pi/6) = 0.5, and it is not usually longer than the number of digits of `x`.
+// `sd` is the working precision set by `toLessThanHalfPi` for the first calculation. The number is
+// limited so that the recalculation does not exceed the precision of pi.
+function getExtraDigits(x, sd) {
+  return Math.min(x.sd() + 10, PI_PRECISION - Math.max(x.e, 0) - sd);
 }
 
 
