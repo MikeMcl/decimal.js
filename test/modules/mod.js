@@ -879,6 +879,11 @@ T('modulo', function () {
   t(-6, -3, '-0');
   t(0, -3, '-0');
   t(-0, 3, '0');
+  // The same rule applies when the divisor is infinite.
+  t(0, '-Infinity', '-0');
+  t(-0, 'Infinity', '0');
+  t(5, '-Infinity', '5');
+  t(-5, 'Infinity', '-5');
   Decimal.rounding = Decimal.ROUND_FLOOR;
   t(6, 3, '0');
   t(-6, 3, '0');
@@ -903,6 +908,11 @@ T('modulo', function () {
   // A zero remainder is always positive, whatever the rounding mode.
   t(-0, 3, '0');
   t(-0, -3, '0');
+  // The same rule applies when the divisor is infinite.
+  t(-0, 'Infinity', '0');
+  t(-0, '-Infinity', '0');
+  t(5, '-Infinity', '5');
+  t(-5, 'Infinity', '-5');
   Decimal.rounding = Decimal.ROUND_FLOOR;
   t(6, 3, '0');
   t(6, -3, '0');

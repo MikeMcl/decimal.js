@@ -1421,8 +1421,13 @@
     // Return NaN if x is ±Infinity or NaN, or y is NaN or ±0.
     if (!x.d || !y.s || y.d && !y.d[0]) return new Ctor(NaN);
 
-    // Return x if y is ±Infinity.
-    if (!y.d) return finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
+    // Return x if y is ±Infinity, with the zero-sign rule below applied
+    // when x is zero.
+    if (!y.d) {
+      r = finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
+      if (r.isZero()) r.s = Ctor.modulo == 3 ? y.s : Ctor.modulo == 9 ? 1 : x.s;
+      return r;
+    }
 
     // Prevent rounding of intermediate calculations.
     external = false;
