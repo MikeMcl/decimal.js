@@ -118,5 +118,26 @@ T('tanh', function () {
   t('-0.50752591', 24, 5, '-0.468015268006387507893896');
   t('-0.54917290836787549931392', 88, 4, '-0.49990006636857985687649939062630289074578706968740926592041362893811220431493732027711');
   t('0.91999661041886666', 17, 6, '0.72589581132601256');
+
+  var D = Decimal.clone({ defaults: true, maxE: 3 });
+  T.assertEqual('0.9999999999999999915', D.tanh(20).valueOf());
+  T.assertEqual('-0.9999999999999999915', D.tanh(-20).valueOf());
+
+  D.minE = -1;
+  T.assertEqual('0', D.tanh('0.1').valueOf());
+  T.assertEqual('-0', D.tanh('-0.1').valueOf());
+  D.precision = 1;
+  T.assertEqual('0.1', D.tanh('0.1').valueOf());
+
+  // Either side of atanh(0.9995), where both sinh and cosh exceed maxE.
+  D.set({ precision: 3, maxE: 0 });
+  T.assertEqual('0.999', D.tanh('4.14689980442340918039862603740536497532').valueOf());
+  T.assertEqual('1', D.tanh('4.14689980442340918039862603740536497533').valueOf());
+
+  D.set({ defaults: true, precision: 5, rounding: Decimal.ROUND_FLOOR });
+  T.assertEqual('0.99999', D.tanh('1e100').valueOf());
+  T.assertEqual('-1', D.tanh('-1e100').valueOf());
+  T.assertEqual('9.9999e-201', D.tanh('1e-200').valueOf());
+  T.assertEqual('-1e-200', D.tanh('-1e-200').valueOf());
 });
 
