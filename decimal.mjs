@@ -1191,7 +1191,9 @@ P.logarithm = P.log = function (base) {
 
         break;
       }
-    } while (checkRoundingDigits(r.d, k += 10, rm));
+      // The first rounding digit is no longer in the window, so whatever the rounding mode the
+      // result is still at a rounding boundary only if the new rounding digits are 99999 or 00000.
+    } while (checkRoundingDigits(r.d, k += 10, 1));
   }
 
   external = true;
@@ -2561,9 +2563,19 @@ function checkInt32(i, min, max) {
 
 
 /*
+ * Return true if the rounding digits of `d`, the first of which is at index `i`, show that the
+ * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
+ *
  * Check 5 rounding digits if `repeating` is null, 4 otherwise.
- * `repeating == null` if caller is `log` or `pow`,
- * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
+ * `repeating == null` if caller is `log`, `pow`, or `naturalLogarithm` (first check only),
+ * `repeating != null` if caller is `naturalExponential`, or `naturalLogarithm` (later checks).
+ *
+ * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
+ * [49]999, [50]000 or [00]000.
+ *
+ * In a check after the first, the first rounding digit is no longer in the window, so whatever the
+ * rounding mode only runs of nines or zeros matter: pass a truthy `repeating` or, if `repeating`
+ * is null, pass `rm` as 1.
  */
 function checkRoundingDigits(d, i, rm, repeating) {
   var di, k, r, rd;

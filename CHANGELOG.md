@@ -19,6 +19,7 @@
 * #269 Fix `random` throwing when `crypto` is `true` and more than 114688 digits are requested, by keeping within the Web Crypto limit for a single `getRandomValues` call.
 * #267 Fix `acos`, `asin`, `atan` and `atan2` sometimes rounding incorrectly when the result is a multiple of pi/4. If `rounding` was `ROUND_CEIL` or `ROUND_FLOOR`, negative results were rounded in the wrong direction.
 * Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.
+* #271 Fix `log` and `log10` sometimes rounding incorrectly with a half rounding mode when the result is within a long run of nines or zeros of a rounding boundary.
 
 #### 10.6.0
 * 06/07/2025
