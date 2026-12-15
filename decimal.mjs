@@ -2567,8 +2567,8 @@ function checkInt32(i, min, max) {
  * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
  *
  * Check 5 rounding digits if `repeating` is null, 4 otherwise.
- * `repeating == null` if caller is `log`, `pow`, or `naturalLogarithm` (first check only),
- * `repeating != null` if caller is `naturalExponential`, or `naturalLogarithm` (later checks).
+ * `repeating == null` if caller is `log` or `pow`,
+ * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
  *
  * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
  * [49]999, [50]000 or [00]000.
@@ -3453,7 +3453,8 @@ function naturalExponential(x, sd) {
  *
  */
 function naturalLogarithm(y, sd) {
-  var c, c0, denominator, e, numerator, rep, sum, t, wpr, x1, x2,
+  var c, c0, denominator, e, numerator, sum, t, wpr, x1, x2,
+    rep = 0,
     n = 1,
     guard = 10,
     x = y,
