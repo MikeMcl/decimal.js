@@ -18,7 +18,7 @@ T('immutability', function () {
     return Math.floor(Math.random() * 9e15 / Math.pow(10, Math.random() * 16 | 0));
   }
 
-  var a, aa, b, bb, i, k, n, t, v, x, y, z;
+  var a, aa, b, bb, h, hh, i, k, n, t, v, x, y, z;
 
   t = T.assertEqualDecimal;
 
@@ -156,38 +156,40 @@ T('immutability', function () {
 
     T.assertEqual(x, y);
 
-    // Omit hyperbolic methods if a is large, as they are too time-consuming.
-    if (a.abs().lt(1000)) {
-      x = a.hyperbolicCosine();
-      t(a, aa);
-      y = a.cosh();
-      t(a, aa);
-      z = Decimal.cosh(a);
-      t(a, aa);
+    // The hyperbolic methods are too time-consuming if a is large, so then test them with a reduced
+    // to the range (-1000, 1000) instead, so that the same number of tests is always run.
+    h = a.isFinite() && a.abs().gte(1000) ? a.mod(1000) : a;
+    hh = new Decimal(h);
 
-      t(x, y);
-      t(y, z);
+    x = h.hyperbolicCosine();
+    t(h, hh);
+    y = h.cosh();
+    t(h, hh);
+    z = Decimal.cosh(h);
+    t(h, hh);
 
-      x = a.hyperbolicSine();
-      t(a, aa);
-      y = a.sinh();
-      t(a, aa);
-      z = Decimal.sinh(a);
-      t(a, aa);
+    t(x, y);
+    t(y, z);
 
-      t(x, y);
-      t(y, z);
+    x = h.hyperbolicSine();
+    t(h, hh);
+    y = h.sinh();
+    t(h, hh);
+    z = Decimal.sinh(h);
+    t(h, hh);
 
-      x = a.hyperbolicTangent();
-      t(a, aa);
-      y = a.tanh();
-      t(a, aa);
-      z = Decimal.tanh(a);
-      t(a, aa);
+    t(x, y);
+    t(y, z);
 
-      t(x, y);
-      t(y, z);
-    }
+    x = h.hyperbolicTangent();
+    t(h, hh);
+    y = h.tanh();
+    t(h, hh);
+    z = Decimal.tanh(h);
+    t(h, hh);
+
+    t(x, y);
+    t(y, z);
 
     // a [-1, 1]
     x = a.inverseCosine();
