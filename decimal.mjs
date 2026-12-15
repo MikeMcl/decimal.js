@@ -3313,7 +3313,8 @@ function intPow(Ctor, x, n, pr) {
 
 
 function isOdd(n) {
-  return n.d[n.d.length - 1] & 1;
+  // The units word may be an implicit zero.
+  return n.d[mathfloor(n.e / LOG_BASE)] & 1;
 }
 
 
