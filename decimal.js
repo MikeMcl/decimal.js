@@ -2252,7 +2252,13 @@
       yn = +(y = new Ctor(y));
 
     // Either ±Infinity, NaN or ±0?
-    if (!x.d || !y.d || !x.d[0] || !y.d[0]) return new Ctor(mathpow(+x, yn));
+    // Only the parity and sign of a finite y, and whether abs(x) is below or above 1, matter here.
+    if (!x.d || !y.d || !x.d[0] || !y.d[0]) {
+      return new Ctor(mathpow(
+        x.d && x.d[0] ? 1 + x.abs().cmp(1) / 2 : +x,
+        y.d && y.d[0] ? y.s * (y.isInt() && isOdd(y) ? 1 : 2) : yn
+      ));
+    }
 
     x = new Ctor(x);
 
@@ -2281,7 +2287,7 @@
       if (e < y.d.length - 1) return new Ctor(NaN);
 
       // Result is positive if x is negative and the last digit of integer y is even.
-      if ((y.d[e] & 1) == 0) s = 1;
+      if (!isOdd(y)) s = 1;
 
       // if x.eq(-1)
       if (x.e == 0 && x.d[0] == 1 && x.d.length == 1) {
@@ -2302,7 +2308,7 @@
     // Exponent estimate may be incorrect e.g. x: 0.999999999999999999, y: 2.29, e: 0, r.e: -1.
 
     // Overflow/underflow?
-    if (e > Ctor.maxE + 1 || e < Ctor.minE - 1) return new Ctor(e > 0 ? s / 0 : 0);
+    if (e > Ctor.maxE + 1 || e < Ctor.minE - 1) return new Ctor(e > 0 ? s / 0 : s * 0);
 
     external = false;
     x.s = 1;
@@ -2314,10 +2320,14 @@
     k = Math.min(12, (e + '').length);
 
     // r = x^y = exp(y*ln(x))
-    r = naturalExponential(y.times(naturalLogarithm(x, pr + k)), pr);
+    r = y.times(naturalLogarithm(x, pr + k));
+
+    // There is no rounding boundary between 1 + r and exp(r) if abs(r) < 10^-(pr + 2).
+    if (r.e < -pr - 2) {
+      r = r.plus(1);
 
     // r may be Infinity, e.g. (0.9999999999999999).pow(-1e+40)
-    if (r.d) {
+    } else if ((r = naturalExponential(r, pr)).d) {
 
       // Truncate to the required precision plus five rounding digits.
       r = finalise(r, pr + 5, 1);
@@ -2483,7 +2493,7 @@
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
    *  intPow                   P.toPower, exactLog2, parseNonDecimal
-   *  isOdd                    toLessThanHalfPi
+   *  isOdd                    P.toPower, toLessThanHalfPi
    *  maxOrMin                 max, min
    *  naturalExponential       P.naturalExponential, P.toPower
    *  naturalLogarithm         P.acosh, P.asinh, P.atanh, P.logarithm, P.naturalLogarithm,

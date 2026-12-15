@@ -22,6 +22,7 @@
 * `cos`, `sin` and `tan` are now always correctly rounded. The result is recalculated with more digits until the rounding is certain, using calculated error bounds, or a precision limit error is thrown if that would exceed the precision of pi. The maximum precision is up to 3 digits lower as a result.
 * Fix `cos`, `sin` and `tan` sometimes returning incorrect results, or never returning, when `minE` is close to zero.
 * #296 Fix `cos` and `sin` sometimes returning a result with the wrong sign for arguments above 3e+7, when the integer part of the argument divided by pi ends in at least seven zeros, e.g. `sin(31415927)`.
+* #296 Fix `pow` sometimes returning an incorrect result when an operand is zero or infinite and the other can't be represented as a JavaScript number, losing the sign of a negative zero result, and rounding incorrectly in a directed rounding mode when the result is extremely close to `1`.
 * #269 Fix `random` throwing when `crypto` is `true` and more than 114688 digits are requested, by keeping within the Web Crypto limit for a single `getRandomValues` call.
 * #267 Fix `acos`, `asin`, `atan` and `atan2` sometimes rounding incorrectly when the result is a multiple of pi/4. If `rounding` was `ROUND_CEIL` or `ROUND_FLOOR`, negative results were rounded in the wrong direction.
 * Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.
