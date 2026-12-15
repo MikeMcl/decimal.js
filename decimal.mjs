@@ -3431,6 +3431,13 @@ function naturalExponential(x, sd) {
   }
 
   if (sd == null) {
+
+    // If |x| < 10^-(pr + 2) there is no rounding boundary between 1 + x and exp(x), so return
+    // 1 + x rounded. Otherwise, as the result for a tiny x has a long run of zeros or nines after
+    // its first digit, getting past it would need a precision of about -x.e digits.
+    // Use x itself rather than a copy, as copying an x created before minE was raised could make
+    // it zero.
+    if (x.e < -pr - 2) return x.plus(1);
     external = false;
     wpr = pr;
   } else {
@@ -3463,14 +3470,17 @@ function naturalExponential(x, sd) {
       j = k;
       while (j--) sum = finalise(sum.times(sum), wpr, 1);
 
-      // Check to see if the first 4 rounding digits are [49]999.
+      // Check to see if the first 4 rounding digits are [49]999, or, after a repeat, whether the
+      // rounding digits are still a run of nines or zeros.
       // If so, repeat the summation with a higher precision, otherwise
       // e.g. with precision: 18, rounding: 1
       // exp(18.404272462595034083567793919843761) = 98372560.1229999999 (should be 98372560.123)
+      // As x is not zero the result is non-terminating, so it is never exactly at a rounding
+      // boundary and the repeats will end.
       // `wpr - guard` is the index of first rounding digit.
       if (sd == null) {
 
-        if (rep < 3 && checkRoundingDigits(sum.d, wpr - guard, rm, rep)) {
+        if (checkRoundingDigits(sum.d, wpr - guard, rm, rep)) {
           Ctor.precision = wpr += 10;
           denominator = pow = t = new Ctor(1);
           i = 0;

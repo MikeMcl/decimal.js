@@ -21,6 +21,7 @@
 * Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.
 * #271 Fix `log` and `log10` sometimes rounding incorrectly with a half rounding mode when the result is within a long run of nines or zeros of a rounding boundary.
 * #271 Fix `log2`, and `log` to base 2, sometimes rounding incorrectly when the result is within a long run of nines or zeros of a rounding boundary. An argument close to an integer power of 2 could be rounded as if it were one, e.g. `log2(2^69 - 1)` gave `69` instead of `68.999` with `precision` 5 and `ROUND_DOWN`.
+* #272 #275 Fix `exp` sometimes rounding incorrectly when the result is very close to a rounding boundary. The calculation was extended by at most 30 digits, after which an unresolved result was rounded anyway.
 
 #### 10.6.0
 * 06/07/2025
