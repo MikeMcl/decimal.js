@@ -20,6 +20,7 @@
 * #267 Fix `acos`, `asin`, `atan` and `atan2` sometimes rounding incorrectly when the result is a multiple of pi/4. If `rounding` was `ROUND_CEIL` or `ROUND_FLOOR`, negative results were rounded in the wrong direction.
 * Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.
 * #271 Fix `log` and `log10` sometimes rounding incorrectly with a half rounding mode when the result is within a long run of nines or zeros of a rounding boundary.
+* #271 Fix `log2`, and `log` to base 2, sometimes rounding incorrectly when the result is within a long run of nines or zeros of a rounding boundary. An argument close to an integer power of 2 could be rounded as if it were one, e.g. `log2(2^69 - 1)` gave `69` instead of `68.999` with `precision` 5 and `ROUND_DOWN`.
 
 #### 10.6.0
 * 06/07/2025

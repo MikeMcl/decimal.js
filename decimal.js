@@ -1117,7 +1117,7 @@
    *
    */
   P.logarithm = P.log = function (base) {
-    var isBase10, d, denominator, k, inf, num, sd, r,
+    var isBase10, d, denominator, k, inf, n, num, sd, r,
       arg = this,
       Ctor = arg.constructor,
       pr = Ctor.precision,
@@ -1146,7 +1146,8 @@
     }
 
     // The result will have a non-terminating decimal expansion if base is 10 and arg is not an
-    // integer power of 10.
+    // integer power of 10, or if base is 2 and arg is not an integer power of 2. Whether arg is an
+    // integer power of 2 is only checked below, if the result is at a rounding boundary.
     if (isBase10) {
       if (d.length > 1) {
         inf = true;
@@ -1179,6 +1180,19 @@
     // the exact result would be assumed to be 2.6, which rounded using ROUND_CEIL to 1 decimal
     // place is still 2.6.
     if (checkRoundingDigits(r.d, k = pr, rm)) {
+
+      // If base is 2, the result is exact if arg is an integer power of 2, otherwise it is
+      // non-terminating.
+      if (!isBase10 && base.eq(2)) {
+        n = exactLog2(arg);
+
+        if (n !== undefined) {
+          external = true;
+          return finalise(new Ctor(n), pr, rm);
+        }
+
+        inf = true;
+      }
 
       do {
         sd += 10;
@@ -2481,7 +2495,7 @@
   /*
    *  argumentList             hypot, max, min, sum
    *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
-   *                           finiteToString, naturalExponential, naturalLogarithm,
+   *                           exactLog2, finiteToString, naturalExponential, naturalLogarithm,
    *                           parseNonDecimal
    *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toNearest,
    *                           P.toPrecision, P.toSignificantDigits, toStringBinary, random
@@ -2492,6 +2506,7 @@
    *                           P.logarithm, P.modulo, P.squareRoot, P.tan, P.tanh, P.toFraction,
    *                           P.toNearest, toStringBinary, naturalExponential, naturalLogarithm,
    *                           taylorSeries, atan2
+   *  exactLog2                P.logarithm
    *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cos, P.cosh,
    *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
    *                           P.modulo, P.negated, P.plus, P.round, P.sin, P.sinh, P.squareRoot,
@@ -2507,7 +2522,7 @@
    *  getPi                    P.tan, toLessThanHalfPi, atan2
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
-   *  intPow                   P.toPower, parseNonDecimal
+   *  intPow                   P.toPower, exactLog2, parseNonDecimal
    *  isOdd                    toLessThanHalfPi
    *  maxOrMin                 max, min
    *  naturalExponential       P.naturalExponential, P.toPower
@@ -2961,6 +2976,43 @@
       return q;
     };
   })();
+
+
+  /*
+   * Return `n` if the finite, positive Decimal `x` is equal to 2^n for some integer `n`, otherwise
+   * return undefined. `x` must not be 1.
+   */
+  function exactLog2(x) {
+    var n, p,
+      Ctor = x.constructor,
+      e = x.e,
+      str = digitsToString(x.d),
+      len = str.length,
+      ext = external;
+
+    if (e < 0) {
+
+      // 2^-n is 5^n / 10^n, so if x is 2^-n its digits are those of 5^n and it has n decimal
+      // places.
+      if (str.charAt(len - 1) != '5') return;
+      n = len - e - 1;
+      p = intPow(Ctor, new Ctor(5), n, len);
+      n = -n;
+    } else {
+
+      // If x is 2^n it is an even integer with no trailing zeros, so it has e + 1 digits, and n is
+      // log2(x) rounded to an integer.
+      if (len != e + 1 || str.charAt(len - 1) % 2) return;
+      n = Math.round((Math.log(+('0.' + str.slice(0, 15))) + len * Math.LN10) / Math.LN2);
+      p = intPow(Ctor, new Ctor(2), n, len);
+    }
+
+    // intPow leaves external true.
+    external = ext;
+
+    // p is exact unless it has more than len digits.
+    if (p.e == len - 1 && digitsToString(p.d) === str) return n;
+  }
 
 
   /*
