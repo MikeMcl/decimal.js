@@ -3506,6 +3506,10 @@ function naturalLogarithm(y, sd) {
     return sd == null ? finalise(x, pr, rm, external = true) : x;
   }
 
+  // If ln(10) is needed below to more digits than are available, throw now rather than after
+  // summing the series.
+  if (e !== 0 && wpr + 2 > LN10_PRECISION) getLn10(Ctor, wpr + 2, pr);
+
   // x1 is x reduced to a value near 1.
   x1 = x;
 

@@ -20,7 +20,8 @@ T('atanh', function () {
   // The configuration must be unchanged after the precision limit is exceeded.
   Decimal.precision = 1020;
   T.assertException(function () { Decimal.atanh(0.99); }, 'atanh(0.99) with precision 1020');
-  T.assertEqual('1020, 4', Decimal.precision + ', ' + Decimal.rounding);
+  T.assertEqual(1020, Decimal.precision);
+  T.assertEqual(4, Decimal.rounding);
 
   // -6.3000000000008334900000001984873...e-7
   t('-0.00000063', 19, 0, '-0.0000006300000000000833491');
