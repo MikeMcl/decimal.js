@@ -294,8 +294,7 @@
    *
    */
   P.cosine = P.cos = function () {
-    var n, pr, r, rm,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (!x.d) return new Ctor(NaN);
@@ -303,25 +302,7 @@
     // cos(0) = cos(-0) = 1
     if (!x.d[0]) return new Ctor(1);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-
-    // Changes Ctor.precision and Ctor.rounding.
-    r = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr));
-
-    // If the rounding digits are [49]9999 or [50]0000 recalculate the result with more digits.
-    // If abs(x) < 1 toLessThanHalfPi has already allowed for all the digits of x.
-    if (x.e >= 0 && checkRoundingDigits(r.d, pr, rm)) {
-      n = getExtraDigits(x, Ctor.precision);
-      Ctor.precision = pr;
-      Ctor.rounding = rm;
-      r = cosine(Ctor, toLessThanHalfPi(Ctor, x, pr + n));
-    }
-
-    Ctor.precision = pr;
-    Ctor.rounding = rm;
-
-    return finalise(quadrant == 2 || quadrant == 3 ? r.neg() : r, pr, rm, true);
+    return trig(Ctor, x, cosine);
   };
 
 
@@ -1702,36 +1683,13 @@
    *
    */
   P.sine = P.sin = function () {
-    var n, pr, r, rm,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (!x.isFinite()) return new Ctor(NaN);
     if (x.isZero()) return new Ctor(x);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-
-    // Changes Ctor.precision and Ctor.rounding.
-    r = sine(Ctor, toLessThanHalfPi(Ctor, x, pr));
-
-    // If the rounding digits are [49]9999 or [50]0000 recalculate the result with more digits.
-    // If abs(x) < 1 toLessThanHalfPi has already allowed for all the digits of x.
-    if (x.e >= 0 && r.lt(1) && checkRoundingDigits(r.d, pr, rm)) {
-      n = getExtraDigits(x, Ctor.precision);
-      Ctor.precision = pr;
-      Ctor.rounding = rm;
-      r = sine(Ctor, toLessThanHalfPi(Ctor, x, pr + n));
-    }
-
-    // The result is never exactly 1 here, so if it has reached 1 use a value just below it instead,
-    // so that it is rounded correctly.
-    if (r.gte(1)) r = new Ctor(1).minus('1e-' + (pr + 2));
-
-    Ctor.precision = pr;
-    Ctor.rounding = rm;
-
-    return finalise(quadrant > 2 ? r.neg() : r, pr, rm, true);
+    return trig(Ctor, x, sine);
   };
 
 
@@ -1850,44 +1808,13 @@
    *
    */
   P.tangent = P.tan = function () {
-    var cos, isCot, isRepeat, pr, r, rm, sd, sin, wpr, y,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (!x.isFinite()) return new Ctor(NaN);
     if (x.isZero()) return new Ctor(x);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-    wpr = pr + 10;
-
-    for (;;) {
-
-      // Changes Ctor.precision and Ctor.rounding.
-      r = toLessThanHalfPi(Ctor, x, wpr);
-      sd = Ctor.precision;
-
-      // If r > pi/4 use tan(r) = cot(pi/2 - r), as 1 - sin(r)^2 loses digits when r is near pi/2.
-      // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
-      y = getPi(Ctor, sd, 1).times(0.5).minus(r);
-      isCot = y.lt(r);
-      sin = sine(Ctor, isCot ? y : r);
-
-      Ctor.precision = wpr;
-      sin = finalise(sin, wpr, 1, true);
-      cos = new Ctor(1).minus(sin.times(sin)).sqrt();
-      r = isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
-
-      Ctor.precision = pr;
-      Ctor.rounding = rm;
-
-      // If the rounding digits are [49]9999 or [50]0000 recalculate the result once with more digits.
-      if (isRepeat || !checkRoundingDigits(r.d, pr, rm)) break;
-      isRepeat = true;
-      wpr += getExtraDigits(x, sd);
-    }
-
-    return finalise(quadrant == 2 || quadrant == 4 ? r.neg() : r, pr, rm, true);
+    return trig(Ctor, x, tangent);
   };
 
 
@@ -2530,30 +2457,29 @@
    *                           parseNonDecimal
    *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toNearest,
    *                           P.toPrecision, P.toSignificantDigits, toStringBinary, random
-   *  checkRoundingDigits      P.cos, P.logarithm, P.sin, P.tan, P.toPower, naturalExponential,
-   *                           naturalLogarithm
+   *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm, trig
    *  convertBase              toStringBinary, parseNonDecimal
-   *  cos                      P.cos
+   *  cos                      trig
    *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
-   *                           P.logarithm, P.modulo, P.squareRoot, P.tan, P.tanh, P.toFraction,
+   *                           P.logarithm, P.modulo, P.squareRoot, P.tanh, P.toFraction,
    *                           P.toNearest, toStringBinary, naturalExponential, naturalLogarithm,
-   *                           taylorSeries, atan2
+   *                           tangent, taylorSeries, atan2
    *  exactLog2                P.logarithm
-   *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cos, P.cosh,
+   *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cosh,
    *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
-   *                           P.modulo, P.negated, P.plus, P.round, P.sin, P.sinh, P.squareRoot,
-   *                           P.tan, P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
+   *                           P.modulo, P.negated, P.plus, P.round, P.sinh, P.squareRoot,
+   *                           P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
    *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
-   *                           naturalLogarithm, toLessThanHalfPi, ceil, floor, round, trunc,
-   *                           parseNonDecimal
+   *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, ceil, floor,
+   *                           round, trunc, parseNonDecimal
    *  finiteToString          P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
    *                           toStringBinary
    *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
-   *  getExtraDigits           P.cos, P.sin, P.tan
+   *  getExtraDigits           trig
    *  getLn10                  P.logarithm, naturalLogarithm
-   *  getPi                    P.tan, toLessThanHalfPi, atan2
+   *  getPi                    tangent, toLessThanHalfPi, atan2
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
    *  intPow                   P.toPower, exactLog2, parseNonDecimal
@@ -2566,15 +2492,17 @@
    *  parseDecimal             Decimal
    *  parseNonDecimal          parseOther
    *  parseOther               Decimal
-   *  sin                      P.sin, P.tan
+   *  sin                      tangent, trig
+   *  tangent                  trig
    *  taylorSeries             P.cosh, P.sinh, cos, sin
-   *  toLessThanHalfPi         P.cos, P.sin, P.tan
+   *  toLessThanHalfPi         trig
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
+   *  trig                     P.cos, P.sin, P.tan
    *  truncate                 intPow
    *
    *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getAngle, getLn10,
-   *                           getPi, naturalLogarithm, config, parseNonDecimal, parseOther, random,
-   *                           Decimal
+   *                           getPi, naturalLogarithm, trig, config, parseNonDecimal, parseOther,
+   *                           random, Decimal
    */
 
 
@@ -2620,7 +2548,7 @@
    * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
    *
    * Check 5 rounding digits if `repeating` is null, 4 otherwise.
-   * `repeating == null` if caller is `log` or `pow`,
+   * `repeating == null` if caller is `log`, `pow` or `trig`,
    * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
    *
    * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
@@ -2710,6 +2638,15 @@
    * cos(x) = 1 - x^2/2! + x^4/4! - ...
    * |x| < pi/2
    *
+   * Error bound, for use by `trig`, where P is `Ctor.precision` on entry:
+   * The absolute error is less than (1.8 * 1.6^k + 28 * 10^-k) * 10^-P, which is at most
+   * 3321 * 10^-P as k <= 16.
+   * The scale factor 1/4^k is exact, and the scaling and the Taylor series contribute less than
+   * 28 * 10^-k * 10^-P to the final error, as |x| < pi/2.
+   * Each reverse step f(c) = 8(c^4 - c^2) + 1 multiplies the existing error by up to
+   * f'(c) = 32c^3 - 16c <= 16, and adds truncation errors totalling less than 26 * 10^-(P+k), as each
+   * truncated value is less than 1 in magnitude and is used with a factor of at most 8.
+   * Over k steps that totals less than 26/15 * 16^k * 10^-(P+k).
    */
   function cosine(Ctor, x) {
     var k, len, y;
@@ -3293,11 +3230,11 @@
   }
 
 
-  // Return the number of extra digits to use when a trigonometric result needs to be recalculated as
-  // its rounding digits are all zeros or nines, etc.
+  // Return the number of extra digits to use when `trig` needs to recalculate a result as its rounding
+  // digits are all zeros or nines, etc.
   // Such a run of digits occurs when `x` is close to an argument that has a short result, e.g.
   // sin(pi/6) = 0.5, and it is not usually longer than the number of digits of `x`.
-  // `sd` is the working precision set by `toLessThanHalfPi` for the first calculation. The number is
+  // `sd` is the working precision set by `toLessThanHalfPi` for the last calculation. The number is
   // limited so that the recalculation does not exceed the precision of pi.
   function getExtraDigits(x, sd) {
     return Math.min(x.sd() + 10, PI_PRECISION - Math.max(x.e, 0) - sd);
@@ -3936,6 +3873,14 @@
    * sin(x) = x - x^3/3! + x^5/5! - ...
    * |x| < pi/2
    *
+   * Error bound, for use by `trig`, where P is `Ctor.precision`:
+   * The relative error is less than (3.7k + 1.3) * 10^(1-P), which is at most 605 * 10^-P as
+   * k <= 16.
+   * The scale factor 1/5^k is exact, and the scaling and the Taylor series add less than
+   * 1.3 * 10^(1-P).
+   * The reverse steps do not amplify the relative error, as s * g'(s) / g(s) = 5 tan(a) / tan(5a) <= 1
+   * where s = sin(a), g(s) = sin(5a) and 5a <= pi/2, and each step adds truncation errors totalling
+   * less than 3.7 * 10^(1-P).
    */
   function sine(Ctor, x) {
     var k,
@@ -3967,6 +3912,35 @@
     }
 
     return x;
+  }
+
+
+  /*
+   * Return tan(x) to `wpr` significant digits, where 0 < x <= pi/2, and `x` and `Ctor.precision` are as
+   * set by `toLessThanHalfPi` for `wpr`.
+   *
+   * Error bound, for use by `trig`:
+   * The relative error is less than 40 * 10^-wpr.
+   * If x > pi/4 use tan(x) = cot(pi/2 - x), as 1 - sin(x)^2 loses digits when x is near pi/2.
+   * So the sine is of at most pi/4, i.e. at most 0.7072, and 1 - sin^2 >= 0.5. The relative errors are
+   * then less than 10^(1-wpr) for the sine after it is truncated, 1.8 * 10^(1-wpr) for the square root,
+   * and 10^(1-wpr) for the division. The errors of `x`, of pi/2 - x and of `sine` are relatively at
+   * least 10 digits smaller.
+   */
+  function tangent(Ctor, x, wpr) {
+    var cos, isCot, sin,
+
+      // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
+      y = getPi(Ctor, Ctor.precision, 1).times(0.5).minus(x);
+
+    isCot = y.lt(x);
+    sin = sine(Ctor, isCot ? y : x);
+
+    Ctor.precision = wpr;
+    sin = finalise(sin, wpr, 1, true);
+    cos = new Ctor(1).minus(sin.times(sin)).sqrt();
+
+    return isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
   }
 
 
@@ -4015,25 +3989,30 @@
 
 
   // Return the absolute value of `x` reduced to less than or equal to half pi, with enough digits for
-  // a trigonometric function of it to be calculated to `pr` significant digits.
-  // Sets `quadrant`, `Ctor.precision` to the working precision required by the returned value, and
-  // `Ctor.rounding` to 1. The caller must restore `Ctor.precision` and `Ctor.rounding`.
+  // a trigonometric function of it to be calculated to `pr` significant digits plus 10 guard digits.
+  // Return undefined if the precision of pi is insufficient.
+  // Sets `quadrant`, and `Ctor.precision` to the working precision required by the returned value.
+  // `trig` must first set `Ctor.rounding` to 1 and `Ctor.minE` and `Ctor.maxE` to their limits, and
+  // must restore them all afterwards.
+  //
+  // Error bound, for use by `trig`:
+  // The working precision is pr + 10 + d, and the absolute error of the returned value is less than
+  // 80 * 10^-(pr + 10 + d).
+  // pi is truncated to sd digits, so it is low by less than 10^(1-sd), and the quotient t is less than
+  // 10^(e+1)/pi, so the error in t * pi is less than 3.2 * 10^(e+1-sd). Truncating t * pi adds less than
+  // 10^(e+1-sd), and the subtractions and half pi less than 3 * 10^(1-sd). That totals less than
+  // 80 * 10^(e-sd), and sd >= pr + 10 + e + d. The final truncation adds less than 10^(1-pr-10-d).
   function toLessThanHalfPi(Ctor, x, pr) {
     var e, halfPi, isOddT, isOver, pi, r, sd, t, y,
       d = 0,
-      isNeg = x.s < 0,
-      precision = Ctor.precision,
-      rounding = Ctor.rounding;
+      isNeg = x.s < 0;
 
-    pr += LOG_BASE;
+    pr += 10;
 
-    // If abs(x) < 1 no reduction is needed. Allow for all the digits of x, as they may all affect the
-    // rounding of the result, e.g. sin(x) ~= x for tiny x.
+    // If abs(x) < 1 no reduction is needed, so x is exact and d = 0.
     if (x.e < 0) {
-      sd = pr + x.sd();
-      if (sd > PI_PRECISION) throw Error(precisionLimitExceeded);
-      Ctor.precision = sd;
-      Ctor.rounding = 1;
+      if (pr > PI_PRECISION) return;
+      Ctor.precision = pr;
       quadrant = isNeg ? 4 : 1;
       return x.abs();
     }
@@ -4051,14 +4030,11 @@
       // The spare digits must not cause the precision limit to be exceeded.
       if (sd < PI_PRECISION) sd = Math.min(sd + 20, PI_PRECISION);
 
-      // This may throw so any change to the global state must be undone first.
-      Ctor.precision = precision;
-      Ctor.rounding = rounding;
-      pi = getPi(Ctor, sd, 1);
+      // Return here so that getPi cannot throw before the global state is restored.
+      if (sd > PI_PRECISION) return;
 
       Ctor.precision = sd;
-      Ctor.rounding = 1;
-
+      pi = getPi(Ctor, sd, 1);
       halfPi = pi.times(0.5);
       isOddT = false;
       r = x;
@@ -4088,7 +4064,8 @@
       : isOddT ? (isNeg ? 2 : 3) : (isNeg ? 4 : 1);
 
     // Keep only the digits that are needed, as any more would slow down the caller's calculation.
-    Ctor.precision = sd = Math.min(sd - e, pr + d + 3);
+    // sd - e >= pr + d, as otherwise the loop would not have ended.
+    Ctor.precision = sd = pr + d;
 
     return finalise(r, sd, 1);
   }
@@ -4228,6 +4205,110 @@
     }
 
     return x.s < 0 ? '-' + str : str;
+  }
+
+
+  /*
+   * Return a new Decimal whose value is the cosine, sine or tangent of `x`, as given by `fn`, correctly
+   * rounded to `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
+   * `x` is finite and non-zero.
+   * Throw if the precision of pi is insufficient, with the global state restored.
+   *
+   * Calculate the result to pr + n significant digits plus 10 guard digits, starting with n = 0.
+   * From the error bounds in `toLessThanHalfPi`, `cosine`, `sine` and `tangent`, the error is then
+   * less than 0.04 of a unit in the 5th guard digit. With d as in `toLessThanHalfPi`, the result is at
+   * least 2/pi * 10^-d, and the error is less than:
+   *   cos: (80 + 10 + 3321) * 10^-(pr+n+10+d), absolute
+   *   sin: (80 + 10) * 10^-(pr+n+10+d), absolute, plus 605 * 10^-(pr+n+10+d), relative
+   *   tan: 40 * 10^-(pr+n+10), relative
+   * If abs(x) < 1 then d = 0, the reduction error is zero, and cos is greater than 0.54.
+   *
+   * Check the 5 guard digits from pr + n + 1. If n = 0 they are the rounding digits, and unless they are
+   * 00000 or 99999 (for rounding modes 0 to 3), or 50000 or 49999 (for modes 4 to 8), the exact value is
+   * on the same side of every rounding boundary as the calculated value, so the result is correctly
+   * rounded. Otherwise, recalculate it with more digits.
+   * If n > 0, the digits before the 5 can only be wrong if there is a carry or a borrow across all 5,
+   * so unless the 5 are 00000 or 99999 the digits before them are correct, whatever the rounding mode,
+   * and the exact value is not on a rounding boundary, so the result is correctly rounded.
+   * This ends, as the cosine, sine and tangent of a non-zero decimal number are transcendental
+   * (Lindemann-Weierstrass), so they are never on a rounding boundary, unless the precision of pi is
+   * insufficient.
+   */
+  function trig(Ctor, x, fn) {
+    var isNeg, k, r, sd, wpr,
+      n = 0,
+      e = x.e,
+      maxE = Ctor.maxE,
+      minE = Ctor.minE,
+      pr = Ctor.precision,
+      rm = Ctor.rounding;
+
+    // If x is tiny, the difference between the result and x (sin and tan) or 1 (cos) is too small to
+    // reach a rounding boundary, so use x nudged down (sin) or up (tan), or 1 nudged down (cos).
+    // x is a multiple of 10^(e+1-k), and every rounding boundary is a multiple of 5 * 10^(e-k), as
+    // k > pr. If k <= -2e - 3, then the difference is less than abs(x)^3/2 < 10^(e-k)/2 for sin and
+    // tan, or x^2/2 < 10^(-pr-2) for cos, and a nudge of 10^-(k+2) relative is less than 10^(e-k-1).
+    k = fn === cosine ? pr + 1 : Math.max(pr + 1, x.sd());
+
+    // Nothing below may throw until these and Ctor.precision are restored.
+    // Intermediate values must not underflow or overflow.
+    Ctor.rounding = 1;
+    Ctor.minE = -EXP_LIMIT;
+    Ctor.maxE = EXP_LIMIT;
+
+    if (k <= -2 * e - 3) {
+      Ctor.precision = k + 5;
+      r = new Ctor(1)[fn === tangent ? 'plus' : 'minus']('1e-' + (k + 2));
+      if (fn !== cosine) r = x.abs().times(r);
+      quadrant = x.s < 0 ? 4 : 1;
+    } else {
+      for (;;) {
+        wpr = pr + n;
+        if (fn === tangent) wpr += 10;
+
+        // Changes Ctor.precision. Returns undefined if the precision of pi is insufficient.
+        r = toLessThanHalfPi(Ctor, x, wpr);
+        if (!r) break;
+        sd = Ctor.precision;
+        r = fn(Ctor, r, wpr);
+
+        // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
+        if (!checkRoundingDigits(r.d, pr + n, n ? 1 : rm)) break;
+
+        // abs(cos) and abs(sin) are less than 1, so if the result is within 10^-(pr+1) of 1, the exact
+        // value is above the highest rounding boundary below 1, which is 1 - 5 * 10^-(pr+1).
+        if (fn !== tangent) {
+          Ctor.precision = pr + 2;
+
+          if (r.gte(new Ctor(1).minus('1e-' + (pr + 1)))) {
+            r = new Ctor(1).minus('1e-' + (pr + 2));
+            break;
+          }
+        }
+
+        k = getExtraDigits(x, sd);
+
+        if (k < 1) {
+          r = null;
+          break;
+        }
+
+        n += k;
+      }
+    }
+
+    Ctor.precision = pr;
+    Ctor.rounding = rm;
+    Ctor.minE = minE;
+    Ctor.maxE = maxE;
+
+    if (!r) throw Error(precisionLimitExceeded);
+
+    isNeg = fn === sine ? quadrant > 2
+      : fn === cosine ? quadrant == 2 || quadrant == 3
+      : quadrant == 2 || quadrant == 4;
+
+    return finalise(isNeg ? r.neg() : r, pr, rm, true);
   }
 
 

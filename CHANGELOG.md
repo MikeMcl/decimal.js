@@ -19,6 +19,8 @@
 * Fix `cos`, `sin` and `tan` losing digits for arguments, usually integers, that are extremely close to a multiple of pi/2. The working precision now depends on how close the argument is, which also makes the methods faster for arguments with many digits.
 * Fix `sin` sometimes rounding incorrectly, even to a value beyond `1` or `-1`, when the result is extremely close to `1` or `-1` and `rounding` is a directed rounding mode.
 * Fix `cos`, `sin` and `tan` sometimes rounding incorrectly for arguments close to one that has a short result, e.g. `tan(pi/4) = 1` or `sin(5pi/6) = 0.5`. If the rounding digits are all zeros or nines, etc. the result is now recalculated with more digits.
+* `cos`, `sin` and `tan` are now always correctly rounded. The result is recalculated with more digits until the rounding is certain, using calculated error bounds, or a precision limit error is thrown if that would exceed the precision of pi. The maximum precision is up to 3 digits lower as a result.
+* Fix `cos`, `sin` and `tan` sometimes returning incorrect results, or never returning, when `minE` is close to zero.
 * #269 Fix `random` throwing when `crypto` is `true` and more than 114688 digits are requested, by keeping within the Web Crypto limit for a single `getRandomValues` call.
 * #267 Fix `acos`, `asin`, `atan` and `atan2` sometimes rounding incorrectly when the result is a multiple of pi/4. If `rounding` was `ROUND_CEIL` or `ROUND_FLOOR`, negative results were rounded in the wrong direction.
 * Fix `atan` of `Infinity` or `-Infinity` throwing a `TypeError`, and leaving the global state changed, when `precision` is greater than 1021. It now throws a precision limit error, as `asin(1)` does.

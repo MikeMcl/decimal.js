@@ -2744,6 +2744,11 @@ Decimal.set({precision: 9}).tan(991_digit_number)</pre>
       to be subtracted.
     </p>
     <p>
+      The results of the <code>cosine</code>, <code>sine</code> and <code>tangent</code> methods are
+      always correctly rounded. If the precision of <code>PI</code> is not sufficient for the correct
+      rounding to be determined, an error is thrown.
+    </p>
+    <p>
       If greater precision is required then the value of <code>PI</code> will need to be extended to
       about <code>25</code> digits more than the precision required. The time taken by the methods
       will then be the limiting factor.
