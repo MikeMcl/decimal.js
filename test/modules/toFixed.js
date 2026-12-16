@@ -566,4 +566,20 @@ T('toFixed', function () {
   t('1.00000000000000000000', '1.000000000000000000005', 20);
   t('-1.00000000000000000', '-1.000000000000000000005', 17);
   t('-1.00000000000000000001', '-1.000000000000000000005', 20);
+
+  var D = Decimal.clone({ maxE: 1, minE: -1, rounding: Decimal.ROUND_HALF_UP });
+  var x = new D('99.5');
+
+  T.assertEqual('100', x.toFixed(0));
+  T.assertEqual('-100', new D('-99.5').toFixed(0));
+  T.assertEqual('100.0', new D('99.99').toFixed(1));
+  T.assertEqual('99', x.toFixed(0, Decimal.ROUND_DOWN));
+  T.assertEqual('99.5', x.toFixed());
+  T.assertEqual('0', new D(-0).toFixed(0));
+  T.assertEqual('-0', new D('-0.1').toFixed(0));
+  T.assertEqual('0.1', new D('0.11').toFixed(1));
+  tx(function () {x.toFixed(-1)}, '.toFixed(-1)');
+  tx(function () {x.toFixed(0, 9)}, '.toFixed(0, 9)');
+  T.assertEqual('Infinity', new D(100).valueOf());
+  T.assert(new D('0.01').isZero());
 });
