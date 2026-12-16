@@ -2253,7 +2253,7 @@ y.toExponential(3)                       // '4.560e+1'</pre>
       is unlike <code>Number.prototype.toFixed</code>, which returns the value to zero decimal
       places, but is useful when because of the current
       <a href="#toExpNeg"><code>toExpNeg</code></a> or
-      <a href="#toExpPos"><code>toExpNeg</code></a> values,
+      <a href="#toExpPos"><code>toExpPos</code></a> values,
       <code><a href='#toString'>toString</a></code> returns exponential notation.
     </p>
     <p>
@@ -2461,8 +2461,8 @@ new Decimal(1217652.23).pow('98765.489305603941')
     <p>
       The return value may, depending on the rounding mode, be incorrectly rounded only if the first
       <code>15</code> rounding digits are <code>15</code> zeros (and there are non-zero digits
-      following at some point), or <code>15</code> nines, or a <code>5</code> or <code>4</code>
-      followed by <code>14</code> nines.
+      following at some point), or <code>15</code> nines, or a <code>5</code> followed by
+      <code>14</code> zeros, or a <code>4</code> followed by <code>14</code> nines.
     </p>
     <p>
       Therefore, assuming the first <code>15</code> rounding digits are each equally likely to be
