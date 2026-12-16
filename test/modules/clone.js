@@ -140,5 +140,22 @@ T('clone', function () {
   D3 = Decimal.clone({ defaults: false });
 
   t(D3.rounding === 2);
+
+  var options = { precision: 5 };
+  D1 = Decimal.clone(options);
+  t(D1.precision === 5);
+  t(Object.keys(options).length === 1);
+
+  D2 = Decimal.clone(Object.freeze(options));
+  t(D2.precision === 5);
+  t(D2.rounding === 2);
+
+  D3 = Decimal.clone(Object.freeze({ precision: undefined }));
+  t(D3.precision === 100);
+  t(D3.rounding === 2);
+
+  D3 = Decimal.clone(Object.freeze({ defaults: true, precision: undefined }));
+  t(D3.precision === 20);
+  t(D3.rounding === 4);
 });
 
