@@ -231,6 +231,16 @@ T('Decimal', function () {
   tx(function () { new Decimal('0b1p9007199254740992') }, "'0b1p9007199254740992'");
   tx(function () { new Decimal('0o7p9007199254740992') }, "'0o7p9007199254740992'");
 
+  T.assertEqual('255', new Decimal('0xf_f').toString());
+  T.assertEqual('2751', new Decimal('0xA_b_F').toString());
+  T.assertEqual('-3.3671875', new Decimal('-0X1.A_Fp+1').toString());
+  T.assertEqual('1048576', new Decimal('0x1p2_0').toString());
+  tx(function () { new Decimal('0x_FF') }, "'0x_FF'");
+  tx(function () { new Decimal('0xF__F') }, "'0xF__F'");
+  tx(function () { new Decimal('0xF_.F') }, "'0xF_.F'");
+  tx(function () { new Decimal('0xF_Fp+_1') }, "'0xF_Fp+_1'");
+  tx(function () { new Decimal('0xF_Fp1_a') }, "'0xF_Fp1_a'");
+
   t('NaN', NaN);
   t('NaN', -NaN);
   t('NaN', 'NaN');
