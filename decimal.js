@@ -2500,8 +2500,7 @@
    *                           P.toPower, naturalExponential
    *  nonFiniteToString        finiteToString, toStringBinary
    *  parseDecimal             Decimal
-   *  parseNonDecimal          parseOther
-   *  parseOther               Decimal
+   *  parseNonDecimal          Decimal
    *  sin                      tangent, trig
    *  tangent                  trig
    *  taylorSeries             P.cosh, P.sinh, cos, sin
@@ -2511,8 +2510,7 @@
    *  truncate                 intPow
    *
    *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getAngle, getLn10,
-   *                           getPi, naturalLogarithm, trig, config, parseNonDecimal, parseOther,
-   *                           random, Decimal
+   *                           getPi, naturalLogarithm, trig, config, random, Decimal
    */
 
 
@@ -3723,93 +3721,66 @@
 
 
   /*
-   * Parse the value of a new Decimal `x` from a string `str`, which is not a decimal value.
-   */
-  function parseOther(x, str) {
-    var base, exponent;
-
-    if (str.indexOf('_') > -1) {
-      if (/^0x/i.test(str)) {
-        // Hexadecimal significand digits can include letters, but exponent digits cannot.
-        exponent = str.search(/p/i);
-        if (exponent < 0) exponent = str.length;
-        str = str.slice(0, exponent).replace(/([0-9a-f])_(?=[0-9a-f])/gi, '$1') +
-          str.slice(exponent);
-      }
-      str = str.replace(/(\d)_(?=\d)/g, '$1');
-      if (isDecimal.test(str)) return parseDecimal(x, str);
-    } else if (str === 'Infinity' || str === 'NaN') {
-      if (!+str) x.s = NaN;
-      x.e = NaN;
-      x.d = null;
-      return x;
-    }
-
-    if (isHex.test(str)) {
-      base = 16;
-      str = str.toLowerCase();
-    } else if (isBinary.test(str)) {
-      base = 2;
-    } else if (isOctal.test(str)) {
-      base = 8;
-    } else {
-      throw Error(invalidArgument + str);
-    }
-
-    return parseNonDecimal(x, str, base);
-  }
-
-
-  /*
-   * Parse the value of a new Decimal `x` from a non-decimal string `str` in base `base`, optionally
-   * with a power-of-two exponent, and return it rounded to `Ctor.precision` significant digits
+   * Parse the value of a new Decimal `x` from a non-decimal string `v`, optionally with a
+   * power-of-two exponent, and return it rounded to `Ctor.precision` significant digits
    * using rounding mode `Ctor.rounding`.
    *
-   * `base` is 2, 8 or 16.
-   * `str` includes the base prefix, e.g. '0b1.1p-4', '0o7.4' or '0xff.8p+12'.
+   * `v` includes the base prefix, e.g. '0b1.1p-4', '0o7.4' or '0xff.8p+12'.
    */
-  function parseNonDecimal(x, str, base) {
-    var d, ext, five, i, k, maxExact, nd, p, pow, prod, pr, s, t, truncated, xd, xe,
-      bits = base == 16 ? 4 : base == 8 ? 3 : 1,
+  function parseNonDecimal(x, v) {
+    var base, bits, d, ext, five, i, k, maxExact, nd,
+      p, pow, prod, pr, s, t, truncated, xd, xe,
       fractionLength = 0,
       sign = x.s,
       Ctor = x.constructor,
       sd = Ctor.precision,
-      rm = Ctor.rounding,
-      input = str;
+      rm = Ctor.rounding;
+
+    if (isHex.test(v)) {
+      bits = 4;
+      v = v.toLowerCase();
+    } else if (isBinary.test(v)) {
+      bits = 1;
+    } else if (isOctal.test(v)) {
+      bits = 3;
+    } else {
+      return;
+    }
+
+    base = 1 << bits;
 
     // Is there a power-of-two exponent part?
-    i = str.search(/p/i);
+    i = v.search(/p/i);
 
     if (i > 0) {
-      p = +str.slice(i + 1);
-      str = str.slice(2, i);
+      p = +v.slice(i + 1);
+      v = v.slice(2, i);
       if (p < -MAX_SAFE_INTEGER || p > MAX_SAFE_INTEGER) {
-        throw Error(invalidArgument + input);
+        return;
       }
     } else {
       p = 0;
-      str = str.slice(2);
+      v = v.slice(2);
     }
 
     // Remove any decimal point and count the fractional digits.
-    i = str.indexOf('.');
+    i = v.indexOf('.');
 
     if (i > -1) {
-      fractionLength = str.length - i - 1;
-      str = str.replace('.', '');
+      fractionLength = v.length - i - 1;
+      v = v.replace('.', '');
     }
 
     // Remove trailing zero digits. As the base is a power of two,
     // they can be absorbed into the binary exponent `d`.
-    t = str.length;
+    t = v.length;
 
-    while (t > 0 && str.charCodeAt(t - 1) == 48) --t;
+    while (t > 0 && v.charCodeAt(t - 1) == 48) --t;
 
-    d = p + (str.length - t - fractionLength) * bits;
-    str = str.slice(0, t);
+    d = p + (v.length - t - fractionLength) * bits;
+    v = v.slice(0, t);
 
-    if (!str) {
+    if (!v) {
 
       // Zero.
       x.e = 0;
@@ -3818,10 +3789,10 @@
     }
 
     if (d < -MAX_SAFE_INTEGER || d > MAX_SAFE_INTEGER) {
-      throw Error(invalidArgument + input);
+      return;
     }
 
-    xd = convertBase(str, base, BASE);
+    xd = convertBase(v, base, BASE);
     xe = xd.length - 1;
 
     // Remove trailing zero words.
@@ -4783,18 +4754,38 @@
       }
 
       if (t === 'string') {
-        if ((i = v.charCodeAt(0)) === 45) {  // minus sign
-          v = v.slice(1);
+
+        // Parse t, a copy of v without any sign, so that v is unchanged for the error message.
+        if ((i = v.charCodeAt(0)) === 45) {  // -
+          t = v.slice(1);
           x.s = -1;
         } else {
-          if (i === 43) v = v.slice(1);  // plus sign
+          t = i === 43 ? v.slice(1) : v;  // +
           x.s = 1;
         }
 
-        return isDecimal.test(v) ? parseDecimal(x, v) : parseOther(x, v);
-      }
+        if (isDecimal.test(t)) return parseDecimal(x, t);
 
-      if (t === 'bigint') {
+        if (t === 'Infinity' || t === 'NaN') {
+          if (!+t) x.s = NaN;
+          x.e = NaN;
+          x.d = null;
+          return x;
+        }
+
+        // Get the lowercase char code of the second character.
+        i = t.charCodeAt(1) | 32;
+
+        // Remove underscores that are between digits.
+        t = t.replace(i == 120 ? /([\da-f])_(?=[\da-f])/gi : /(\d)_(?=\d)/g, '$1');
+
+        // b/B, o/O, x/X
+        if (i == 98 || i == 111 || i == 120) {
+          if (x = parseNonDecimal(x, t)) return x;
+        } else if (isDecimal.test(t)) {
+          return parseDecimal(x, t);
+        }
+      } else if (t === 'bigint') {
         if (v < 0) {
           v = -v;
           x.s = -1;

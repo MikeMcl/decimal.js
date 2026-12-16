@@ -241,6 +241,53 @@ T('Decimal', function () {
   tx(function () { new Decimal('0xF_Fp+_1') }, "'0xF_Fp+_1'");
   tx(function () { new Decimal('0xF_Fp1_a') }, "'0xF_Fp1_a'");
 
+  // Underscores between digits, including in an exponent.
+  T.assertEqual('-1000.55', new Decimal('-1_000.5_5').toString());
+  T.assertEqual('100000000000', new Decimal('1_0e1_0').toString());
+  T.assertEqual('0.55', new Decimal('+.5_5').toString());
+  T.assertEqual('1', new Decimal('0_1').toString());
+  T.assertEqual('0.0125', new Decimal('1.2_5e-0_2').toString());
+  T.assertEqual('2048', new Decimal('0b1_0p1_0').toString());
+  T.assertEqual('0.001220703125', new Decimal('0B1.0_1p-1_0').toString());
+  T.assertEqual('63', new Decimal('0o7_7').toString());
+  T.assertEqual('15.875', new Decimal('0O1_7.7P-0_0').toString());
+  T.assertEqual('-0.99609375', new Decimal('-0x.f_f').toString());
+  T.assertEqual('0.86983865103684365749359130859375', new Decimal('0xD_E_A_D.B_E_E_Fp-1_6').toString());
+
+  // Underscores not between digits.
+  tx(function () { new Decimal('_1') }, "'_1'");
+  tx(function () { new Decimal('1_') }, "'1_'");
+  tx(function () { new Decimal('1__0') }, "'1__0'");
+  tx(function () { new Decimal('-_1') }, "'-_1'");
+  tx(function () { new Decimal('1_.5') }, "'1_.5'");
+  tx(function () { new Decimal('1._5') }, "'1._5'");
+  tx(function () { new Decimal('1_e5') }, "'1_e5'");
+  tx(function () { new Decimal('1e_5') }, "'1e_5'");
+  tx(function () { new Decimal('1e+_5') }, "'1e+_5'");
+  tx(function () { new Decimal('1e5_') }, "'1e5_'");
+  tx(function () { new Decimal('0_x1') }, "'0_x1'");
+  tx(function () { new Decimal('0x1_') }, "'0x1_'");
+  tx(function () { new Decimal('0x1_p1') }, "'0x1_p1'");
+  tx(function () { new Decimal('0b_1') }, "'0b_1'");
+  tx(function () { new Decimal('Infin_ity') }, "'Infin_ity'");
+
+  // Underscores between digits that are invalid for the base, or between letters in a decimal value.
+  tx(function () { new Decimal('0b1_2') }, "'0b1_2'");
+  tx(function () { new Decimal('0o7_8') }, "'0o7_8'");
+  tx(function () { new Decimal('1_a') }, "'1_a'");
+  tx(function () { new Decimal('0x1_g') }, "'0x1_g'");
+
+  // The error message shows the argument as given, including any sign.
+  ['-0x1_g', '+1__0', '-1e', '-'].forEach(function (s) {
+    var msg;
+    try {
+      new Decimal(s);
+    } catch (e) {
+      msg = e.message;
+    }
+    T.assertEqual('[DecimalError] Invalid argument: ' + s, msg);
+  });
+
   t('NaN', NaN);
   t('NaN', -NaN);
   t('NaN', 'NaN');

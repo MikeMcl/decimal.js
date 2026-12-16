@@ -29,6 +29,8 @@
 * #271 Fix `log` and `log10` sometimes rounding incorrectly with a half rounding mode when the result is within a long run of nines or zeros of a rounding boundary.
 * #271 Fix `log2`, and `log` to base 2, sometimes rounding incorrectly when the result is within a long run of nines or zeros of a rounding boundary. An argument close to an integer power of 2 could be rounded as if it were one, e.g. `log2(2^69 - 1)` gave `69` instead of `68.999` with `precision` 5 and `ROUND_DOWN`.
 * #272 #275 Fix `exp` sometimes rounding incorrectly when the result is very close to a rounding boundary. The calculation was extended by at most 30 digits, after which an unresolved result was rounded anyway.
+* #293 Accept underscores as separators between hexadecimal digits, including the letters `a` to `f`, e.g. `0xFF_FF`. As before, underscores are accepted only between two digits, and can also be used in the exponent of a decimal or non-decimal value.
+* The error message for an invalid string argument now shows the string as given. Previously any leading `+` or `-` sign was omitted, and any underscores between digits were removed, e.g. `-1_2a` was shown as `12a`.
 
 #### 10.6.0
 * 06/07/2025
