@@ -4674,7 +4674,7 @@ function cosh(x) {
  *
  */
 function clone(obj) {
-  var i, p, ps;
+  var i, p, ps, settings, v;
 
   /*
    * The Decimal constructor and exported function.
@@ -4854,11 +4854,17 @@ function clone(obj) {
   Decimal.trunc = trunc;        // ES6
 
   if (obj === void 0) obj = {};
-  if (obj) {
-    if (obj.defaults !== true) {
-      ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
-      for (i = 0; i < ps.length;) if (!obj.hasOwnProperty(p = ps[i++])) obj[p] = this[p];
+  if (obj && typeof obj === 'object' && obj.defaults !== true) {
+    settings = {};
+    ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
+
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i];
+      v = Object.prototype.hasOwnProperty.call(obj, p) ? obj[p] : void 0;
+      settings[p] = v === void 0 ? this[p] : v;
     }
+
+    obj = settings;
   }
 
   Decimal.config(obj);
