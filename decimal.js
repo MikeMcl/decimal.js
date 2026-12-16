@@ -4579,7 +4579,7 @@
   function config(obj) {
     if (!obj || typeof obj !== 'object') throw Error(decimalError + 'Object expected');
     var i, p, v,
-      settings = {},
+      cfg = {},
       useDefaults = obj.defaults === true,
       ps = [
         'precision', 1, MAX_DIGITS,
@@ -4592,25 +4592,26 @@
       ];
 
     for (i = 0; i < ps.length; i += 3) {
-      if (p = ps[i], useDefaults) settings[p] = DEFAULTS[p];
+      p = ps[i];
+      if (useDefaults) cfg[p] = DEFAULTS[p];
       if ((v = obj[p]) !== void 0) {
-        if (mathfloor(v) === v && v >= ps[i + 1] && v <= ps[i + 2]) settings[p] = v;
+        if (mathfloor(v) === v && v >= ps[i + 1] && v <= ps[i + 2]) cfg[p] = v;
         else throw Error(invalidArgument + p + ': ' + v);
       }
     }
 
-    if (p = 'crypto', useDefaults) settings[p] = DEFAULTS[p];
+    if (p = 'crypto', useDefaults) cfg[p] = DEFAULTS[p];
     if ((v = obj[p]) !== void 0) {
       if (v === true || v === false || v === 0 || v === 1) {
         if (v) {
           if (typeof crypto != 'undefined' && crypto &&
             (crypto.getRandomValues || crypto.randomBytes)) {
-            settings[p] = true;
+            cfg[p] = true;
           } else {
             throw Error(cryptoUnavailable);
           }
         } else {
-          settings[p] = false;
+          cfg[p] = false;
         }
       } else {
         throw Error(invalidArgument + p + ': ' + v);
@@ -4618,7 +4619,7 @@
     }
 
     // All the values are valid.
-    for (p in settings) if (settings.hasOwnProperty(p)) this[p] = settings[p];
+    for (p in cfg) if (cfg.hasOwnProperty(p)) this[p] = cfg[p];
 
     return this;
   }
@@ -4654,7 +4655,7 @@
    *
    */
   function clone(obj) {
-    var i, p, ps, settings, v;
+    var i, p, ps, cfg;
 
     /*
      * The Decimal constructor and exported function.
@@ -4854,17 +4855,15 @@
     Decimal.trunc = trunc;        // ES6
 
     if (obj === void 0) obj = {};
+
     if (obj && typeof obj === 'object' && obj.defaults !== true) {
-      settings = {};
+      cfg = {};
       ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
-
-      for (i = 0; i < ps.length; i++) {
-        p = ps[i];
-        v = Object.prototype.hasOwnProperty.call(obj, p) ? obj[p] : void 0;
-        settings[p] = v === void 0 ? this[p] : v;
+      for (i = 0; i < ps.length;) {
+        p = ps[i++];
+        cfg[p] = obj[p] === void 0 ? this[p] : obj[p];
       }
-
-      obj = settings;
+      obj = cfg;
     }
 
     Decimal.config(obj);
