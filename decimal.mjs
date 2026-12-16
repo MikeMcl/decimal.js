@@ -2028,6 +2028,11 @@ P.toFraction = function (maxD) {
     xd = x.d,
     Ctor = x.constructor;
 
+  if (maxD != null) {
+    maxD = new Ctor(maxD);
+    if (!maxD.isInt() || maxD.lt(1)) throw Error(invalidArgument + maxD);
+  }
+
   if (!xd) return new Ctor(x);
 
   n1 = d0 = new Ctor(1);
@@ -2038,15 +2043,8 @@ P.toFraction = function (maxD) {
   k = e % LOG_BASE;
   d.d[0] = mathpow(10, k < 0 ? LOG_BASE + k : k);
 
-  if (maxD == null) {
-
-    // d is 10**e, the minimum max-denominator needed.
-    maxD = e > 0 ? d : n1;
-  } else {
-    n = new Ctor(maxD);
-    if (!n.isInt() || n.lt(n1)) throw Error(invalidArgument + n);
-    maxD = n.gt(d) ? (e > 0 ? d : n1) : n;
-  }
+  // d is 10**e, the minimum max-denominator needed.
+  if (maxD == null || maxD.gt(d)) maxD = e > 0 ? d : n1;
 
   external = false;
   n = new Ctor(digitsToString(xd));
