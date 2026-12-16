@@ -981,6 +981,35 @@ T('modulo', function () {
     });
   });
 
+  Decimal.modulo = Decimal.ROUND_DOWN;
+  Decimal.precision = 3;
+  t('1e1000000000', 3, '1');
+  T.assertEqual('1.23', new Decimal('1.234').plus(0).valueOf());
+
+  t('1e9000000000000000', 3, '1');
+  t('1e9000000000000000', '3e-9000000000000000', '1e-9000000000000000');
+  t('-1e9000000000000000', 8, '-0');
+
+  Decimal.modulo = Decimal.EUCLID;
+  t('1e8999979414716401', -3, '1');
+  t('-1e9000000000000000', -3, '2');
+
+  ['2', '-1', '-1', '2', '-1', '-1', '-1', '-1', '-1', '2'].forEach(function (expected, mode) {
+    Decimal.modulo = mode;
+    t('-1e1500', 3, expected);
+  });
+
+  Decimal.modulo = Decimal.ROUND_HALF_EVEN;
+  t('1e9000000000000000', 3, '1');
+
+  // 10^2100 / 2^2101 = 5^2100 / 2. The integer part is even, or odd for three times that ratio.
+  Decimal.precision = 640;
+  var half = Decimal.pow(2, 2100),
+    divisor = half.times(2);
+
+  t('1e2100', divisor, half.valueOf());
+  t('3e2100', divisor, half.neg().valueOf());
+
   t = function (a, b, expected, sd, rm) {
     Decimal.precision = sd;
     Decimal.rounding = rm;
