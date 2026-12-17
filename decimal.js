@@ -2005,7 +2005,13 @@
       if (rm === void 0) rm = Ctor.rounding;
       else checkInt32(rm, 0, 8);
 
-      y = finalise(new Ctor(x), dp + x.e + 1, rm);
+      y = new Ctor(x);
+
+      // The rounded string can exceed the exponent limits.
+      external = false;
+      finalise(y, dp + x.e + 1, rm);
+      external = true;
+
       str = finiteToString(y, false, dp + y.e + 1);
     }
 
