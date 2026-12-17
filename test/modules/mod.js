@@ -1159,4 +1159,19 @@ T('modulo', function () {
   t('-6.00559063113006083268308811806162403396832594e+7303', '-526206391770735839309548148095066062264265607373.735063960260', '-2.5090125586506678664e+47', 20, 6);
   t('-2.2567835144492993286994200e+573', '3.86e+19', '-2.72e+19', 56, 0);
   t('45.40437334953326105840633843242', '8.165685418205048453423994094023522482e+91', '4.540437334953326105840633843242e+1', 55, 6);
+
+  var D = Decimal.clone({ defaults: true, maxE: 2, minE: -1, precision: 3, modulo: Decimal.EUCLID });
+  T.assertEqual('201', D.mod(-999, 600).valueOf());
+  T.assertEqual('201', D.mod(-999, -600).valueOf());
+  T.assertEqual('0', D.mod(-600, -600).valueOf());
+
+  D.modulo = Decimal.ROUND_UP;
+  T.assertEqual('-201', D.mod(999, 600).valueOf());
+
+  D.modulo = Decimal.ROUND_FLOOR;
+  T.assertEqual('-0', D.mod(0.99, -1).valueOf());
+
+  D.set({ precision: 2, rounding: Decimal.ROUND_HALF_UP, modulo: Decimal.ROUND_DOWN });
+  T.assertEqual('Infinity', D.mod(998, 999).valueOf());
+  T.assertEqual('-0', D.mod(-1.01, 1).valueOf());
 });

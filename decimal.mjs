@@ -1447,11 +1447,11 @@ P.modulo = P.mod = function (y) {
     q = divide(x, y, 0, m, 1);
   }
 
-  q = q.times(y);
+  r = x.minus(q.times(y));
 
   external = true;
 
-  r = x.minus(q);
+  finalise(r, Ctor.precision, Ctor.rounding);
 
   // The sign of a zero must not depend on the rounding mode used by the subtraction.
   if (r.isZero()) r.s = s;
