@@ -144,6 +144,19 @@ T('pow', function () {
   t('-0.0001', '9007199254740994', '0', 20, 4);
   t('-10000', '-9007199254740993', '-0', 20, 4);
 
+  // minE and maxE apply to the result of a negative integer power, not to x^-y.
+  var D = Decimal.clone({ precision: 20, rounding: 4, minE: -2 });
+  T.assertEqual('1024', D.pow('0.5', -10).valueOf());
+  T.assertEqual('-512', D.pow('-0.5', -9).valueOf());
+  T.assertEqual('0', D.pow(2, -10).valueOf());
+  T.assertEqual('-0', D.pow(-2, -9).valueOf());
+  D = Decimal.clone({ precision: 20, rounding: 4, maxE: 2 });
+  T.assertEqual('0.00075131480090157776108', D.pow(11, -3).valueOf());
+  T.assertEqual('Infinity', D.pow('0.1', -3).valueOf());
+  D = Decimal.clone({ precision: 20, rounding: 4, toExpNeg: -7, toExpPos: 21, minE: -324, maxE: 308 });
+  T.assertEqual('8.0947715414629833798e-320', D.pow(2, -1060).valueOf());
+  T.assertEqual('1.1235582092889474423e+307', D.pow('0.5', -1020).valueOf());
+
   // The result is extremely close to 1 or -1.
   t('2', '1e-400', '2', 1, 2);
   t('2', '-1e-400', '0.9', 1, 1);
