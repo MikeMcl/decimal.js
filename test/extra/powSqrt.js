@@ -9,7 +9,7 @@ T('pow against sqrt', function () {
     maxE: 9e15
   });
 
-  for (var e, n, p, r, s; total < 10000; ) {
+  for (var e, i = 0, n, p, r, s; i < 10000; i++) {
 
     // Get a random value in the range [0,1) with a random number of significant digits
     // in the range [1, 40], as a string in exponential format.
@@ -34,6 +34,15 @@ T('pow against sqrt', function () {
     //console.log(' r.sqrt():   ' + s);
 
     T.assertEqual(p.valueOf(), s.valueOf());
+
+    // The values are random, so show what is needed to reproduce a failure.
+    if (p.valueOf() !== s.valueOf()) {
+      console.log(
+        '\n  r:         ' + r.valueOf() +
+        '\n  precision: ' + Decimal.precision +
+        '\n  rounding:  ' + Decimal.rounding
+      );
+    }
   }
 });
 

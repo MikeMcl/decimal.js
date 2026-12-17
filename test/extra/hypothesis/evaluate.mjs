@@ -5,7 +5,7 @@
 // -0.066468242
 
 
-import {Decimal} from '../../decimal.mjs';
+import {Decimal} from '../../../decimal.mjs';
 import {createInterface} from 'readline';
 
 const readline = createInterface({

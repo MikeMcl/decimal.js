@@ -219,6 +219,8 @@ node test/modules/toFraction
 
 To run the tests in a browser, open *test/test.html*.
 
+Some further test programs, which are not run by `npm test`, are in [test/extra](test/extra).
+
 ## Minify
 
 Two minification examples:

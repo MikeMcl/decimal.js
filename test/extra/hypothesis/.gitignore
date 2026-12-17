@@ -1,3 +1,4 @@
 __pycache__
 .hypothesis
 .ipynb_checkpoints
+.venv
