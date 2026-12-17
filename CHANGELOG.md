@@ -33,6 +33,7 @@
 * The error message for an invalid string argument now shows the string as given. Previously any leading `+` or `-` sign was omitted, and any underscores between digits were removed, e.g. `-1_2a` was shown as `12a`.
 * #298 Fix `clone` throwing for a frozen object, and no longer add the settings that are not specified to the object passed in. A setting given as `undefined` now takes the value of the parent constructor, as an omitted one does, rather than being left unset.
 * #299 `toFraction` now throws for an invalid `maxDenominator` when the Decimal is `NaN` or infinite, as `toDecimalPlaces`, `toFixed`, `toSignificantDigits` and `toNearest` do.
+* Fix `random` returning a value below `minE` rather than zero. Such a value was not equal to zero, but became zero in any calculation, e.g. with `minE` `-3`, `random()` could return `0.00083`, for which `isZero()` was `false` but `times(1)` was `0`.
 
 #### 10.6.0
 * 06/07/2025

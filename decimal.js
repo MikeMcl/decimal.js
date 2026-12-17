@@ -5179,7 +5179,8 @@
     r.e = e;
     r.d = rd;
 
-    return r;
+    // Apply minE, which a value with leading zeros may be below.
+    return finalise(r);
   }
 
 

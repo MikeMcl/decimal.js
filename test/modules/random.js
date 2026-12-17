@@ -22,6 +22,14 @@ T('random', function () {
     T.assert(r.sd() <= sd && r.gte(0) && r.lt(1) && r.eq(r) && r.eq(r.valueOf()));
   }
 
+  // A value whose exponent is below minE is zero. About 10% of these values are below 0.1.
+  var MinEDecimal = Decimal.clone({ minE: -1 });
+
+  for (i = 0; i < 200; i++) {
+    r = MinEDecimal.random(5);
+    T.assert(r.isZero() || r.gte(0.1));
+  }
+
   // Web Crypto limits each getRandomValues call to 65536 bytes.
   if (typeof crypto != 'undefined' && crypto && crypto.getRandomValues) {
     var CryptoDecimal = Decimal.clone({ crypto: true, precision: 114689 }),
