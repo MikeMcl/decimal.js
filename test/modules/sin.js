@@ -186,4 +186,7 @@ T('sin', function () {
   t('1.234567890123456789', 20, 4, '0.94400572504526657811');
   T.assertEqual(1, Decimal.maxE);
   Decimal.maxE = 9e15;
+
+  // Intermediate values are not limited by minE and maxE, which apply only to the result.
+  T.assertEqual('-0', Decimal.clone({ defaults: true, maxE: 2, minE: -1, precision: 2, rounding: 0 }).sin('-56.6').valueOf());
 });

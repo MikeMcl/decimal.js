@@ -211,4 +211,7 @@ T('tan', function () {
   T.assertEqual('20, 1, -50, 50',
     [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
   Decimal.config({ minE: -9e15, maxE: 9e15 });
+
+  // Intermediate values are not limited by minE and maxE, which apply only to the result.
+  T.assertEqual('-0', Decimal.clone({ defaults: true, maxE: 2, minE: -1, precision: 10, rounding: 3 }).tan('-732').valueOf());
 });

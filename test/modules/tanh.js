@@ -118,5 +118,9 @@ T('tanh', function () {
   t('-0.50752591', 24, 5, '-0.468015268006387507893896');
   t('-0.54917290836787549931392', 88, 4, '-0.49990006636857985687649939062630289074578706968740926592041362893811220431493732027711');
   t('0.91999661041886666', 17, 6, '0.72589581132601256');
+
+  // Intermediate values are not limited by minE and maxE, which apply only to the result.
+  T.assertEqual('0.9999999999999999915', Decimal.clone({ defaults: true, maxE: 3 }).tanh('20').valueOf());
+  T.assertEqual('0.00027999999268266689614', Decimal.clone({ defaults: true, minE: -4 }).tanh('0.00028').valueOf());
 });
 

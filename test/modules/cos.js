@@ -168,4 +168,7 @@ T('cos', function () {
   t('0.00012345678901234567', 20, 4, '0.99999999237921063306');
   T.assertEqual(-7, Decimal.minE);
   Decimal.minE = -9e15;
+
+  // Intermediate values are not limited by minE and maxE, which apply only to the result.
+  T.assertEqual('-0', Decimal.clone({ defaults: true, maxE: 5, minE: -1, precision: 1, rounding: 0 }).cos('-7.87').valueOf());
 });

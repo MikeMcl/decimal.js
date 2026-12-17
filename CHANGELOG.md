@@ -38,6 +38,10 @@
 * #301 Fix `mod` returning `Infinity` or `-Infinity` rather than the remainder when the product of the quotient and the divisor, an intermediate value, was beyond `maxE`. This could happen when the quotient was rounded away from zero, e.g. with `maxE` `2` and `modulo` `9`, `-999 mod 600` gave `Infinity` instead of `201`.
 * #302 Fix `mod` being very slow, or throwing and leaving later results unrounded, when the exponent of the dividend is very much greater than that of the divisor. E.g. `1e1000000 mod 3` took several seconds, and `1e1000000000 mod 3` threw a `RangeError` after several more. The dividend is now first reduced modulo twice the divisor.
 * #304 #305 Fix `pow` with a negative integer exponent returning `Infinity`, `-Infinity` or zero when the result is within the range set by `minE` and `maxE` but `x^-n` is not, e.g. with `minE` `-2`, `0.5^-10` gave `Infinity` instead of `1024`.
+* Fix `atan`, `asin`, `acos` and `atan2` never returning when `maxE` is small or `minE` is close to zero, e.g. `atan(100)` with `maxE` `3`, or `atan(0.001)` with `minE` `-4`. This also happened with the default limits for an argument extremely close to them, e.g. `atan('1e4500000000000001')`.
+* Fix `cosh`, `sinh` and `tanh` never returning for some small arguments when `minE` is close to zero, e.g. `cosh(0.0283)` with `minE` `-2`.
+* Fix `acos`, `acosh`, `asin`, `asinh`, `atan2`, `atanh` and `tanh` returning zero, `Infinity`, `NaN` or an inaccurate result when an intermediate value was beyond `minE` or `maxE`, e.g. with `maxE` `3`, `tanh(20)` gave `NaN`, and with `minE` `-4`, `asin(0.99999)` gave `1.5707863267448964526` instead of `1.5663241871131086921`.
+* Fix `sin`, `cos` and `tan` returning an incorrect non-zero result when a negative result was below `minE`, e.g. with `minE` `-1`, `precision` `1` and `rounding` `0`, `cos(-7.87)` gave `-1` instead of `-0`.
 
 #### 10.6.0
 * 06/07/2025

@@ -539,7 +539,7 @@
    *
    */
   P.hyperbolicCosine = P.cosh = function () {
-    var k, n, pr, rm, len,
+    var k, range, n, pr, rm, len,
       x = this,
       Ctor = x.constructor,
       one = new Ctor(1);
@@ -551,6 +551,7 @@
     rm = Ctor.rounding;
     Ctor.precision = pr + Math.max(x.e, x.sd()) + 4;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
     len = x.d.length;
 
     // Argument reduction: cos(4x) = 1 - 8cos^2(x) + 8cos^4(x) + 1
@@ -576,6 +577,8 @@
       cosh2_x = x.times(x);
       x = one.minus(cosh2_x.times(d8.minus(cosh2_x.times(d8))));
     }
+
+    setRange(Ctor, range);
 
     return finalise(x, Ctor.precision = pr, Ctor.rounding = rm, true);
   };
@@ -612,7 +615,7 @@
    *
    */
   P.hyperbolicSine = P.sinh = function () {
-    var k, pr, rm, len,
+    var k, range, pr, rm, len,
       x = this,
       Ctor = x.constructor;
 
@@ -622,6 +625,7 @@
     rm = Ctor.rounding;
     Ctor.precision = pr + Math.max(x.e, x.sd()) + 4;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
     len = x.d.length;
 
     if (len < 3) {
@@ -656,6 +660,7 @@
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
+    setRange(Ctor, range);
 
     return finalise(x, pr, rm, true);
   };
@@ -678,7 +683,7 @@
    *
    */
   P.hyperbolicTangent = P.tanh = function () {
-    var pr, rm,
+    var range, pr, rm, s,
       x = this,
       Ctor = x.constructor;
 
@@ -689,8 +694,14 @@
     rm = Ctor.rounding;
     Ctor.precision = pr + 7;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
 
-    return divide(x.sinh(), x.cosh(), Ctor.precision = pr, Ctor.rounding = rm);
+    s = x.sinh();
+    x = x.cosh();
+
+    setRange(Ctor, range);
+
+    return divide(s, x, Ctor.precision = pr, Ctor.rounding = rm);
   };
 
 
@@ -714,7 +725,8 @@
    *
    */
   P.inverseCosine = P.acos = function () {
-    var x = this,
+    var range,
+      x = this,
       Ctor = x.constructor,
       k = x.abs().cmp(1),
       pr = Ctor.precision,
@@ -734,12 +746,14 @@
 
     Ctor.precision = pr + 6;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
 
     // See https://github.com/MikeMcl/decimal.js/pull/217
     x = new Ctor(1).minus(x).div(x.plus(1)).sqrt().atan();
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
+    setRange(Ctor, range);
 
     return x.times(2);
   };
@@ -765,7 +779,7 @@
    *
    */
   P.inverseHyperbolicCosine = P.acosh = function () {
-    var pr, rm,
+    var range, pr, rm,
       x = this,
       Ctor = x.constructor;
 
@@ -776,6 +790,7 @@
     rm = Ctor.rounding;
     Ctor.precision = pr + Math.max(Math.abs(x.e), x.sd()) + 4;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
     external = false;
 
     x = x.times(x).minus(1).sqrt().plus(x);
@@ -783,8 +798,10 @@
     external = true;
     Ctor.precision = pr;
     Ctor.rounding = rm;
+    setRange(Ctor, range);
 
-    return x.ln();
+    // naturalLogarithm, unlike P.ln, does not copy x, which may be beyond minE or maxE.
+    return naturalLogarithm(x);
   };
 
 
@@ -805,7 +822,7 @@
    *
    */
   P.inverseHyperbolicSine = P.asinh = function () {
-    var pr, rm,
+    var range, pr, rm,
       x = this,
       Ctor = x.constructor;
 
@@ -815,6 +832,7 @@
     rm = Ctor.rounding;
     Ctor.precision = pr + 2 * Math.max(Math.abs(x.e), x.sd()) + 6;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
     external = false;
 
     x = x.times(x).plus(1).sqrt().plus(x);
@@ -822,8 +840,10 @@
     external = true;
     Ctor.precision = pr;
     Ctor.rounding = rm;
+    setRange(Ctor, range);
 
-    return x.ln();
+    // naturalLogarithm, unlike P.ln, does not copy x, which may be beyond minE or maxE.
+    return naturalLogarithm(x);
   };
 
 
@@ -862,10 +882,12 @@
 
     Ctor.precision = wpr = xsd - x.e;
 
+    // Don't apply minE and maxE to the intermediate values.
+    external = false;
+
     x = divide(x.plus(1), new Ctor(1).minus(x), wpr + pr, 1);
 
     Ctor.precision = pr;
-    external = false;
 
     x = naturalLogarithm(x, pr + 4).times(0.5);
 
@@ -897,7 +919,7 @@
    *
    */
   P.inverseSine = P.asin = function () {
-    var k, pr, rm,
+    var k, range, pr, rm,
       x = this,
       Ctor = x.constructor;
 
@@ -919,12 +941,14 @@
 
     Ctor.precision = pr + 6;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
 
     // See https://github.com/MikeMcl/decimal.js/issues/249
     x = x.div(new Ctor(1).minus(x).times(new Ctor(1).plus(x)).sqrt().plus(1)).atan();
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
+    setRange(Ctor, range);
 
     return x.times(2);
   };
@@ -949,13 +973,15 @@
    *
    */
   P.inverseTangent = P.atan = function () {
-    var i, j, k, n, px, t, r, wpr, x2,
+    var i, j, k, range, n, px, t, r, wpr, x2,
       x = this,
       Ctor = x.constructor,
       pr = Ctor.precision,
       rm = Ctor.rounding;
 
-    if (!x.isFinite()) {
+    // If abs(x) is so large that x^2 could overflow, the result is pi/2 to well beyond the
+    // precision of pi, so it is rounded as atan(Infinity) is.
+    if (!x.isFinite() || x.e >= EXP_LIMIT / 2) {
       if (!x.s) return new Ctor(NaN);
       return getAngle(Ctor, 0.5, x.s);
     } else if (x.isZero()) {
@@ -966,6 +992,7 @@
 
     Ctor.precision = wpr = pr + 10;
     Ctor.rounding = 1;
+    range = setRange(Ctor);
 
     // TODO? if (x >= 1 && pr <= PI_PRECISION) atan(x) = halfPi * x.s - atan(1 / x);
 
@@ -973,7 +1000,8 @@
     // Ensure |x| < 0.42
     // atan(x) = 2 * atan(x / (1 + sqrt(1 + x^2)))
 
-    k = Math.min(28, wpr / LOG_BASE + 2 | 0);
+    // Don't reduce an x so small that it could underflow, as the series below would never end.
+    k = x.e < 9 - EXP_LIMIT ? 0 : Math.min(28, wpr / LOG_BASE + 2 | 0);
 
     for (i = k; i; --i) x = x.div(x.times(x).plus(1).sqrt().plus(1));
 
@@ -999,6 +1027,7 @@
     if (k) r = r.times(2 << (k - 1));
 
     external = true;
+    setRange(Ctor, range);
 
     return finalise(r, Ctor.precision = pr, Ctor.rounding = rm, true);
   };
@@ -2528,8 +2557,8 @@
    *                           P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
    *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
-   *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, ceil, floor,
-   *                           round, trunc, parseNonDecimal
+   *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, atan2, ceil,
+   *                           floor, round, trunc, parseNonDecimal
    *  finiteToString          P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
    *                           toStringBinary
    *  getAngle                 P.acos, P.asin, P.atan, atan2
@@ -2548,6 +2577,8 @@
    *  nonFiniteToString        finiteToString, toStringBinary
    *  parseDecimal             Decimal
    *  parseNonDecimal          Decimal
+   *  setRange                 P.acos, P.acosh, P.asin, P.asinh, P.atan, P.cosh, P.sinh, P.tanh,
+   *                           atan2, trig
    *  sin                      tangent, trig
    *  tangent                  trig
    *  taylorSeries             P.cosh, P.sinh, cos, sin
@@ -3905,6 +3936,18 @@
   }
 
 
+  // Set the exponent range of `Ctor`, [minE, maxE], to `range`, or if `range` is undefined to the
+  // widest range, so that intermediate values do not overflow or underflow.
+  // Return the previous range.
+  function setRange(Ctor, range) {
+    var previous = [Ctor.minE, Ctor.maxE];
+    range = range || [-EXP_LIMIT, EXP_LIMIT];
+    Ctor.minE = range[0];
+    Ctor.maxE = range[1];
+    return previous;
+  }
+
+
   /*
    * sin(x) = x - x^3/3! + x^5/5! - ...
    * |x| < pi/2
@@ -4271,11 +4314,9 @@
    * insufficient.
    */
   function trig(Ctor, x, fn) {
-    var isNeg, k, r, sd, wpr,
+    var isNeg, k, range, r, sd, wpr,
       n = 0,
       e = x.e,
-      maxE = Ctor.maxE,
-      minE = Ctor.minE,
       pr = Ctor.precision,
       rm = Ctor.rounding;
 
@@ -4289,8 +4330,7 @@
     // Nothing below may throw until these and Ctor.precision are restored.
     // Intermediate values must not underflow or overflow.
     Ctor.rounding = 1;
-    Ctor.minE = -EXP_LIMIT;
-    Ctor.maxE = EXP_LIMIT;
+    range = setRange(Ctor);
 
     if (k <= -2 * e - 3) {
       Ctor.precision = k + 5;
@@ -4335,8 +4375,7 @@
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
-    Ctor.minE = minE;
-    Ctor.maxE = maxE;
+    setRange(Ctor, range);
 
     if (!r) throw Error(precisionLimitExceeded);
 
@@ -4344,7 +4383,10 @@
       : fn === cosine ? quadrant == 2 || quadrant == 3
       : quadrant == 2 || quadrant == 4;
 
-    return finalise(isNeg ? r.neg() : r, pr, rm, true);
+    // Negate r itself, as r.neg() would apply minE and maxE to it before it is rounded.
+    if (isNeg) r.s = -r.s;
+
+    return finalise(r, pr, rm, true);
   }
 
 
@@ -4528,7 +4570,7 @@
   function atan2(y, x) {
     y = new this(y);
     x = new this(x);
-    var pi, r,
+    var range, pi, r,
       pr = this.precision,
       rm = this.rounding,
       wpr = pr + 4;
@@ -4550,19 +4592,23 @@
       r = getAngle(this, 0.5, y.s);
 
     // Both non-zero and finite
-    } else if (x.s < 0) {
+    } else {
+      if (x.s < 0) {
 
-      // This may throw so it must come before any change to the global state.
-      pi = getPi(this, wpr, 1);
+        // This may throw so it must come before any change to the global state.
+        pi = getPi(this, wpr, 1);
 
-      this.precision = wpr;
-      this.rounding = 1;
-      r = this.atan(divide(y, x, wpr, 1));
+        this.precision = wpr;
+        this.rounding = 1;
+      }
+
+      // y / x, and its arctangent if x > 0, may be beyond minE or maxE.
+      range = setRange(this);
+      r = divide(y, x, wpr, 1).atan();
+      setRange(this, range);
       this.precision = pr;
       this.rounding = rm;
-      r = y.s < 0 ? r.minus(pi) : r.plus(pi);
-    } else {
-      r = this.atan(divide(y, x, wpr, 1));
+      r = x.s > 0 ? finalise(r) : y.s < 0 ? r.minus(pi) : r.plus(pi);
     }
 
     return r;
