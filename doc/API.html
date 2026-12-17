@@ -180,6 +180,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#sqrt"         >squareRoot              </a><span>sqrt</span>    </li>
       <li><a href="#tan"          >tangent                 </a><span>tan</span>     </li>
       <li><a href="#mul"          >times                   </a><span>mul</span>     </li>
+      <li><a href="#toBigInt"     >toBigInt                </a>                     </li>
       <li><a href="#toBinary"     >toBinary                </a>                     </li>
       <li><a href="#toDP"         >toDecimalPlaces         </a><span>toDP</span>    </li>
       <li><a href="#toExponential">toExponential           </a>                     </li>
@@ -2124,6 +2125,36 @@ y.tan()                                  // '0.93159645994407246117'</pre>
 x = new Decimal(0.6)
 y = x.times(3)                           // '1.8'
 new Decimal('7e+500').times(y)           // '1.26e+501'</pre>
+
+
+
+    <h5 id="toBigInt">
+      toBigInt<code class='inset'>.toBigInt() <i>&rArr; BigInt|null</i></code>
+    </h5>
+    <p>
+      Returns the value of this Decimal converted to a BigInt, or <code>null</code> if the value is
+      <code>NaN</code> or &plusmn;<code>Infinity</code>.
+    </p>
+    <p>
+      If the value is not an integer, it is first rounded to an integer using rounding mode
+      <a href='#rounding'><code>rounding</code></a>.
+    </p>
+    <p>
+      As a BigInt has no negative zero, a Decimal with the value minus zero will convert to
+      <code>0n</code>.
+    </p>
+    <p>This method is only defined if the environment supports BigInt.</p>
+    <p>
+      Note that a BigInt stores every digit of its value, so converting a Decimal with a very large
+      exponent may be slow or exhaust the available memory.
+    </p>
+    <pre>
+x = new Decimal('9007199254740993')
+x.toBigInt()                             // 9007199254740993n
+y = new Decimal('-123.5')
+y.toBigInt()                             // -124n
+z = new Decimal(Infinity)
+z.toBigInt()                             // null</pre>
 
 
 

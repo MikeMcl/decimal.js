@@ -17,7 +17,7 @@ An arbitrary-precision Decimal type for JavaScript.
   - Also handles hexadecimal, binary and octal values
   - Faster, smaller, and perhaps easier to use than JavaScript versions of Java's BigDecimal
   - No dependencies
-  - Wide platform compatibility: uses JavaScript 1.5 (ECMAScript 3) features only
+  - Wide platform support: compatible with JavaScript 1.5 (ECMAScript 3)
   - Comprehensive [documentation](https://mikemcl.github.io/decimal.js/) and test set
   - Used under the hood by [math.js](https://github.com/josdejong/mathjs)
   - Includes a TypeScript declaration file: *decimal.d.ts*

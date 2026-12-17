@@ -177,6 +177,7 @@
    *  squareRoot                sqrt
    *  tangent                   tan
    *  times                     mul
+   *  toBigInt
    *  toBinary
    *  toDecimalPlaces           toDP
    *  toExponential
@@ -1984,6 +1985,33 @@
   };
 
 
+  if (typeof BigInt == 'function') {
+
+    /*
+     * Return the value of this Decimal as a BigInt.
+     *
+     * If the value is not an integer then round the value
+     * to an integer using rounding mode `Decimal.rounding`.
+     *
+     * If the value is non-finite, return null.
+     *
+     */
+    P.toBigInt = function () {
+      var x = this,
+        Ctor = x.constructor;
+
+      if (!x.d) return null;
+
+      // The rounded value can exceed the exponent limits.
+      external = false;
+      x = finalise(new Ctor(x), x.e + 1, Ctor.rounding);
+      external = true;
+
+      return BigInt(x.s < 0 ? '-' + finiteToString(x) : finiteToString(x));
+    };
+  }
+
+
   /*
    * Return a string representing the value of this Decimal in base 2, round to `sd` significant
    * digits using rounding mode `rm`.
@@ -2571,13 +2599,13 @@
    *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cosh,
    *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
    *                           P.modulo, P.negated, P.plus, P.round, P.sinh, P.squareRoot,
-   *                           P.times, P.toDecimalPlaces, P.toExponential, P.toFixed,
+   *                           P.times, P.toBigInt, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
    *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
    *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, atan2, ceil,
    *                           floor, round, trunc, parseNonDecimal
-   *  finiteToString          P.toExponential, P.toFixed, P.toPrecision, P.toString, P.valueOf,
-   *                           toStringBinary
+   *  finiteToString           P.toBigInt, P.toExponential, P.toFixed, P.toPrecision, P.toString,
+   *                           P.valueOf, toStringBinary
    *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getExtraDigits           trig

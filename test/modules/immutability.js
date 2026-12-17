@@ -436,6 +436,9 @@ T('immutability', function () {
     t(x, y);
     t(y, z);
 
+    if (a.toBigInt) a.toBigInt();
+    t(a, aa);
+
     a.toBinary();
     t(a, aa);
 

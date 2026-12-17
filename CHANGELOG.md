@@ -1,5 +1,6 @@
 #### 11.0.0
 * Unreleased
+* #256 Add `toBigInt`. It returns the value rounded to an integer using rounding mode `rounding`, or `null` if the value is `NaN` or infinite. The method is only defined if the environment supports `BigInt`.
 * `hypot`, `max`, `min` and `sum` now accept either the values as arguments or a single array of values. Only an array is expanded, and only when it is the sole argument.
 * `max` and `min` with no values now return `-Infinity` and `Infinity`, as `Math.max` and `Math.min` do, rather than throwing.
 * `max`, `min` and `hypot` now throw for an invalid argument in any position. A `NaN` previously ended the comparison in `max` and `min`, and an infinite argument ended `hypot`, before the remaining arguments were converted.

@@ -203,6 +203,8 @@ export declare class Decimal {
   times(x: DecimalValue): Decimal;
   mul(x: DecimalValue) : Decimal;
 
+  toBigInt(): bigint | null;
+
   toBinary(significantDigits?: number): string;
   toBinary(significantDigits: number, rounding: DecimalRounding): string;
 

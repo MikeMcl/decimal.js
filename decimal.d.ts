@@ -182,6 +182,8 @@ export declare class Decimal {
   times(x: Decimal.Value): Decimal;
   mul(x: Decimal.Value) : Decimal;
 
+  toBigInt(): bigint | null;
+
   toBinary(significantDigits?: number): string;
   toBinary(significantDigits: number, rounding: Decimal.Rounding): string;
 
