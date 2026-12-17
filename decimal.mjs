@@ -1412,7 +1412,7 @@ P.minus = P.sub = function (y) {
  *
  */
 P.modulo = P.mod = function (y) {
-  var m, q, r, s,
+  var d, k, m, q, r, s, shift, xe, ye,
     x = this,
     Ctor = x.constructor;
 
@@ -1436,6 +1436,36 @@ P.modulo = P.mod = function (y) {
 
   // Prevent rounding of intermediate calculations.
   external = false;
+
+  // Express the gap in base 1e7 digits so it is always a safe integer.
+  xe = mathfloor(x.e / LOG_BASE) - x.d.length + 1;
+  ye = mathfloor(y.e / LOG_BASE) - y.d.length + 1;
+  shift = xe - ye;
+
+  if (x.d[0] && shift > y.d.length + 200) {
+
+    // Reduce the dividend modulo 2|y| by repeated squaring, preserving the parity
+    // of the quotient for ROUND_HALF_EVEN.
+    x = new Ctor(x);
+    x.e -= xe * LOG_BASE;
+    d = y.abs().times(2);
+    d.e -= ye * LOG_BASE;
+    k = new Ctor(BASE);
+
+    for (; shift; shift = mathfloor(shift / 2)) {
+      if (shift % 2) {
+        x = x.times(k);
+        x = x.minus(divide(x, d, 0, 1, 1).times(d));
+      }
+
+      if (shift > 1) {
+        k = k.times(k);
+        k = k.minus(divide(k, d, 0, 1, 1).times(d));
+      }
+    }
+
+    if (x.d[0]) x.e += ye * LOG_BASE;
+  }
 
   if (m == 9) {
 
