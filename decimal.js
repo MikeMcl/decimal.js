@@ -2273,7 +2273,10 @@
     // If y is a small integer use the 'exponentiation by squaring' algorithm.
     if (e >= y.d.length - 1 && (k = yn < 0 ? -yn : yn) <= MAX_SAFE_INTEGER) {
       r = intPow(Ctor, x, k, pr);
-      return y.s < 0 ? new Ctor(1).div(r) : finalise(r, pr, rm);
+
+      // Divide r directly: passing it to the constructor (as div does) would apply minE and maxE
+      // to the intermediate value x^-y instead of only to the result.
+      return y.s < 0 ? divide(new Ctor(1), r, pr, rm) : finalise(r, pr, rm);
     }
 
     s = x.s;
