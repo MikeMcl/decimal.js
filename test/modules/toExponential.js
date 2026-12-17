@@ -552,4 +552,16 @@ T('toExponential', function () {
   tx(function () {new Decimal(1.23).toExponential(1, '-1e-1')}, ".toExponential(1, '-1e-1')");
   tx(function () {new Decimal(1.23).toExponential(1, Infinity)}, ".toExponential(1, Infinity)");
   tx(function () {new Decimal(1.23).toExponential(1, '-Infinity')}, ".toExponential(1, '-Infinity')");
+
+  // The rounded string can exceed the exponent limits.
+  var D = Decimal.clone({ maxE: 1, minE: -1, rounding: Decimal.ROUND_HALF_UP });
+  var x = new D('99.5');
+
+  T.assertEqual('1e+2', x.toExponential(0));
+  T.assertEqual('-1e+2', new D('-99.5').toExponential(0));
+  T.assertEqual('1.0e+2', new D('99.99').toExponential(1));
+  T.assertEqual('9e+1', x.toExponential(0, Decimal.ROUND_DOWN));
+  T.assertEqual('9.95e+1', x.toExponential());
+  T.assertEqual('Infinity', new D(100).valueOf());
+  T.assert(new D('0.01').isZero());
 });

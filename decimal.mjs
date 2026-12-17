@@ -1964,7 +1964,11 @@ P.toExponential = function (dp, rm) {
     if (rm === void 0) rm = Ctor.rounding;
     else checkInt32(rm, 0, 8);
 
+    // The rounded string can exceed the exponent limits.
+    external = false;
     x = finalise(new Ctor(x), dp + 1, rm);
+    external = true;
+
     str = finiteToString(x, true, dp + 1);
   }
 
@@ -2378,7 +2382,11 @@ P.toPrecision = function (sd, rm) {
     if (rm === void 0) rm = Ctor.rounding;
     else checkInt32(rm, 0, 8);
 
+    // The rounded string can exceed the exponent limits.
+    external = false;
     x = finalise(new Ctor(x), sd, rm);
+    external = true;
+
     str = finiteToString(x, sd <= x.e || x.e <= Ctor.toExpNeg, sd);
   }
 
