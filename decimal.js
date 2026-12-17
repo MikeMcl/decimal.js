@@ -547,6 +547,10 @@
     if (!x.isFinite()) return new Ctor(x.s ? 1 / 0 : NaN);
     if (x.isZero()) return one;
 
+    // If abs(x) > (maxE + 2) * ln(10), then cosh(x) > e^abs(x) / 2 > 10^(maxE + 1), so it
+    // overflows.
+    if (x.abs().gt((Ctor.maxE + 2) * Math.LN10)) return new Ctor(1 / 0);
+
     pr = Ctor.precision;
     rm = Ctor.rounding;
     Ctor.precision = pr + Math.max(x.e, x.sd()) + 4;
@@ -620,6 +624,10 @@
       Ctor = x.constructor;
 
     if (!x.isFinite() || x.isZero()) return new Ctor(x);
+
+    // If abs(x) > (maxE + 2) * ln(10), then abs(sinh(x)) > e^abs(x) / 2.01 > 10^(maxE + 1), so it
+    // overflows.
+    if (x.abs().gt((Ctor.maxE + 2) * Math.LN10)) return new Ctor(x.s / 0);
 
     pr = Ctor.precision;
     rm = Ctor.rounding;
@@ -696,8 +704,17 @@
     Ctor.rounding = 1;
     range = setRange(Ctor);
 
-    s = x.sinh();
-    x = x.cosh();
+    // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > 1.2 * pr + 3 is less than 10^-(pr+2), too
+    // small to reach a rounding boundary, so then divide 1 nudged down, with the sign of x, by 1.
+    // This also avoids sinh(x) and cosh(x), which are very slow for a large x and may overflow.
+    if (x.abs().gt(1.2 * pr + 3)) {
+      s = new Ctor(1).minus('1e-' + (pr + 2));
+      s.s = x.s;
+      x = new Ctor(1);
+    } else {
+      s = x.sinh();
+      x = x.cosh();
+    }
 
     setRange(Ctor, range);
 
@@ -944,7 +961,7 @@
     range = setRange(Ctor);
 
     // See https://github.com/MikeMcl/decimal.js/issues/249
-    x = x.div(new Ctor(1).minus(x).times(new Ctor(1).plus(x)).sqrt().plus(1)).atan();
+    x = x.div(new Ctor(1).minus(x).times(x.plus(1)).sqrt().plus(1)).atan();
 
     Ctor.precision = pr;
     Ctor.rounding = rm;

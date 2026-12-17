@@ -122,5 +122,17 @@ T('tanh', function () {
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('0.9999999999999999915', Decimal.clone({ defaults: true, maxE: 3 }).tanh('20').valueOf());
   T.assertEqual('0.00027999999268266689614', Decimal.clone({ defaults: true, minE: -4 }).tanh('0.00028').valueOf());
+
+  // If abs(x) > 1.2 * precision + 3, the result is rounded as 1 nudged down, with the sign of x.
+  T.assertEqual('1', Decimal.clone({ defaults: true }).tanh('1e16').valueOf());
+  T.assertEqual('-1', Decimal.clone({ defaults: true }).tanh('-1e20').valueOf());
+  T.assertEqual('1', Decimal.clone({ defaults: true }).tanh('1.5e8999999999999999').valueOf());
+  T.assertEqual('0.99999999999999999999', Decimal.clone({ defaults: true, rounding: 1 }).tanh('30').valueOf());
+  T.assertEqual('-0.99999999999999999999', Decimal.clone({ defaults: true, rounding: 2 }).tanh('-30').valueOf());
+  T.assertEqual('-1', Decimal.clone({ defaults: true, rounding: 3 }).tanh('-30').valueOf());
+  T.assertEqual('1', Decimal.clone({ defaults: true, rounding: 0 }).tanh('27.001').valueOf());
+  T.assertEqual('0.99999999999999999999', Decimal.clone({ defaults: true, rounding: 1 }).tanh('26.999').valueOf());
+  T.assertEqual('-0.99999999999999999999', Decimal.clone({ defaults: true, rounding: 1 }).tanh('-26.999').valueOf());
+  T.assertEqual('0.99999', Decimal.clone({ defaults: true, precision: 5, rounding: 1, minE: -3, maxE: 2 }).tanh('50').valueOf());
 });
 

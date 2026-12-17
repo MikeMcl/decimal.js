@@ -121,4 +121,13 @@ T('cosh', function () {
 
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('1.0004004717267465015', Decimal.clone({ defaults: true, minE: -2 }).cosh('0.0283').valueOf());
+
+  // The result overflows if abs(x) > (maxE + 2) * ln(10).
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).cosh('1000').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).cosh('-1000').valueOf());
+  T.assertEqual('3.0363136888649965294e+308', Decimal.clone({ defaults: true, maxE: 308 }).cosh('711').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).cosh('-713').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 0 }).cosh('4.7').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true }).cosh('1e20').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true }).cosh('-2.1e16').valueOf());
 });
