@@ -1442,13 +1442,15 @@ P.modulo = P.mod = function (y) {
   ye = mathfloor(y.e / LOG_BASE) - y.d.length + 1;
   shift = xe - ye;
 
+  // Only reduce a large gap, as for a smaller one the division below is about as fast or faster.
+  // The margin of 200 base 1e7 digits beyond the length of y was found by timing.
   if (x.d[0] && shift > y.d.length + 200) {
 
     // Reduce the dividend modulo 2|y| by repeated squaring, preserving the parity
     // of the quotient for ROUND_HALF_EVEN.
     x = new Ctor(x);
     x.e -= xe * LOG_BASE;
-    d = y.abs().times(2);
+    d = y.times(2);
     d.e -= ye * LOG_BASE;
     k = new Ctor(BASE);
 
@@ -1469,7 +1471,7 @@ P.modulo = P.mod = function (y) {
 
   if (m == 9) {
 
-    // Euclidian division: q = sign(y) * floor(x / abs(y))
+    // Euclidean division: q = sign(y) * floor(x / abs(y))
     // result = x - q * y    where  0 <= result < abs(y)
     q = divide(x, y.abs(), 0, 3, 1);
     q.s *= y.s;

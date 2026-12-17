@@ -36,6 +36,7 @@
 * Fix `random` returning a value below `minE` rather than zero. Such a value was not equal to zero, but became zero in any calculation, e.g. with `minE` `-3`, `random()` could return `0.00083`, for which `isZero()` was `false` but `times(1)` was `0`.
 * #300 `toExponential`, `toFixed` and `toPrecision` no longer return `'Infinity'` when rounding takes the value beyond `maxE`, e.g. with `maxE` `1`, `new Decimal('99.5').toFixed(0)` is now `'100'` and `toExponential(0)` is `'1e+2'`. As with `toBinary`, `toHex` and `toOctal`, the exponent limits do not apply to the rounding of these string results.
 * #301 Fix `mod` returning `Infinity` or `-Infinity` rather than the remainder when the product of the quotient and the divisor, an intermediate value, was beyond `maxE`. This could happen when the quotient was rounded away from zero, e.g. with `maxE` `2` and `modulo` `9`, `-999 mod 600` gave `Infinity` instead of `201`.
+* #302 Fix `mod` being very slow, or throwing and leaving later results unrounded, when the exponent of the dividend is very much greater than that of the divisor. E.g. `1e1000000 mod 3` took several seconds, and `1e1000000000 mod 3` threw a `RangeError` after several more. The dividend is now first reduced modulo twice the divisor.
 
 #### 10.6.0
 * 06/07/2025
