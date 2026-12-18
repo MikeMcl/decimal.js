@@ -1023,4 +1023,108 @@ T('comparedTo', function () {
   t('-3.292e-15', '-2.2e-1', 1);
   t('-9.29480350675e-6', '9.4830355594e+4', -1);
   t('-2.49267401e-19', '3.3296905e+4', -1);
+
+  // tolerance
+
+  // Test all the comparison methods, with the operands in both orders.
+  t = function (a, b, tolerance, expected) {
+    var x = new Decimal(a),
+      y = new Decimal(b);
+
+    T.assertEqual(expected, x.comparedTo(b, tolerance));
+    T.assertEqual(expected, x.cmp(y, new Decimal(tolerance)));
+    T.assertEqual(expected === 0, x.eq(b, tolerance));
+    T.assertEqual(expected === 1, x.gt(b, tolerance));
+    T.assertEqual(expected === 1 || expected === 0, x.gte(b, tolerance));
+    T.assertEqual(expected === -1, x.lt(b, tolerance));
+    T.assertEqual(expected === -1 || expected === 0, x.lte(b, tolerance));
+    T.assertEqual(expected === 0 ? 0 : -expected, y.cmp(a, tolerance));
+  };
+
+  t('1.00000001', 1, '1e-8', 0);
+  t('1.00000001', 1, 1e-8, 0);
+  t('1.00000001', 1, '9.999e-9', 1);
+  t('0.99999999', 1, '1e-8', 0);
+  t('0.99999999', 1, '9.999e-9', -1);
+  t(5, 5, 0, 0);
+  t(5, 5, -0, 0);
+  t(5, 5, 1, 0);
+  t(5, 4, 0, 1);
+  t(5, 4, 1, 0);
+  t(5, 4, 100, 0);
+  t(-5, -4, 1, 0);
+  t(-5, -4, 0.9, -1);
+
+  // Different signs, and zero.
+  t('-0.2', '0.1', '0.3', 0);
+  t('-0.2', '0.1', '0.29', -1);
+  t(0, -0, 0, 0);
+  t(0, '0.1', '0.1', 0);
+  t(-0, '-0.1', '0.09', 1);
+
+  // The difference is not rounded to precision.
+  t('2.0000000000000000000000001', 1, 1, 1);
+  t('1.9999999999999999999999999', 1, 1, 0);
+  Decimal.config({ precision: 1, rounding: 1 });
+  t('1.249', 1, '0.24', 1);
+  t('1.249', 1, '0.249', 0);
+  Decimal.config({ precision: 20, rounding: 4 });
+
+  // Very different exponents.
+  t('1e+9000000000', 1, 1, 1);
+  t('1e+9000000000', 1, '1e+9000000000', 0);
+  t(1, '1e-9000000000', 1, 0);
+  t(1, '-1e-9000000000', 1, 1);
+
+  // The difference is not affected by the exponent limits.
+  Decimal.config({ minE: -5 });
+  t('1.00001', '1.000011', 0, -1);
+  Decimal.config({ minE: -9e15, maxE: 1 });
+  t(99, -99, 99, 1);
+  Decimal.config({ maxE: 9e15 });
+
+  // Infinity and NaN.
+  t(I, I, 0, 0);
+  t(-I, -I, 1, 0);
+  t(I, -I, 1, 1);
+  t(I, -I, I, 1);
+  t(I, 1, 1, 1);
+  t(I, 1, I, 1);
+  t(1, 5, I, 0);
+  t(N, 1, 1, N);
+  t(1, N, I, N);
+  t(1, 1, N, N);
+  t(1, 2, N, N);
+
+  // undefined is the same as no tolerance.
+  T.assertEqual(1, new Decimal(2).cmp(1, undefined));
+  T.assertEqual(true, new Decimal(2).eq(2, undefined));
+
+  function tx(tolerance, msg) {
+    T.assertException(function () { new Decimal(1).cmp(1, tolerance); }, msg);
+    T.assertException(function () { new Decimal(N).eq(1, tolerance); }, msg);
+  }
+
+  tx(-1, 'tolerance: -1');
+  tx('-1e-30', "tolerance: '-1e-30'");
+  tx(-I, 'tolerance: -Infinity');
+  tx(null, 'tolerance: null');
+  tx('', "tolerance: ''");
+  tx('x', "tolerance: 'x'");
+  tx({}, 'tolerance: {}');
+
+  // The global state is not changed: results are still rounded.
+  T.assertEqual('0.33333333333333333333', new Decimal(1).div(3).toString());
+
+  // The operands are not changed.
+  var x = new Decimal('-1.5'),
+    y = new Decimal('2.5'),
+    z = new Decimal(3);
+  x.cmp(y, z);
+  T.assertEqual('-1.5,2.5,3', [x, y, z].join());
+
+  // An array method passes the index as the second argument.
+  x = new Decimal(2);
+  T.assertEqual('false,true,true', [1.99, 2, 3].map(x.eq, x).join());
+  T.assertEqual('false,true,false', [1.99, 2, 3].map(function (n) { return x.eq(n); }).join());
 });

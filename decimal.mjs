@@ -258,14 +258,26 @@ P.clampedTo = P.clamp = function (min, max) {
  *   0    if they have the same value,
  *   NaN  if the value of either Decimal is NaN.
  *
+ * If `tolerance` is given, the values are considered to be the same if they differ by no more than
+ * `tolerance`. The difference is not rounded. This also applies to the `eq`, `gt`, `gte`, `lt` and
+ * `lte` methods.
+ *
+ * y {number|string|bigint|Decimal}
+ * [tolerance] {number|string|bigint|Decimal} Non-negative.
+ *
  */
-P.comparedTo = P.cmp = function (y) {
-  var i, j, xdL, ydL,
-    x = this,
-    xd = x.d,
-    yd = (y = new x.constructor(y)).d,
-    xs = x.s,
-    ys = y.s;
+P.comparedTo = P.cmp = function (y, tolerance) {
+  var i, j, xd, xdL, xs, yd, ydL, ys,
+    x = this;
+
+  y = new x.constructor(y);
+
+  if (tolerance !== void 0) return compareWithin(x, y, tolerance);
+
+  xd = x.d;
+  yd = y.d;
+  xs = x.s;
+  ys = y.s;
 
   // Either NaN or ±Infinity?
   if (!xd || !yd) {
@@ -489,10 +501,11 @@ P.dividedToIntegerBy = P.divToInt = function (y) {
 
 /*
  * Return true if the value of this Decimal is equal to the value of `y`, otherwise return false.
+ * See `comparedTo` for `tolerance`.
  *
  */
-P.equals = P.eq = function (y) {
-  return this.cmp(y) === 0;
+P.equals = P.eq = function (y, tolerance) {
+  return this.cmp(y, tolerance) === 0;
 };
 
 
@@ -508,21 +521,21 @@ P.floor = function () {
 
 /*
  * Return true if the value of this Decimal is greater than the value of `y`, otherwise return
- * false.
+ * false. See `comparedTo` for `tolerance`.
  *
  */
-P.greaterThan = P.gt = function (y) {
-  return this.cmp(y) > 0;
+P.greaterThan = P.gt = function (y, tolerance) {
+  return this.cmp(y, tolerance) > 0;
 };
 
 
 /*
  * Return true if the value of this Decimal is greater than or equal to the value of `y`,
- * otherwise return false.
+ * otherwise return false. See `comparedTo` for `tolerance`.
  *
  */
-P.greaterThanOrEqualTo = P.gte = function (y) {
-  var k = this.cmp(y);
+P.greaterThanOrEqualTo = P.gte = function (y, tolerance) {
+  var k = this.cmp(y, tolerance);
   return k == 1 || k === 0;
 };
 
@@ -1120,19 +1133,21 @@ P.isZero = function () {
 
 /*
  * Return true if the value of this Decimal is less than `y`, otherwise return false.
+ * See `comparedTo` for `tolerance`.
  *
  */
-P.lessThan = P.lt = function (y) {
-  return this.cmp(y) < 0;
+P.lessThan = P.lt = function (y, tolerance) {
+  return this.cmp(y, tolerance) < 0;
 };
 
 
 /*
  * Return true if the value of this Decimal is less than or equal to `y`, otherwise return false.
+ * See `comparedTo` for `tolerance`.
  *
  */
-P.lessThanOrEqualTo = P.lte = function (y) {
-  return this.cmp(y) < 1;
+P.lessThanOrEqualTo = P.lte = function (y, tolerance) {
+  return this.cmp(y, tolerance) < 1;
 };
 
 
@@ -2682,6 +2697,7 @@ P.valueOf = P.toJSON = function () {
 
 
 /*
+ *  addAll                   compareWithin, sum
  *  argumentList             hypot, max, min, sum
  *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
  *                           exactLog2, finiteToString, naturalExponential, naturalLogarithm,
@@ -2690,6 +2706,7 @@ P.valueOf = P.toJSON = function () {
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
  *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm, trig
+ *  compareWithin            P.comparedTo
  *  convertBase              toStringBinary, parseNonDecimal
  *  cos                      trig
  *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
@@ -2736,8 +2753,8 @@ P.valueOf = P.toJSON = function () {
  *  truncate                 intPow
  *
  *  Throws:                  P.logarithm, P.precision, P.toFormat, P.toFraction, checkInt32,
- *                           getAngle, getFormat, getLn10, getPi, naturalLogarithm, trig, config,
- *                           random, Decimal
+ *                           compareWithin, getAngle, getFormat, getLn10, getPi,
+ *                           naturalLogarithm, trig, config, random, Decimal
  */
 
 
@@ -2775,6 +2792,33 @@ function checkInt32(i, min, max) {
   if (i !== ~~i || i < min || i > max) {
     throw Error(invalidArgument + i);
   }
+}
+
+
+/*
+ * Return the same as `x.cmp(y)`, except return 0 if `x` and `y` differ by no more than `tolerance`.
+ */
+function compareWithin(x, y, tolerance) {
+  var excess, k,
+    Ctor = x.constructor;
+
+  tolerance = new Ctor(tolerance);
+  if (tolerance.lt(0)) throw Error(invalidArgument + 'tolerance: ' + tolerance);
+  if (tolerance.isNaN()) return NaN;
+
+  k = x.cmp(y);
+
+  // Equal or NaN?
+  if (!k) return k;
+
+  // Calculate the difference minus the tolerance. The sign of the result of `addAll` is always
+  // exact, and here it must not be affected by the exponent limits.
+  external = false;
+  excess = addAll(Ctor, [k > 0 ? x : y, (k > 0 ? y : x).neg(), tolerance.neg()]);
+  external = true;
+
+  // `excess` is NaN if the difference and the tolerance are both infinite.
+  return excess.lte(0) ? 0 : k;
 }
 
 
@@ -5608,20 +5652,18 @@ function normalizeSparseSum(entries) {
 
 
 /*
- * Return a new Decimal whose value is the sum of the arguments, rounded to `precision`
+ * Return a new Decimal whose value is the sum of the values in `args`, rounded to `precision`
  * significant digits using rounding mode `rounding`.
  *
  * Only the result is rounded, not the intermediate calculations.
  *
- * arguments {number|string|bigint|Decimal}, or an Array
+ * args {Array|Object} An array, or the arguments of a variadic method.
  *
  */
-function sum() {
+function addAll(Ctor, args) {
   var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, i, isTruncated, j, k, len,
     minPos, neg, negEntries, nonFinSign, p, pLo, pTop, pos, posEntries, sign, tailCmp,
     target, topBorrow, v, val, vd, x, xi, xp, xv, y, yi, yp, yv,
-    args = argumentList(arguments),
-    Ctor = this,
     pr = Ctor.precision,
     rm = Ctor.rounding;
 
@@ -5762,6 +5804,20 @@ function sum() {
   v.e = getBase10Exponent(d, pTop);
 
   return finalise(v, pr, rm, isTruncated);
+}
+
+
+/*
+ * Return a new Decimal whose value is the sum of the arguments, rounded to `precision`
+ * significant digits using rounding mode `rounding`.
+ *
+ * Only the result is rounded, not the intermediate calculations.
+ *
+ * arguments {number|string|bigint|Decimal}, or an Array
+ *
+ */
+function sum() {
+  return addAll(this, argumentList(arguments));
 }
 
 

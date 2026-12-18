@@ -2,6 +2,7 @@
 * Unreleased
 * #256 Add `toBigInt`. It returns the value rounded to an integer using rounding mode `rounding`, or `null` if the value is `NaN` or infinite. The method is only defined if the environment supports `BigInt`.
 * #251 Restore `toFormat`, which was removed in v5.0.0, with the format set by a new `format` configuration property and/or an `options` argument. It replaces the separate *toFormat* library. Unlike that library, a `format` property on a Decimal instance is not used.
+* #257 Add an optional `tolerance` argument to `cmp`, `eq`, `gt`, `gte`, `lt` and `lte`. Values that differ by no more than `tolerance` are considered to be equal, e.g. `new Decimal('1.00000001').eq(1, 1e-8)` is `true`. A second argument was previously ignored, so if one of these methods is itself passed to an array method, e.g. `array.map(x.eq, x)`, the array index is now used as the tolerance. Use `array.map((n) => x.eq(n))` instead.
 * `hypot`, `max`, `min` and `sum` now accept either the values as arguments or a single array of values. Only an array is expanded, and only when it is the sole argument.
 * `max` and `min` with no values now return `-Infinity` and `Infinity`, as `Math.max` and `Math.min` do, rather than throwing.
 * `max`, `min` and `hypot` now throw for an invalid argument in any position. A `NaN` previously ended the comparison in `max` and `min`, and an infinite argument ended `hypot`, before the remaining arguments were converted.

@@ -106,8 +106,8 @@ export declare class Decimal {
   clampedTo(min: Decimal.Value, max: Decimal.Value): Decimal;
   clamp(min: Decimal.Value, max: Decimal.Value): Decimal;
 
-  comparedTo(x: DecimalValue): number;
-  cmp(x: DecimalValue): number;
+  comparedTo(x: DecimalValue, tolerance?: DecimalValue): number;
+  cmp(x: DecimalValue, tolerance?: DecimalValue): number;
 
   cosine(): Decimal;
   cos(): Decimal;
@@ -124,16 +124,16 @@ export declare class Decimal {
   dividedToIntegerBy(x: DecimalValue): Decimal;
   divToInt(x: DecimalValue): Decimal;
 
-  equals(x: DecimalValue): boolean;
-  eq(x: DecimalValue): boolean;
+  equals(x: DecimalValue, tolerance?: DecimalValue): boolean;
+  eq(x: DecimalValue, tolerance?: DecimalValue): boolean;
 
   floor(): Decimal;
 
-  greaterThan(x: DecimalValue): boolean;
-  gt(x: DecimalValue): boolean;
+  greaterThan(x: DecimalValue, tolerance?: DecimalValue): boolean;
+  gt(x: DecimalValue, tolerance?: DecimalValue): boolean;
 
-  greaterThanOrEqualTo(x: DecimalValue): boolean;
-  gte(x: DecimalValue): boolean;
+  greaterThanOrEqualTo(x: DecimalValue, tolerance?: DecimalValue): boolean;
+  gte(x: DecimalValue, tolerance?: DecimalValue): boolean;
 
   hyperbolicCosine(): Decimal;
   cosh(): Decimal;
@@ -177,11 +177,11 @@ export declare class Decimal {
 
   isZero(): boolean;
 
-  lessThan(x: DecimalValue): boolean;
-  lt(x: DecimalValue): boolean;
+  lessThan(x: DecimalValue, tolerance?: DecimalValue): boolean;
+  lt(x: DecimalValue, tolerance?: DecimalValue): boolean;
 
-  lessThanOrEqualTo(x: DecimalValue): boolean;
-  lte(x: DecimalValue): boolean;
+  lessThanOrEqualTo(x: DecimalValue, tolerance?: DecimalValue): boolean;
+  lte(x: DecimalValue, tolerance?: DecimalValue): boolean;
 
   logarithm(x?: DecimalValue): Decimal;
   log(x?: DecimalValue): Decimal;

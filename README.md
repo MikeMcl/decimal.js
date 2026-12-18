@@ -135,7 +135,7 @@ Many method names have a shorter alias.
 
 ```js
 x.squareRoot().dividedBy(y).toPower(3).equals(x.sqrt().div(y).pow(3))     // true
-x.comparedTo(y.modulo(z).negated() === x.cmp(y.mod(z).neg())              // true
+x.comparedTo(y.modulo(z).negated()) === x.cmp(y.mod(z).neg())              // true
 ```
 
 Most of the methods of JavaScript's `Number.prototype` and `Math` objects are replicated.
@@ -161,6 +161,15 @@ And there are `isNaN` and `isFinite` methods, as `NaN` and `Infinity` are valid 
 x = new Decimal(NaN)                                           // 'NaN'
 y = new Decimal(Infinity)                                      // 'Infinity'
 x.isNaN() && !y.isNaN() && !x.isFinite() && !y.isFinite()      // true
+```
+
+The comparison methods have an optional *tolerance* argument. Values that differ by no more than the tolerance are considered to be equal.
+
+```js
+x = new Decimal(1).dividedBy(3).times(3)              // '0.99999999999999999999'
+x.equals(1)                                           // false
+x.equals(1, 1e-10)                                    // true
+x.lessThan(1, 1e-10)                                  // false
 ```
 
 The `toFormat` method separates the digits into groups, and its format can be customised.

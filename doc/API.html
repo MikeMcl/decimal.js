@@ -1442,8 +1442,13 @@ x.clamp(-10, -0.1)            // '-0.1'</pre>
 
 
 
-    <h5 id="cmp">comparedTo<code class='inset'>.cmp(x) <i>&rArr; number</i></code></h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <h5 id="cmp">
+      comparedTo<code class='inset'>.cmp(x [, tolerance]) <i>&rArr; number</i></code>
+    </h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <table>
       <tr><th>Returns</th><th>&nbsp;</th></tr>
       <tr>
@@ -1469,6 +1474,42 @@ y = new Decimal(5)
 x.comparedTo(y)                // 1
 x.comparedTo(x.minus(1))       // 0
 y.cmp(NaN)                     // NaN</pre>
+    <p>
+      If <code>tolerance</code> is given, the values are considered to be the same if they differ by
+      no more than <code>tolerance</code>. (The difference is exact, i.e. it is not rounded to
+      <a href='#precision'><code>precision</code></a> significant digits.)
+    </p>
+    <p>
+      <code>NaN</code> is returned if <code>tolerance</code> is <code>NaN</code>. Throws if
+      <code>tolerance</code> is negative or invalid.
+    </p>
+    <pre>
+x = new Decimal(1.05)
+x.cmp(1)                       // 1
+x.cmp(1, 0.1)                  // 0
+x.cmp(1, 0.05)                 // 0
+x.cmp(1, 0.01)                 // 1</pre>
+    <p>
+      Do not use a tolerance when sorting. With a tolerance of <code>0.5</code>, for example,
+      <code>1</code> is the same as <code>1.4</code>, and <code>1.4</code> is the same as
+      <code>1.8</code>, but <code>1</code> is less than <code>1.8</code>, so the order of the sorted
+      values would not be reliable.
+    </p>
+    <p>
+      Take care when passing this method, or any of the other comparison methods, to an array method
+      such as <code>map</code>, which calls it with the index of each element as the second argument.
+      Use a function that passes only the intended arguments:
+    </p>
+    <pre>
+x = new Decimal(2)
+a = [1.99, 2, 3]
+
+// Incorrect: the tolerance is the index, i.e. 0, 1 and 2
+a.map(x.eq, x)                 // [ false, true, true ]
+
+// Correct
+a.map((n) =&gt; x.eq(n))          // [ false, true, false ]
+a.map((n) =&gt; x.eq(n, 0.01))    // [ true, true, false ]</pre>
 
 
 
@@ -1554,12 +1595,21 @@ x.divToInt(0.7)             // '7'</pre>
 
 
 
-    <h5 id="eq">equals<code class='inset'>.eq(x) <i>&rArr; boolean</i></code></h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <h5 id="eq">
+      equals<code class='inset'>.eq(x [, tolerance]) <i>&rArr; boolean</i></code>
+    </h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <p>
       Returns <code>true</code> if the value of this Decimal equals the value of <code>x</code>,
       otherwise returns <code>false</code>.<br /> As with JavaScript, <code>NaN</code> does not
       equal <code>NaN</code>.
+    </p>
+    <p>
+      If <code>tolerance</code> is given, returns <code>true</code> if the values differ by no more
+      than <code>tolerance</code>. See <a href='#cmp'><code>comparedTo</code></a>.
     </p>
     <p>Note: This method uses the <code>cmp</code> method internally.</p>
     <pre>
@@ -1569,7 +1619,11 @@ x.equals('1e-324')               // false
 new Decimal(-0).eq(x)            // true  ( -0 === 0 )
 
 y = new Decimal(NaN)
-y.equals(NaN)                    // false</pre>
+y.equals(NaN)                    // false
+
+z = new Decimal('1.00000001')
+z.equals(1)                      // false
+z.equals(1, 1e-8)                // true</pre>
 
 
 
@@ -1590,11 +1644,20 @@ y.floor()                   // '-2'</pre>
 
 
 
-    <h5 id="gt">greaterThan<code class='inset'>.gt(x) <i>&rArr; boolean</i></code></h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <h5 id="gt">
+      greaterThan<code class='inset'>.gt(x [, tolerance]) <i>&rArr; boolean</i></code>
+    </h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <p>
       Returns <code>true</code> if the value of this Decimal is greater than the value of
       <code>x</code>, otherwise returns <code>false</code>.
+    </p>
+    <p>
+      If <code>tolerance</code> is given, only returns <code>true</code> if the value is
+      greater by more than <code>tolerance</code>. See <a href='#cmp'><code>comparedTo</code></a>.
     </p>
     <p>Note: This method uses the <code>cmp</code> method internally.</p>
     <pre>
@@ -1606,12 +1669,20 @@ new Decimal(0).gt(x)                         // false</pre>
 
 
     <h5 id="gte">
-      greaterThanOrEqualTo<code class='inset'>.gte(x) <i>&rArr; boolean</i></code>
+      greaterThanOrEqualTo
+      <code class='inset'>.gte(x [, tolerance]) <i>&rArr; boolean</i></code>
     </h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <p>
       Returns <code>true</code> if the value of this Decimal is greater than or equal to the value
       of <code>x</code>, otherwise returns <code>false</code>.
+    </p>
+    <p>
+      If <code>tolerance</code> is given, also returns <code>true</code> if the value is less by no
+      more than <code>tolerance</code>. See <a href='#cmp'><code>comparedTo</code></a>.
     </p>
     <p>Note: This method uses the <code>cmp</code> method internally.</p>
     <pre>
@@ -1887,11 +1958,20 @@ y.isZero()                               // false</pre>
 
 
 
-    <h5 id="lt">lessThan<code class='inset'>.lt(x) <i>&rArr; boolean</i></code></h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <h5 id="lt">
+      lessThan<code class='inset'>.lt(x [, tolerance]) <i>&rArr; boolean</i></code>
+    </h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <p>
       Returns <code>true</code> if the value of this Decimal is less than the value of
       <code>x</code>, otherwise returns <code>false</code>.
+    </p>
+    <p>
+      If <code>tolerance</code> is given, only returns <code>true</code> if the value is
+      less by more than <code>tolerance</code>. See <a href='#cmp'><code>comparedTo</code></a>.
     </p>
     <p>Note: This method uses the <code>cmp</code> method internally.</p>
     <pre>
@@ -1902,11 +1982,20 @@ new Decimal(0).lt(x)                     // true</pre>
 
 
 
-    <h5 id="lte">lessThanOrEqualTo<code class='inset'>.lte(x) <i>&rArr; boolean</i></code></h5>
-    <p><code>x</code>: <a href='#value'><i>value</i></a></p>
+    <h5 id="lte">
+      lessThanOrEqualTo<code class='inset'>.lte(x [, tolerance]) <i>&rArr; boolean</i></code>
+    </h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>tolerance</code>: <a href='#value'><i>value</i></a>: non-negative
+    </p>
     <p>
       Returns <code>true</code> if the value of this Decimal is less than or equal to the value of
       <code>x</code>, otherwise returns <code>false</code>.
+    </p>
+    <p>
+      If <code>tolerance</code> is given, also returns <code>true</code> if the value is greater by
+      no more than <code>tolerance</code>. See <a href='#cmp'><code>comparedTo</code></a>.
     </p>
     <p>Note: This method uses the <code>cmp</code> method internally.</p>
     <pre>
