@@ -45,6 +45,7 @@
 * Fix `sin`, `cos` and `tan` returning an incorrect non-zero result when a negative result was below `minE`, e.g. with `minE` `-1`, `precision` `1` and `rounding` `0`, `cos(-7.87)` gave `-1` instead of `-0`.
 * Fix `tanh` being very slow for a large argument, and returning `NaN` for one above about `1e16`. If the absolute value of the argument is greater than `1.2 * precision + 3`, the result is now worked out without calculating `sinh` and `cosh`, e.g. `tanh(3000)` and `tanh(1e20)` return `1` at once.
 * `cosh` and `sinh` now return `Infinity` or `-Infinity` at once if the absolute value of the argument is greater than `(maxE + 2) * ln(10)`, rather than calculating a result that overflows. E.g. `cosh(1e20)` previously never returned, and with `maxE` `308`, `cosh(200000)` took about half a second.
+* #193 Document how to use degrees with the trigonometric methods.
 
 #### 10.6.0
 * 06/07/2025

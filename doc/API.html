@@ -209,6 +209,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
     <a href="#zero-nan-infinity">Zero, NaN &amp; Infinity</a>
     <a href="#Errors">Errors</a>
     <a href="#Pi">Pi</a>
+    <a href="#Degrees">Degrees</a>
     <a class='end' href="#faq">FAQ</a>
 
   </div>
@@ -1028,7 +1029,7 @@ Decimal.precision                  // 5</pre>
       <a href='#toDP'><code>toDecimalPlaces</code></a>,
       <a href='#toExponential'><code>toExponential</code></a>,
       <a href='#toFixed'><code>toFixed</code></a>,
-      <a href='#toHexadecimal'><code>toHexadecimal</code></a>,
+      <a href='#toHex'><code>toHexadecimal</code></a>,
       <a href='#toNearest'><code>toNearest</code></a>,
       <a href='#toOctal'><code>toOctal</code></a>,
       <a href='#toPrecision'><code>toPrecision</code></a> and
@@ -1315,6 +1316,10 @@ Decimal.rounding                   // 2</pre>
     <p>
       Many method names have a shorter alias. (Internally, the library always uses the shorter
       method names.)
+    </p>
+    <p>
+      The trigonometric methods work in radians. To use degrees, see
+      <a href='#Degrees'>Degrees</a>.
     </p>
 
 
@@ -2791,6 +2796,54 @@ Decimal.set({precision: 9}).tan(991_digit_number)</pre>
     <p>To get the value of pi:</p>
     <pre>
 pi = Decimal.acos(-1)</pre>
+
+
+
+    <h4 id='Degrees'>Degrees</h4>
+    <p>
+      The trigonometric methods work in radians, as do those of JavaScript's <code>Math</code>
+      object. To use degrees, convert the argument or the result using the value of pi.
+    </p>
+    <p>
+      As pi can only be represented approximately, perform the calculation using some extra digits
+      of precision and then round the result:
+    </p>
+    <pre>
+// For results to 20 significant digits, use a precision of 30
+Decimal.set({ precision: 30 })
+pi = Decimal.acos(-1)
+
+toRadians = (degrees) =&gt; new Decimal(degrees).mod(360).times(pi).div(180)
+toDegrees = (radians) =&gt; new Decimal(radians).times(180).div(pi)
+
+// Before rounding
+toRadians(60).cos()                      // '0.500000000000000000000000000003'
+
+// After rounding
+toRadians(60).cos().toSignificantDigits(20)               // '0.5'
+toRadians(45).tan().toSignificantDigits(20)               // '1'
+toDegrees(Decimal.acos(0.5)).toSignificantDigits(20)      // '60'
+toDegrees(Decimal.atan(1)).toSignificantDigits(20)        // '45'</pre>
+    <p>
+      The <code>mod(360)</code> maintains the accuracy of the conversion when the number of degrees
+      is very large.
+    </p>
+    <p>
+      A result that would be zero if pi was exact will instead be a value very close to zero. Use
+      <a href='#toDP'><code>toDecimalPlaces</code></a> if zero is required:
+    </p>
+    <pre>
+toRadians(180).sin()                     // '-4.97115802830600624894179025055e-31'
+toRadians(180).sin().toDecimalPlaces(20)                  // '0'</pre>
+    <p>
+      Similarly, the tangent of <code>90</code> degrees will be a very large value rather than
+      <code>Infinity</code>.
+    </p>
+    <p>
+      The precision limit described in <a href='#Pi'><code>Pi</code></a> applies. For angles such as
+      these, where the result is close to zero or is very large, it is reached at a
+      <code>precision</code> of about <code>500</code>.
+    </p>
 
 
 
