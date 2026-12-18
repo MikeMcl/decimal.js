@@ -2131,6 +2131,17 @@ x = new Decimal(0.6)
 y = x.times(3)                           // '1.8'
 new Decimal('7e+500').times(y)           // '1.26e+501'</pre>
 
+    <p>
+      To shift the decimal point, multiply by a power of ten written as a string. A positive
+      exponent moves the point to the right and a negative exponent moves it to the left. The
+      result is subject to the configured precision and rounding. Do not change the instance's
+      <code>e</code> property to shift its value.
+    </p>
+    <pre>
+x = new Decimal('123.45')
+x.times('1e3').toString()                // '123450'
+x.times('1e-3').toString()               // '0.12345'</pre>
+
 
 
     <h5 id="toBigInt">
