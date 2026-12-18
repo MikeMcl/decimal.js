@@ -67,6 +67,8 @@ export declare class Decimal {
   clampedTo(min: Decimal.Value, max: Decimal.Value): Decimal;
   clamp(min: Decimal.Value, max: Decimal.Value): Decimal;
 
+  closeTo(x: Decimal.Value, delta: Decimal.Value): boolean;
+
   comparedTo(x: Decimal.Value): number;
   cmp(x: Decimal.Value): number;
 

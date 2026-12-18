@@ -141,6 +141,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#ceil"         >ceil                    </a>                     </li>
       <li><a href="#cmp"          >comparedTo              </a><span>cmp</span>     </li>
       <li><a href="#clamp"        >clampedTo               </a><span>clamp</span>   </li>
+      <li><a href="#closeTo"      >closeTo                 </a></li>
       <li><a href="#cos"          >cosine                  </a><span>cos</span>     </li>
       <li><a href="#cbrt"         >cubeRoot                </a><span>cbrt</span>    </li>
       <li><a href="#dp"           >decimalPlaces           </a><span>dp</span>      </li>
@@ -1371,6 +1372,20 @@ min = new Decimal(100)
 max = new Decimal(Infinity)
 x.clampedTo(min, max)         // '100'
 x.clamp(-10, -0.1)            // '-0.1'</pre>
+
+
+
+    <h5 id="closeTo">closeTo<code class='inset'>(x, delta) <i>&rArr; boolean</i></code></h5>
+    <p><code>x</code>, <code>delta</code>: <a href='#value'><i>value</i></a></p>
+    <p>Returns <code>true</code> if the absolute difference between this Decimal and
+      <code>x</code> is less than or equal to <code>delta</code>.</p>
+    <p>Equivalent to <code>this.minus(x).abs().lte(delta)</code>. The subtraction uses the
+      current precision and rounding mode. A negative tolerance or a NaN result returns
+      <code>false</code>.</p>
+    <pre>
+x = new Decimal('1.00000001')
+x.closeTo(1, '1e-8')          // true
+x.closeTo(1, '1e-9')          // false</pre>
 
 
 

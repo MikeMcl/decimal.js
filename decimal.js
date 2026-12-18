@@ -137,6 +137,7 @@
    *  absoluteValue             abs
    *  ceil
    *  clampedTo                 clamp
+   *  closeTo
    *  comparedTo                cmp
    *  cosine                    cos
    *  cubeRoot                  cbrt
@@ -235,6 +236,15 @@
     if (min.gt(max)) throw Error(invalidArgument + max);
     k = x.cmp(min);
     return k < 0 ? min : x.cmp(max) > 0 ? max : new Ctor(x);
+  };
+
+
+  /*
+   * Return true if the absolute difference between this Decimal and `y`, rounded
+   * as for `minus`, is at most `delta`.
+   */
+  P.closeTo = function (y, delta) {
+    return this.minus(y).abs().lte(delta);
   };
 
 

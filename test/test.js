@@ -17,6 +17,7 @@ console.log('\n Testing decimal.js\n');
   'ceil',
   'clamp',
   'clone',
+  'closeTo',
   'cmp',
   'config',
   'cos',
