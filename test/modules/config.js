@@ -375,6 +375,50 @@ T('config', function () {
   tx(function () {Decimal.config({defaults: true, crypto: 2})}, "defaults: true, crypto: 2");
   t(Decimal.precision === 50);
 
+  // format
+
+  Decimal.config({ defaults: true });
+  t(Object.keys(Decimal.format).length === 10);
+  t(Decimal.format.groupSeparator === ',');
+  t(Decimal.format.groupSize === 3);
+
+  // Omitted and undefined properties are unchanged, and unknown ones are ignored.
+  Decimal.config({ format: { groupSeparator: ' ', prefix: undefined, unknown: 1 } });
+  t(Decimal.format.groupSeparator === ' ');
+  t(Decimal.format.groupSize === 3);
+  t(Decimal.format.prefix === '');
+  t(Decimal.format.unknown === undefined);
+  Decimal.config({ format: { groupSize: 4 } });
+  t(Decimal.format.groupSeparator === ' ');
+  t(Decimal.format.groupSize === 4);
+  Decimal.config({ format: undefined });
+  t(Decimal.format.groupSize === 4);
+
+  tx(function () {Decimal.config({format: null})}, "format: null");
+  tx(function () {Decimal.config({format: ''})}, "format: ''");
+  tx(function () {Decimal.config({format: []})}, "format: []");
+  tx(function () {Decimal.config({format: {groupSize: '3'}})}, "groupSize: '3'");
+  tx(function () {Decimal.config({format: {groupSeparator: 1}})}, "groupSeparator: 1");
+
+  // None of the settings are changed if any of the values is invalid.
+  tx(function () {Decimal.config({precision: 33, format: {prefix: '$', suffix: 0}})}, "suffix: 0");
+  t(Decimal.precision === 20);
+  t(Decimal.format.prefix === '');
+
+  // The object passed in is copied.
+  var format = { prefix: '$' };
+  Decimal.config({ format: format });
+  t(Decimal.format !== format);
+  t(Object.keys(format).length === 1);
+
+  Decimal.config({ defaults: true, format: { suffix: '%' } });
+  t(Decimal.format.prefix === '');
+  t(Decimal.format.groupSize === 3);
+  t(Decimal.format.suffix === '%');
+
+  Decimal.config({ defaults: true });
+  t(Decimal.format.suffix === '');
+
   // Decimal.set is an alias for Decimal.config
   T.assertEqual(Decimal.set, Decimal.config);
 });

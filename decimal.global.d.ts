@@ -14,6 +14,7 @@
 //   type      Decimal.Rounding
 //   type      Decimal.Value
 //   interface Decimal.Config
+//   interface Decimal.Format
 //
 // Example (alternative syntax commented-out):
 //
@@ -34,6 +35,7 @@ export default Decimal;
 export namespace Decimal {
   export type Config = DecimalConfig;
   export type Constructor = DecimalConstructor;
+  export type Format = DecimalFormat;
   export type Instance = DecimalInstance;
   export type Modulo = DecimalModulo;
   export type Rounding = DecimalRounding;
@@ -47,6 +49,7 @@ declare global {
   namespace Decimal {
     type Config = DecimalConfig;
     type Constructor = DecimalConstructor;
+    type Format = DecimalFormat;
     type Instance = DecimalInstance;
     type Modulo = DecimalModulo;
     type Rounding = DecimalRounding;
@@ -70,7 +73,22 @@ interface DecimalConfig {
   maxE?: number;
   crypto?: boolean;
   modulo?: DecimalModulo;
+  format?: DecimalFormat;
   defaults?: boolean;
+}
+
+// http://mikemcl.github.io/decimal.js/#format
+interface DecimalFormat {
+  prefix?: string;
+  negativeSign?: string;
+  positiveSign?: string;
+  groupSeparator?: string;
+  groupSize?: number;
+  secondaryGroupSize?: number;
+  decimalSeparator?: string;
+  fractionGroupSeparator?: string;
+  fractionGroupSize?: number;
+  suffix?: string;
 }
 
 export declare class Decimal {
@@ -219,6 +237,17 @@ export declare class Decimal {
   toFixed(decimalPlaces?: number): string;
   toFixed(decimalPlaces: number, rounding: DecimalRounding): string;
 
+  toFormat(options?: DecimalFormat): string;
+  toFormat(
+    decimalPlaces: number | readonly [min?: number | null, max?: number | null] | null | undefined,
+    options?: DecimalFormat
+  ): string;
+  toFormat(
+    decimalPlaces: number | readonly [min?: number | null, max?: number | null] | null | undefined,
+    rounding: DecimalRounding | null | undefined,
+    options?: DecimalFormat
+  ): string;
+
   toFraction(maxDenominator?: DecimalValue): [numerator: Decimal, denominator: Decimal];
 
   toHexadecimal(significantDigits?: number): string;
@@ -312,6 +341,7 @@ export declare class Decimal {
   static readonly maxE: number;
   static readonly crypto: boolean;
   static readonly modulo: DecimalModulo;
+  static readonly format: DecimalFormat;
 
   static readonly ROUND_UP: 0;
   static readonly ROUND_DOWN: 1;

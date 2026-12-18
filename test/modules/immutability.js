@@ -455,6 +455,9 @@ T('immutability', function () {
     a.toFixed(n);
     t(a, aa);
 
+    a.toFormat(n);
+    t(a, aa);
+
     a.toFraction();
     t(a, aa);
 

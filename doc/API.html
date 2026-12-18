@@ -120,6 +120,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#toExpPos" >toExpPos</a></li>
       <li><a href="#modulo"   >modulo</a></li>
       <li><a href="#crypto"   >crypto</a></li>
+      <li><a href="#format"   >format</a></li>
       <li class='spacer'>&nbsp;</li>
       <li><a href="#modes">ROUND_UP</a></li>
       <li><a href="#modes">ROUND_DOWN</a></li>
@@ -185,6 +186,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#toDP"         >toDecimalPlaces         </a><span>toDP</span>    </li>
       <li><a href="#toExponential">toExponential           </a>                     </li>
       <li><a href="#toFixed"      >toFixed                 </a>                     </li>
+      <li><a href="#toFormat"     >toFormat                </a>                     </li>
       <li><a href="#toFraction"   >toFraction              </a>                     </li>
       <li><a href="#toHex"        >toHexadecimal           </a><span>toHex</span>   </li>
       <li><a href="#toJSON"       >toJSON                  </a>                     </li>
@@ -812,7 +814,19 @@ Decimal.set({
     maxE: 9e15,
     minE: -9e15,
     modulo: 1,
-    crypto: false
+    crypto: false,
+    format: {
+        prefix: '',
+        negativeSign: '-',
+        positiveSign: '',
+        groupSeparator: ',',
+        groupSize: 3,
+        secondaryGroupSize: 0,
+        decimalSeparator: '.',
+        fractionGroupSeparator: '',
+        fractionGroupSize: 0,
+        suffix: ''
+    }
 })
 
 // Reset all properties to their default values
@@ -968,9 +982,9 @@ a.equals(b)                    // true</pre>
       The values of the configuration properties <a href='#precision'><code>precision</code></a>,
       <a href='#rounding'><code>rounding</code></a>, <a href='#minE'><code>minE</code></a>,
       <a href='#maxE'><code>maxE</code></a>, <a href='#toExpNeg'><code>toExpNeg</code></a>,
-      <a href='#toExpPos'><code>toExpPos</code></a>, <a href='#modulo'><code>modulo</code></a>, and
-      <a href='#crypto'><code>crypto</code></a> are set using the
-      <a href='#Dset'><code>set</code></a> method.
+      <a href='#toExpPos'><code>toExpPos</code></a>, <a href='#modulo'><code>modulo</code></a>,
+      <a href='#crypto'><code>crypto</code></a> and <a href='#format'><code>format</code></a> are
+      set using the <a href='#Dset'><code>set</code></a> method.
     </p>
     <p>
       As simple object properties they can be set directly without using
@@ -1248,6 +1262,55 @@ global.crypto = require('crypto')
 Decimal.crypto                     // false
 Decimal.set({ crypto: true })
 Decimal.crypto                     // true</pre>
+
+
+
+    <h5 id="format">format</h5>
+    <p><i>object</i></p>
+    <p>
+      The format of the string returned by the <a href='#toFormat'><code>toFormat</code></a> method.
+    </p>
+    <p>The properties of the object and their default values are:</p>
+    <pre>
+Decimal.set({
+  format: {
+    // string to prepend
+    prefix: '',
+    // the sign of a negative value
+    negativeSign: '-',
+    // the sign of a positive value
+    positiveSign: '',
+    // separator of the groups of integer digits
+    groupSeparator: ',',
+    // size of the group of integer digits nearest the decimal separator
+    groupSize: 3,
+    // size of the other groups of integer digits, or 0 to use groupSize
+    secondaryGroupSize: 0,
+    // separator of the integer and fraction digits
+    decimalSeparator: '.',
+    // separator of the groups of fraction digits
+    fractionGroupSeparator: '',
+    // size of the groups of fraction digits
+    fractionGroupSize: 0,
+    // string to append
+    suffix: ''
+  }
+})</pre>
+    <p>
+      The sizes are integers, <code>0</code> to <code>1e+9</code> inclusive. If
+      <code>groupSize</code> is <code>0</code> the integer digits are not grouped, and if
+      <code>fractionGroupSize</code> is <code>0</code> the fraction digits are not grouped.
+    </p>
+    <p>
+      Any properties that are omitted from the object passed to
+      <a href='#Dset'><code>set</code></a> are unchanged. Any that are omitted from the object
+      passed to <a href='#Dclone'><code>clone</code></a> have the values of the constructor that is
+      cloned.
+    </p>
+    <pre>
+Decimal.set({ format: { groupSeparator: ' ' } })
+Decimal.format.groupSeparator      // ' '
+Decimal.format.groupSize           // 3</pre>
 
 
 
@@ -2308,6 +2371,72 @@ y.toFixed(2)                      // '3.46'
 y.toFixed(2, Decimal.ROUND_DOWN)  // '3.45'
 x.toFixed(5)                      // '3.45600'
 y.toFixed(5)                      // '3.45600'</pre>
+
+
+
+    <h5 id="toFormat">
+      toFormat<code class='inset'>.toFormat([dp [, rm [, options]]]) <i>&rArr; string</i></code>
+    </h5>
+    <p>
+      <code>dp</code>: <i>number|number[]</i>: integer, <code>0</code> to <code>1e+9</code>
+      inclusive, or an array, <code>[min, max]</code>, of such integers<br />
+      <code>rm</code>: <i>number</i>: integer, <code>0</code> to <code>8</code> inclusive<br />
+      <code>options</code>: <i>object</i>: see <a href='#format'><code>format</code></a>
+    </p>
+    <p>
+      Returns a string representing the value of this Decimal in normal (fixed-point) notation
+      rounded to <code>dp</code> decimal places using rounding mode <code>rm</code>, and formatted
+      according to the properties of the <code>options</code> object.
+    </p>
+    <p>
+      Any properties that are omitted from <code>options</code> have the values of the
+      <a href='#format'><code>format</code></a> property of this Decimal's constructor. By default,
+      the integer digits are separated into groups of three by commas.
+    </p>
+    <p>
+      If <code>dp</code> is an array, the value is rounded only if it has more than
+      <code>max</code> decimal places, and zeros are appended only if it has fewer than
+      <code>min</code>. Either can be omitted or <code>null</code>.
+    </p>
+    <p>If <code>dp</code> is omitted, the return value will be unrounded.</p>
+    <p>
+      If <code>rm</code> is omitted, rounding mode <a href='#rounding'><code>rounding</code></a> is
+      used.
+    </p>
+    <p>
+      The <code>options</code> object can be passed as the first or second argument if
+      <code>dp</code> and <code>rm</code>, or just <code>rm</code>, are not required.
+    </p>
+    <p>Throws on an invalid <code>dp</code>, <code>rm</code> or <code>options</code> value.</p>
+    <pre>
+x = new Decimal('1234567.891')
+x.toFormat()                             // '1,234,567.891'
+x.toFormat(2)                            // '1,234,567.89'
+x.toFormat(2, Decimal.ROUND_UP)          // '1,234,567.90'
+
+// At least 2, and at most 5, decimal places
+x.toFormat([2, 5])                       // '1,234,567.891'
+new Decimal(1000).toFormat([2, 5])       // '1,000.00'
+
+x.toFormat({ groupSeparator: ' ' })      // '1 234 567.891'
+x.toFormat(2, { prefix: '$' })           // '$1,234,567.89'
+x.toFormat(2, { secondaryGroupSize: 2 }) // '12,34,567.89'
+
+y = x.negated()
+y.toFormat(2, { negativeSign: '-$', positiveSign: '$' })   // '-$1,234,567.89'
+y.toFormat(2, { negativeSign: '(', suffix: ')' })          // '(1,234,567.89)'
+
+// Change the format used by default
+Decimal.set({ format: { groupSeparator: '.', decimalSeparator: ',' } })
+x.toFormat(2)                            // '1.234.567,89'</pre>
+    <p>
+      To format a value according to the conventions of a particular language or currency, a Decimal
+      can be passed to JavaScript's <code>Intl.NumberFormat</code>. Older environments convert the
+      value to a number first, so digits may be lost.
+    </p>
+    <pre>
+f = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+f.format(x)                              // '&#8377;12,34,567.89'</pre>
 
 
 

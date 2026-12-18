@@ -91,7 +91,23 @@
       maxE: EXP_LIMIT,                       // 1 to EXP_LIMIT
 
       // Whether to use cryptographically-secure random number generation, if available.
-      crypto: false                          // true/false
+      crypto: false,                         // true/false
+
+      // The format of the string returned by `toFormat`.
+      // The sizes are integers, 0 to MAX_DIGITS. If a size is 0 the digits are not grouped, except
+      // that if `secondaryGroupSize` is 0 then `groupSize` is used for all the integer digits.
+      format: {
+        prefix: '',
+        negativeSign: '-',
+        positiveSign: '',
+        groupSeparator: ',',
+        groupSize: 3,
+        secondaryGroupSize: 0,
+        decimalSeparator: '.',
+        fractionGroupSeparator: '',
+        fractionGroupSize: 0,
+        suffix: ''
+      }
     },
 
 
@@ -182,6 +198,7 @@
    *  toDecimalPlaces           toDP
    *  toExponential
    *  toFixed
+   *  toFormat
    *  toFraction
    *  toHexadecimal             toHex
    *  toNearest
@@ -2132,6 +2149,93 @@
 
 
   /*
+   * Return a string representing the value of this Decimal in normal (fixed-point) notation,
+   * rounded to `dp` decimal places using rounding mode `rm` or `rounding` if `rm` is omitted, and
+   * formatted according to the properties of `options`. Any properties that are omitted are taken
+   * from the `format` property of the constructor.
+   *
+   * If `dp` is omitted the value is not rounded.
+   *
+   * If `dp` is an array, [min, max], the value is rounded only if it has more than `max` decimal
+   * places, and zeros are appended only if it has fewer than `min`. Either can be omitted.
+   *
+   * `dp` and `rm` can be null or undefined, or left out altogether, e.g. `x.toFormat(options)`.
+   *
+   * [dp] {number|number[]} Decimal places. Integer or integers, 0 to MAX_DIGITS inclusive.
+   * [rm] {number} Rounding mode. Integer, 0 to 8 inclusive.
+   * [options] {object} See `format` in DEFAULTS.
+   *
+   */
+  P.toFormat = function (dp, rm, options) {
+    var fmt, i, isNeg, k, max, min, parts, sep, size, str,
+      x = this;
+
+    if (options == null) {
+      if (rm == null) {
+        if (dp && typeof dp == 'object' && !isArray(dp)) {
+          options = dp;
+          dp = null;
+        }
+      } else if (typeof rm == 'object') {
+        options = rm;
+        rm = null;
+      }
+    }
+
+    // Use the defaults for any properties missing from a `format` that was set by assignment.
+    fmt = getFormat(DEFAULTS.format, x.constructor.format);
+    if (options != null) fmt = getFormat(fmt, options);
+
+    if (rm == null) rm = void 0;
+    else checkInt32(rm, 0, 8);
+
+    if (dp == null) {
+      dp = void 0;
+    } else if (isArray(dp)) {
+      min = dp[0] == null ? 0 : dp[0];
+      max = dp[1] == null ? MAX_DIGITS : dp[1];
+      checkInt32(min, 0, MAX_DIGITS);
+      checkInt32(max, 0, MAX_DIGITS);
+      if (min > max || dp.length > 2) throw Error(invalidArgument + dp);
+      dp = x.d ? Math.min(Math.max(x.dp(), min), max) : min;
+    }
+
+    str = x.toFixed(dp, rm);
+    isNeg = str.charAt(0) == '-';
+    if (isNeg) str = str.slice(1);
+
+    if (x.d) {
+      parts = str.split('.');
+      str = parts[0];
+      size = fmt.groupSize;
+
+      // `i` is the number of integer digits to the left of the primary group.
+      i = str.length - size;
+
+      if (size && i > 0) {
+        sep = fmt.groupSeparator;
+        size = fmt.secondaryGroupSize || size;
+        k = i % size || size;
+        str = parts[0].slice(0, k);
+        for (; k < i; k += size) str += sep + parts[0].slice(k, k + size);
+        str += sep + parts[0].slice(i);
+      }
+
+      if (parts[1]) {
+        size = fmt.fractionGroupSize || parts[1].length;
+        str += fmt.decimalSeparator + parts[1].slice(0, size);
+        for (k = size; k < parts[1].length; k += size) {
+          str += fmt.fractionGroupSeparator + parts[1].slice(k, k + size);
+        }
+      }
+    }
+
+    return fmt.prefix + (isNeg ? fmt.negativeSign : x.s > 0 ? fmt.positiveSign : '') + str +
+      fmt.suffix;
+  };
+
+
+  /*
    * Return an array representing the value of this Decimal as a simple fraction with an integer
    * numerator and an integer denominator.
    *
@@ -2586,8 +2690,9 @@
    *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
    *                           exactLog2, finiteToString, naturalExponential, naturalLogarithm,
    *                           parseNonDecimal
-   *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toNearest,
-   *                           P.toPrecision, P.toSignificantDigits, toStringBinary, random
+   *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
+   *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
+   *                           random
    *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm, trig
    *  convertBase              toStringBinary, parseNonDecimal
    *  cos                      trig
@@ -2609,11 +2714,13 @@
    *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getExtraDigits           trig
+   *  getFormat                P.toFormat, config
    *  getLn10                  P.logarithm, naturalLogarithm
    *  getPi                    tangent, toLessThanHalfPi, atan2
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal
    *  getZeroString            digitsToString, finiteToString
    *  intPow                   P.toPower, exactLog2, parseNonDecimal
+   *  isArray                  P.toFormat, argumentList, getFormat
    *  isOdd                    P.toPower, toLessThanHalfPi
    *  maxOrMin                 max, min
    *  naturalExponential       P.naturalExponential, P.toPower
@@ -2632,8 +2739,9 @@
    *  trig                     P.cos, P.sin, P.tan
    *  truncate                 intPow
    *
-   *  Throws:                  P.logarithm, P.precision, P.toFraction, checkInt32, getAngle, getLn10,
-   *                           getPi, naturalLogarithm, trig, config, random, Decimal
+   *  Throws:                  P.logarithm, P.precision, P.toFormat, P.toFraction, checkInt32,
+   *                           getAngle, getFormat, getLn10, getPi, naturalLogarithm, trig, config,
+   *                           random, Decimal
    */
 
 
@@ -2671,6 +2779,41 @@
     if (i !== ~~i || i < min || i > max) {
       throw Error(invalidArgument + i);
     }
+  }
+
+
+  function isArray(obj) {
+    return Object.prototype.toString.call(obj) == '[object Array]';
+  }
+
+
+  /*
+   * Return a new object with the properties of `DEFAULTS.format`, each with its value in `obj`, or
+   * in `base` if it is undefined in `obj`. Throw if `obj`, or any of the values in it, is invalid.
+   */
+  function getFormat(base, obj) {
+    var p, v,
+      defaults = DEFAULTS.format,
+      fmt = {};
+
+    if (!obj || typeof obj != 'object' || isArray(obj)) {
+      throw Error(invalidArgument + 'format: ' + obj);
+    }
+
+    for (p in defaults) {
+      if (defaults.hasOwnProperty(p)) {
+        v = obj[p];
+        if (v === void 0) {
+          v = base[p];
+        } else if (typeof v != typeof defaults[p] ||
+          typeof v == 'number' && (mathfloor(v) !== v || v < 0 || v > MAX_DIGITS)) {
+          throw Error(invalidArgument + p + ': ' + v);
+        }
+        fmt[p] = v;
+      }
+    }
+
+    return fmt;
   }
 
 
@@ -3465,7 +3608,7 @@
    */
   function argumentList(args) {
     return args.length == 1 &&
-      Object.prototype.toString.call(args[0]) == '[object Array]' ? args[0] : args;
+      isArray(args[0]) ? args[0] : args;
   }
 
 
@@ -4709,9 +4852,12 @@
    *   minE       {number}
    *   modulo     {number}
    *   crypto     {boolean|number}
+   *   format     {object}
    *   defaults   {true}
    *
    * E.g. Decimal.config({ precision: 20, rounding: 4 })
+   *
+   * Any properties omitted from `format` are unchanged.
    *
    * If any of the values is invalid, an error is thrown and none of the settings are changed.
    *
@@ -4757,6 +4903,10 @@
         throw Error(invalidArgument + p + ': ' + v);
       }
     }
+
+    // Always use a new object, so that `format` is never shared between constructors.
+    if (p = 'format', useDefaults) cfg[p] = getFormat(DEFAULTS[p], {});
+    if ((v = obj[p]) !== void 0) cfg[p] = getFormat(cfg[p] || this[p] || DEFAULTS[p], v);
 
     // All the values are valid.
     for (p in cfg) if (cfg.hasOwnProperty(p)) this[p] = cfg[p];
@@ -4998,7 +5148,15 @@
 
     if (obj && typeof obj === 'object' && obj.defaults !== true) {
       cfg = {};
-      ps = ['precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto'];
+
+      // Any properties omitted from `obj.format` are taken from the `format` of this constructor.
+      // `this` is undefined when the initial constructor is created.
+      Decimal.format = (this || DEFAULTS).format;
+
+      ps = [
+        'precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto',
+        'format'
+      ];
       for (i = 0; i < ps.length;) {
         p = ps[i++];
         cfg[p] = obj[p] === void 0 ? this[p] : obj[p];

@@ -163,6 +163,15 @@ y = new Decimal(Infinity)                                      // 'Infinity'
 x.isNaN() && !y.isNaN() && !x.isFinite() && !y.isFinite()      // true
 ```
 
+The `toFormat` method separates the digits into groups, and its format can be customised.
+
+```js
+x = new Decimal('1234567.891')
+x.toFormat()                                          // '1,234,567.891'
+x.toFormat(2, { prefix: '$' })                        // '$1,234,567.89'
+x.toFormat({ groupSeparator: ' ' })                   // '1 234 567.891'
+```
+
 There is also a `toFraction` method with an optional *maximum denominator* argument.
 
 ```js

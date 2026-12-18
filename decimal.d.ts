@@ -14,6 +14,7 @@
 //   type      Decimal.Rounding
 //   type      Decimal.Value
 //   interface Decimal.Config
+//   interface Decimal.Format
 //
 // Example (alternative syntax commented-out):
 //
@@ -48,7 +49,22 @@ export namespace Decimal {
     maxE?: number;
     crypto?: boolean;
     modulo?: Modulo;
+    format?: Format;
     defaults?: boolean;
+  }
+
+  // http://mikemcl.github.io/decimal.js/#format
+  export interface Format {
+    prefix?: string;
+    negativeSign?: string;
+    positiveSign?: string;
+    groupSeparator?: string;
+    groupSize?: number;
+    secondaryGroupSize?: number;
+    decimalSeparator?: string;
+    fractionGroupSeparator?: string;
+    fractionGroupSize?: number;
+    suffix?: string;
   }
 }
 
@@ -198,6 +214,17 @@ export declare class Decimal {
   toFixed(decimalPlaces?: number): string;
   toFixed(decimalPlaces: number, rounding: Decimal.Rounding): string;
 
+  toFormat(options?: Decimal.Format): string;
+  toFormat(
+    decimalPlaces: number | readonly [min?: number | null, max?: number | null] | null | undefined,
+    options?: Decimal.Format
+  ): string;
+  toFormat(
+    decimalPlaces: number | readonly [min?: number | null, max?: number | null] | null | undefined,
+    rounding: Decimal.Rounding | null | undefined,
+    options?: Decimal.Format
+  ): string;
+
   toFraction(maxDenominator?: Decimal.Value): [numerator: Decimal, denominator: Decimal];
 
   toHexadecimal(significantDigits?: number): string;
@@ -291,6 +318,7 @@ export declare class Decimal {
   static readonly maxE: number;
   static readonly crypto: boolean;
   static readonly modulo: Decimal.Modulo;
+  static readonly format: Decimal.Format;
 
   static readonly ROUND_UP: 0;
   static readonly ROUND_DOWN: 1;

@@ -157,5 +157,34 @@ T('clone', function () {
   D3 = Decimal.clone(Object.freeze({ defaults: true, precision: undefined }));
   t(D3.precision === 20);
   t(D3.rounding === 4);
+
+  // format
+
+  Decimal.config({ format: { groupSeparator: ' ' } });
+
+  // The clone has its own copy.
+  D1 = Decimal.clone();
+  t(D1.format !== Decimal.format);
+  t(new D1(1234).toFormat() === '1 234');
+  D1.format.groupSeparator = '_';
+  t(new D1(1234).toFormat() === '1_234');
+  t(new Decimal(1234).toFormat() === '1 234');
+
+  // Omitted properties are taken from the constructor that is cloned.
+  D2 = Decimal.clone({ format: { prefix: '$' } });
+  t(new D2(1234).toFormat() === '$1 234');
+  t(new Decimal(1234).toFormat() === '1 234');
+
+  D3 = Decimal.clone({ defaults: true });
+  t(new D3(1234).toFormat() === '1,234');
+  D3.format.groupSeparator = '_';
+  t(new (Decimal.clone({ defaults: true }))(1234).toFormat() === '1,234');
+
+  D3 = Decimal.clone({ defaults: true, format: { prefix: '$' } });
+  t(new D3(1234).toFormat() === '$1,234');
+
+  T.assertException(function () { Decimal.clone({ format: 1 }) }, "Decimal.clone({ format: 1 })");
+
+  Decimal.config({ defaults: true });
 });
 

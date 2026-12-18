@@ -56,6 +56,7 @@ console.log('\n Testing decimal.js\n');
   'toDP',
   'toExponential',
   'toFixed',
+  'toFormat',
   'toFraction',
   'toHex',
   'toNearest',
