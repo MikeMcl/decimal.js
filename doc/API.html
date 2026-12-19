@@ -807,26 +807,26 @@ a.equals(b)                    // true</pre>
     <pre>
 // Defaults
 Decimal.set({
-    precision: 20,
-    rounding: 4,
-    toExpNeg: -7,
-    toExpPos: 21,
-    maxE: 9e15,
-    minE: -9e15,
-    modulo: 1,
-    crypto: false,
-    format: {
-        prefix: '',
-        negativeSign: '-',
-        positiveSign: '',
-        groupSeparator: ',',
-        groupSize: 3,
-        secondaryGroupSize: 0,
-        decimalSeparator: '.',
-        fractionGroupSeparator: '',
-        fractionGroupSize: 0,
-        suffix: ''
-    }
+  precision: 20,
+  rounding: 4,
+  toExpNeg: -7,
+  toExpPos: 21,
+  maxE: 9e15,
+  minE: -9e15,
+  modulo: 1,
+  crypto: false,
+  format: {
+    prefix: '',
+    negativeSign: '-',
+    positiveSign: '',
+    groupSeparator: ',',
+    groupSize: 3,
+    secondaryGroupSize: 0,
+    decimalSeparator: '.',
+    fractionGroupSeparator: '',
+    fractionGroupSize: 0,
+    suffix: ''
+  }
 })
 
 // Reset all properties to their default values
@@ -840,6 +840,10 @@ Decimal.set({ precision: 50, defaults: true })</pre>
       knows that the assignment is valid.
     </p>
     <pre>Decimal.precision = 40</pre>
+    <p>
+      See <a href='#Errors'>Errors</a> for when to use this method to restore the settings after an
+      unexpected error.
+    </p>
 
 
 
@@ -2247,7 +2251,7 @@ x = new Decimal(16)
 x.squareRoot()                           // '4'
 y = new Decimal(3)
 y.sqrt()                                 // '1.73205080756887729353'
-y.sqrt().eq( y.pow(0.5) )                // true</pre>
+y.sqrt().eq(y.pow(0.5))                  // true</pre>
 
 
 
@@ -2989,11 +2993,27 @@ y.valueOf()                              // '-0'</pre>
     <p>To determine if an exception is a Decimal Error:</p>
     <pre>
 try {
-    // ...
+  // ...
 } catch (e) {
-    if ( e instanceof Error && /DecimalError/.test(e.message) ) {
-        // ...
-    }
+  if (e instanceof Error && /DecimalError/.test(e.message)) {
+    // ...
+  }
+}</pre>
+    <p>
+      Some methods temporarily change <code>precision</code> and <code>rounding</code> during a
+      calculation. If the JavaScript runtime throws an error before they are restored, a stack
+      overflow for example, and the program continues, use <a href='#Dset'><code>set</code></a> to
+      restore them. Also restore <code>minE</code> and <code>maxE</code> if not using their default
+      values.
+    </p>
+    <p>This is <i>not</i> necessary after a Decimal Error.</p>
+    <pre>
+try {
+  // ...
+} catch (e) {
+  if (!/DecimalError/.test(e.message)) {
+    Decimal.set({ precision: 50, rounding: 4 })
+  }
 }</pre>
 
 
@@ -3011,8 +3031,8 @@ try {
     <p><b>maximum_result_precision = 1000 - argument_precision</b></p>
       For example, the following both work fine:
     <pre>
-Decimal.set({precision: 991}).tan(123456789)
-Decimal.set({precision: 9}).tan(991_digit_number)</pre>
+Decimal.set({ precision: 991 }).tan(123456789)
+Decimal.set({ precision: 9 }).tan(991_digit_number)</pre>
     <p>
       as, for each, the result precision plus the argument precision, i.e. <code>991 + 9</code> and
       <code>9 + 991</code>, is less than or equal to <code>1000</code>.

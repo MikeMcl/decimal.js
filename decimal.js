@@ -4952,6 +4952,9 @@
     if (p = 'format', useDefaults) cfg[p] = getFormat(DEFAULTS[p], {});
     if ((v = obj[p]) !== void 0) cfg[p] = getFormat(cfg[p] || this[p] || DEFAULTS[p], v);
 
+    // Restore the internal state, in case an unexpected error, e.g. a stack overflow, left it changed.
+    external = true;
+
     // All the values are valid.
     for (p in cfg) if (cfg.hasOwnProperty(p)) this[p] = cfg[p];
 
