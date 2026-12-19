@@ -386,6 +386,13 @@ T('immutability', function () {
 
     T.assertEqual(x, y);
 
+    x = a.rootn(3);
+    t(a, aa);
+    y = Decimal.rootn(a, 3);
+    t(a, aa);
+
+    t(x, y);
+
     x = a.round();
     t(a, aa);
     y = Decimal.round(a);

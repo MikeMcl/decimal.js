@@ -207,6 +207,8 @@ export declare class Decimal {
   precision(includeZeros?: boolean): number;
   sd(includeZeros?: boolean): number;
 
+  rootn(n: number): Decimal;
+
   round(): Decimal;
 
   sine() : Decimal;
@@ -317,6 +319,7 @@ export declare class Decimal {
   static noConflict(): DecimalConstructor;   // Browser only
   static pow(base: DecimalValue, exponent: DecimalValue): Decimal;
   static random(significantDigits?: number): Decimal;
+  static rootn(x: DecimalValue, n: number): Decimal;
   static round(x: DecimalValue): Decimal;
   static set(object: DecimalConfig): DecimalConstructor;
   static sign(x: DecimalValue): number;

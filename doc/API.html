@@ -97,6 +97,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#DnoConflict">noConflict</a></li>
       <li><a href="#Dpow"       >pow</a></li>
       <li><a href="#Drandom"    >random</a></li>
+      <li><a href="#Drootn"     >rootn</a></li>
       <li><a href="#Dround"     >round</a></li>
       <li><a href="#Dset"       >set</a></li>
       <li><a href="#Dsign"      >sign</a></li>
@@ -176,6 +177,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#neg"          >negated                 </a><span>neg</span>     </li>
       <li><a href="#add"          >plus                    </a><span>add</span>     </li>
       <li><a href="#sd"           >precision               </a><span>sd</span>      </li>
+      <li><a href="#rootn"        >rootn                   </a>                     </li>
       <li><a href="#round"        >round                   </a>                     </li>
       <li><a href="#sin"          >sine                    </a><span>sin</span>     </li>
       <li><a href="#sqrt"         >squareRoot              </a><span>sqrt</span>    </li>
@@ -772,6 +774,18 @@ a.equals(b)                    // true</pre>
     <pre>Decimal.set({ precision: 10 })
 Decimal.random()                    // '0.4117936847'
 Decimal.random(20)                  // '0.78193327636914089009'</pre>
+
+
+    <h5 id="Drootn">rootn<code class='inset'>.rootn(x, n) <i>&rArr; Decimal</i></code></h5>
+    <p>
+      <code>x</code>: <a href='#value'><i>value</i></a><br />
+      <code>n</code>: <i>number</i>: integer, <code>1</code> to <code>1e+9</code> inclusive
+    </p>
+    <p>See <code><a href='#rootn'>rootn</a></code>.</p>
+    <pre>a = Decimal.rootn(x, n)
+b = new Decimal(x).rootn(n)
+a.equals(b)                    // true</pre>
+
 
 
     <h5 id="Dround">round<code class='inset'>.round(x) <i>&rArr; Decimal</i></code></h5>
@@ -2193,6 +2207,36 @@ y.sd(true)                               // '6'</pre>
 
 
 
+    <h5 id="rootn">rootn<code class='inset'>.rootn(n) <i>&rArr; Decimal</i></code></h5>
+    <p><code>n</code>: <i>number</i>: integer, <code>1</code> to <code>1e+9</code> inclusive</p>
+    <p>
+      Returns a new Decimal whose value is the <code>n</code>th root of this Decimal, rounded to
+      <a href='#precision'><code>precision</code></a> significant digits using rounding mode
+      <a href='#rounding'><code>rounding</code></a>.
+    </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
+    <p>
+      If <code>n</code> is even, the root of a negative value is <code>NaN</code> and the root of
+      negative zero is zero. If <code>n</code> is odd, the root has the same sign as this Decimal.
+    </p>
+    <p>Throws if <code>n</code> is invalid.</p>
+    <p>
+      This method is more accurate than using the <a href='#pow'><code>toPower</code></a> method with
+      an exponent of <code>1/n</code>, as <code>1/n</code> usually has to be rounded. It is also much
+      faster, unless <code>n</code> is very large.
+    </p>
+    <pre>
+x = new Decimal(64)
+x.rootn(6)                               // '2'
+y = new Decimal(-100)
+y.rootn(5)                               // '-2.5118864315095801111'
+y.rootn(4)                               // 'NaN'</pre>
+
+
+
     <h5 id="round">round<code class='inset'>.round() <i>&rArr; Decimal</i></code></h5>
     <p>
       Returns a new Decimal whose value is the value of this Decimal rounded to a whole number using
@@ -2245,6 +2289,9 @@ y.sin()                                  // '0.68163876002333416673'</pre>
     <p>
       This method is much faster than using the <a href='#pow'><code>toPower</code></a> method with
       an exponent of <code>0.5</code>.
+    </p>
+    <p>
+      Unlike <code>Math.sqrt</code>, the square root of negative zero is zero, not negative zero.
     </p>
     <pre>
 x = new Decimal(16)

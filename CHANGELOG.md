@@ -2,6 +2,7 @@
 * Unreleased
 * #256 Add `toBigInt`. It returns the value rounded to an integer using rounding mode `rounding`, or `null` if the value is `NaN` or infinite. The method is only defined if the environment supports `BigInt`.
 * #251 Restore `toFormat`, which was removed in v5.0.0, with the format set by a new `format` configuration property and/or an `options` argument. It replaces the separate *toFormat* library. Unlike that library, a `format` property on a Decimal instance is not used.
+* #156 Add `rootn`. It returns the `n`th root of the value, correctly rounded, where `n` is an integer from `1` to `1e9`. It is more accurate than using `pow` with an exponent of `1/n`, and is much faster unless `n` is very large.
 * #257 Add an optional `tolerance` argument to `cmp`, `eq`, `gt`, `gte`, `lt` and `lte`. Values that differ by no more than `tolerance` are considered to be equal, e.g. `new Decimal('1.00000001').eq(1, 1e-8)` is `true`. A second argument was previously ignored, so if one of these methods is itself passed to an array method, e.g. `array.map(x.eq, x)`, the array index is now used as the tolerance. Use `array.map((n) => x.eq(n))` instead.
 * `hypot`, `max`, `min` and `sum` now accept either the values as arguments or a single array of values. Only an array is expanded, and only when it is the sole argument.
 * `max` and `min` with no values now return `-Infinity` and `Infinity`, as `Math.max` and `Math.min` do, rather than throwing.
@@ -49,6 +50,10 @@
 * `cosh` and `sinh` now return `Infinity` or `-Infinity` at once if the absolute value of the argument is greater than `(maxE + 2) * ln(10)`, rather than calculating a result that overflows. E.g. `cosh(1e20)` previously never returned, and with `maxE` `308`, `cosh(200000)` took about half a second.
 * #193 Document how to use degrees with the trigonometric methods.
 * #97 `clone`, `config` and `set` now also restore the library's internal state, in case an unexpected error during a calculation, e.g. a stack overflow, left it changed. Previously, results could remain unrounded even after the settings were restored.
+* `sqrt(-0)` now returns `0` rather than `-0`, as an even root is never negative. This differs from `Math.sqrt`, but is consistent with `pow(-0, 0.5)`.
+* `cbrt` and `sqrt` now share an implementation, which is faster, particularly at higher precisions.
+* Fix `cbrt` never returning, or returning a result with the wrong exponent, for some arguments with an exponent beyond about `6.755e15` or `-6.755e15`, e.g. `cbrt('1e6800000000000000')`.
+* Fix `cbrt` and `sqrt` being very slow for an argument with a long run of nines that is extremely close to a value with a short root, e.g. `cbrt` of `0.999...` with 5000 nines took 49 seconds.
 
 #### 10.6.0
 * 06/07/2025

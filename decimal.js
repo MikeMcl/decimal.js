@@ -188,6 +188,7 @@
    *  negated                   neg
    *  plus                      add
    *  precision                 sd
+   *  rootn
    *  round
    *  sine                      sin
    *  squareRoot                sqrt
@@ -353,92 +354,10 @@
    *
    */
   P.cubeRoot = P.cbrt = function () {
-    var e, m, n, r, rep, s, sd, t, t3, t3plusx,
-      x = this,
-      Ctor = x.constructor;
+    var x = this;
 
-    if (!x.isFinite() || x.isZero()) return new Ctor(x);
-    external = false;
-
-    // Initial estimate.
-    s = x.s * mathpow(x.s * x, 1 / 3);
-
-     // Math.cbrt underflow/overflow?
-     // Pass x to Math.pow as integer, then adjust the exponent of the result.
-    if (!s || Math.abs(s) == 1 / 0) {
-      n = digitsToString(x.d);
-      e = x.e;
-
-      // Adjust n exponent so it is a multiple of 3 away from x exponent.
-      if (s = (e - n.length + 1) % 3) n += (s == 1 || s == -2 ? '0' : '00');
-      s = mathpow(n, 1 / 3);
-
-      // Rarely, e may be one less than the result exponent value.
-      e = mathfloor((e + 1) / 3) - (e % 3 == (e < 0 ? -1 : 2));
-
-      if (s == 1 / 0) {
-        n = '5e' + e;
-      } else {
-        n = s.toExponential();
-        n = n.slice(0, n.indexOf('e') + 1) + e;
-      }
-
-      r = new Ctor(n);
-      r.s = x.s;
-    } else {
-      r = new Ctor(s.toString());
-    }
-
-    sd = (e = Ctor.precision) + 3;
-
-    // Halley's method.
-    // TODO? Compare Newton's method.
-    for (;;) {
-      t = r;
-      t3 = t.times(t).times(t);
-      t3plusx = t3.plus(x);
-      r = divide(t3plusx.plus(x).times(t), t3plusx.plus(t3), sd + 2, 1);
-
-      // TODO? Replace with for-loop and checkRoundingDigits.
-      if (digitsToString(t.d).slice(0, sd) === (n = digitsToString(r.d)).slice(0, sd)) {
-        n = n.slice(sd - 3, sd + 1);
-
-        // The 4th rounding digit may be in error by -1 so if the 4 rounding digits are 9999 or 4999
-        // , i.e. approaching a rounding boundary, continue the iteration.
-        if (n == '9999' || !rep && n == '4999') {
-
-          // On the first iteration only, check to see if rounding up gives the exact result as the
-          // nines may infinitely repeat.
-          if (!rep) {
-            finalise(t, e + 1, 0);
-
-            if (t.times(t).times(t).eq(x)) {
-              r = t;
-              break;
-            }
-          }
-
-          sd += 4;
-          rep = 1;
-        } else {
-
-          // If the rounding digits are null, 0{0,4} or 50{0,3}, check for an exact result.
-          // If not, then there are further digits and m will be truthy.
-          if (!+n || !+n.slice(1) && n.charAt(0) == '5') {
-
-            // Truncate to the first rounding digit.
-            finalise(r, e + 1, 1);
-            m = !r.times(r).times(r).eq(x);
-          }
-
-          break;
-        }
-      }
-    }
-
-    external = true;
-
-    return finalise(r, e, Ctor.rounding, m);
+    // ±0, ±Infinity or NaN?
+    return x.d && x.d[0] ? root(x, 3) : new x.constructor(x);
   };
 
 
@@ -1766,6 +1685,38 @@
 
 
   /*
+   * Return a new Decimal whose value is the nth root of this Decimal, rounded to `precision`
+   * significant digits using rounding mode `rounding`.
+   *
+   *              n odd   n even
+   *  rootn(-x)  =  -r      N
+   *  rootn(0)   =   0      0
+   *  rootn(-0)  =  -0      0
+   *  rootn(I)   =   I      I
+   *  rootn(-I)  =  -I      N
+   *  rootn(N)   =   N      N
+   *
+   * n {number} The degree of the root. Integer, 1 to 1e9 inclusive.
+   *
+   */
+  P.rootn = function (n) {
+    var x = this,
+      d = x.d,
+      Ctor = x.constructor;
+
+    checkInt32(n, 1, 1e9);
+
+    // An even root of -0 is 0, and of any other negative value is NaN.
+    if (x.s < 0 && n % 2 == 0) return new Ctor(d && !d[0] ? 0 : NaN);
+
+    // ±0, ±Infinity or NaN?
+    if (!d || !d[0]) return new Ctor(x);
+
+    return n == 1 ? finalise(new Ctor(x), Ctor.precision, Ctor.rounding) : root(x, n);
+  };
+
+
+  /*
    * Return a new Decimal whose value is the value of this Decimal rounded to a whole number using
    * rounding mode `rounding`.
    *
@@ -1813,95 +1764,24 @@
    *  sqrt(-I) =  N
    *  sqrt(I)  =  I
    *  sqrt(0)  =  0
-   *  sqrt(-0) = -0
+   *  sqrt(-0) =  0
+   *
+   * The square root of negative zero is zero, not negative zero as it is for Math.sqrt, as an even
+   * root is never negative. This is consistent with pow(-0, 0.5).
    *
    */
   P.squareRoot = P.sqrt = function () {
-    var m, n, sd, r, rep, t,
-      x = this,
+    var x = this,
       d = x.d,
-      e = x.e,
-      s = x.s,
       Ctor = x.constructor;
 
-    // Negative/NaN/Infinity/zero?
-    if (s !== 1 || !d || !d[0]) {
-      return new Ctor(!s || s < 0 && (!d || d[0]) ? NaN : d ? x : 1 / 0);
-    }
+    // ±0?
+    if (d && !d[0]) return new Ctor(0);
 
-    external = false;
+    // Negative, -Infinity or NaN?
+    if (!(x.s > 0)) return new Ctor(NaN);
 
-    // Initial estimate.
-    s = Math.sqrt(+x);
-
-    // Math.sqrt underflow/overflow?
-    // Pass x to Math.sqrt as integer, then adjust the exponent of the result.
-    if (s == 0 || s == 1 / 0) {
-      n = digitsToString(d);
-
-      if ((n.length + e) % 2 == 0) n += '0';
-      s = Math.sqrt(n);
-      e = mathfloor((e + 1) / 2) - (e < 0 || e % 2);
-
-      if (s == 1 / 0) {
-        n = '5e' + e;
-      } else {
-        n = s.toExponential();
-        n = n.slice(0, n.indexOf('e') + 1) + e;
-      }
-
-      r = new Ctor(n);
-    } else {
-      r = new Ctor(s.toString());
-    }
-
-    sd = (e = Ctor.precision) + 3;
-
-    // Newton-Raphson iteration.
-    for (;;) {
-      t = r;
-      r = t.plus(divide(x, t, sd + 2, 1)).times(0.5);
-
-      // TODO? Replace with for-loop and checkRoundingDigits.
-      if (digitsToString(t.d).slice(0, sd) === (n = digitsToString(r.d)).slice(0, sd)) {
-        n = n.slice(sd - 3, sd + 1);
-
-        // The 4th rounding digit may be in error by -1 so if the 4 rounding digits are 9999 or
-        // 4999, i.e. approaching a rounding boundary, continue the iteration.
-        if (n == '9999' || !rep && n == '4999') {
-
-          // On the first iteration only, check to see if rounding up gives the exact result as the
-          // nines may infinitely repeat.
-          if (!rep) {
-            finalise(t, e + 1, 0);
-
-            if (t.times(t).eq(x)) {
-              r = t;
-              break;
-            }
-          }
-
-          sd += 4;
-          rep = 1;
-        } else {
-
-          // If the rounding digits are null, 0{0,4} or 50{0,3}, check for an exact result.
-          // If not, then there are further digits and m will be truthy.
-          if (!+n || !+n.slice(1) && n.charAt(0) == '5') {
-
-            // Truncate to the first rounding digit.
-            finalise(r, e + 1, 1);
-            m = !r.times(r).eq(x);
-          }
-
-          break;
-        }
-      }
-    }
-
-    external = true;
-
-    return finalise(r, e, Ctor.rounding, m);
+    return d ? root(x, 2) : new Ctor(x);
   };
 
 
@@ -2705,38 +2585,38 @@
   /*
    *  addAll                   compareWithin, sum
    *  argumentList             hypot, max, min, sum
-   *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toBigInt, P.toFraction,
-   *                           P.toPower, exactLog2, toStringExponential, toStringFixed,
-   *                           naturalExponential, naturalLogarithm, parseNonDecimal
-   *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
+   *  digitsToString           P.logarithm, P.toBigInt, P.toFraction, P.toPower, exactLog2,
+   *                           toStringExponential, toStringFixed, naturalExponential,
+   *                           naturalLogarithm, parseNonDecimal, root
+   *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
    *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
    *                           random
    *  checkRoundingDigits      P.logarithm, P.toPower, naturalExponential, naturalLogarithm, trig
    *  compareWithin            P.comparedTo
    *  convertBase              toStringBinary, parseNonDecimal
    *  cos                      trig
-   *  divide                   P.atanh, P.cubeRoot, P.dividedBy, P.dividedToIntegerBy,
-   *                           P.logarithm, P.modulo, P.squareRoot, P.tanh, P.toFraction,
-   *                           P.toNearest, toStringBinary, naturalExponential, naturalLogarithm,
-   *                           tangent, taylorSeries, atan2
+   *  divide                   P.atanh, P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
+   *                           P.tanh, P.toFraction, P.toNearest, toStringBinary,
+   *                           naturalExponential, naturalLogarithm, root, tangent, taylorSeries,
+   *                           atan2
    *  exactLog2                P.logarithm
    *  finalise                 P.absoluteValue, P.atan, P.atanh, P.ceil, P.cosh,
-   *                           P.cubeRoot, P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
-   *                           P.modulo, P.negated, P.plus, P.round, P.sinh, P.squareRoot,
+   *                           P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
+   *                           P.modulo, P.negated, P.plus, P.rootn, P.round, P.sinh,
    *                           P.times, P.toBigInt, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
    *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
-   *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, atan2, ceil,
-   *                           floor, round, trunc, parseNonDecimal
+   *                           naturalLogarithm, root, tangent, toLessThanHalfPi, trig, atan2,
+   *                           ceil, floor, round, trunc, parseNonDecimal
    *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getExtraDigits           trig
    *  getFormat                P.toFormat, config
    *  getLn10                  P.logarithm, naturalLogarithm
    *  getPi                    tangent, toLessThanHalfPi, atan2
-   *  getPrecision             P.precision, P.toFraction, parseNonDecimal
-   *  getZeroString            P.toBigInt, digitsToString, toStringExponential, toStringFixed
-   *  intPow                   P.toPower, exactLog2, parseNonDecimal
+   *  getPrecision             P.precision, P.toFraction, parseNonDecimal, root
+   *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
+   *  intPow                   P.toPower, exactLog2, parseNonDecimal, root
    *  isArray                  P.toFormat, argumentList, getFormat
    *  isOdd                    P.toPower, toLessThanHalfPi
    *  maxOrMin                 max, min
@@ -2746,6 +2626,7 @@
    *  nonFiniteToString        toStringExponential, toStringFixed, toStringBinary
    *  parseDecimal             Decimal
    *  parseNonDecimal          Decimal
+   *  root                     P.cubeRoot, P.rootn, P.squareRoot
    *  setRange                 P.acos, P.acosh, P.asin, P.asinh, P.atan, P.cosh, P.sinh, P.tanh,
    *                           atan2, trig
    *  sin                      tangent, trig
@@ -3612,7 +3493,8 @@
    * Return a new Decimal whose value is the value of Decimal `x` to the power `n`, where `n` is an
    * integer of type number.
    *
-   * Implements 'exponentiation by squaring'. Called by `pow` and `parseNonDecimal`.
+   * Implements 'exponentiation by squaring'. Called by `pow`, `parseNonDecimal`
+   * and `root`.
    *
    */
   function intPow(Ctor, x, n, pr) {
@@ -4184,6 +4066,95 @@
   }
 
 
+  /*
+   * Return a new Decimal whose value is the nth root of `x`, rounded to `precision` significant
+   * digits using rounding mode `rounding`.
+   *
+   * `x` must be finite and non-zero, and must be positive if `n` is even.
+   * `n` is an integer of type number, 2 to 1e9.
+   *
+   * Newton's method is used: r = ((n - 1) * r + x / r^(n - 1)) / n
+   *
+   * If the relative error of r is E, then after an iteration it is about E^2 * (n - 1) / 2, so each
+   * iteration doubles the number of correct digits, less at most the number of digits of n. Each is
+   * therefore performed using only the number of digits that it can make correct.
+   */
+  function root(x, n) {
+    var c, e, i, isInexact, k, r, t,
+      Ctor = x.constructor,
+      pr = Ctor.precision,
+      rm = Ctor.rounding,
+      s = x.s,
+      d = x.d,
+      guard = (n + '').length + 1,
+      sds = [];
+
+    external = false;
+
+    x = new Ctor(x);
+    x.s = 1;
+
+    // Initial estimate, correct to at least 14 significant digits.
+    // It is found from the exponent and leading digits of x, so it can't overflow or underflow.
+    // k is log10 of the significand of x.
+    k = Math.log(d[0] + (d[1] || 0) / BASE + (d[2] || 0) / BASE / BASE) / Math.LN10 -
+      (d[0] + '').length + 1;
+    e = mathfloor(x.e / n);
+    r = new Ctor(mathpow(10, (x.e - e * n + k) / n) + 'e' + e);
+
+    // Work back from the number of digits required to the number of digits of the estimate.
+    for (k = pr + 5; k > 14; k = Math.ceil((k + guard) / 2)) sds.push(k);
+
+    for (k = 14, i = sds.length; i--;) {
+
+      // Remove the incorrect digits of r, as fewer digits make the division faster.
+      t = finalise(r, k + 2, 1);
+      k = sds[i];
+      r = n == 2 ? t : n == 3 ? t.times(t) : intPow(Ctor, t, n - 1, k + guard);
+
+      // intPow leaves external true.
+      external = false;
+      r = divide(x, r, k + guard + 2, 1);
+      r = n == 2
+        ? t.plus(r).times(0.5)
+        : divide(t.times(n - 1).plus(r), new Ctor(n), k + 3, 1);
+    }
+
+    // Get the first four rounding digits. The fourth may be in error by 1.
+    k = digitsToString(r.d).slice(pr, pr + 4);
+    k += getZeroString(4 - k.length);
+    isInexact = true;
+
+    // If they are within 1 of 0000 or 5000 the root is at or near a rounding boundary, c.
+    // Find which side of the boundary it is on, if either, by comparing c^n with x.
+    if ((+k + 1) % 5000 < 3) {
+      c = finalise(r, pr + 1, 4);
+
+      // The maximum number of digits of c^n, which may be far too many to calculate if n is large.
+      // Fewer are usually enough, so start with k digits and double k until the difference between
+      // c^n and x is greater than the possible error in c^n, or until c^n is exact.
+      i = n * getPrecision(c.d);
+
+      for (k = pr + 10;; k *= 2) {
+        if (k > i) k = i;
+        t = intPow(Ctor, c, n, k);
+        external = false;
+        t = t.minus(x);
+        if (k == i || t.d[0] && t.e > x.e - k) break;
+      }
+
+      // Is the root equal to c, just below c, or just above c?
+      isInexact = !!t.d[0];
+      r = isInexact && t.s > 0 ? c.minus(new Ctor('1e' + (c.e - pr - 3))) : c;
+    }
+
+    external = true;
+    r.s = s;
+
+    return finalise(r, pr, rm, isInexact);
+  }
+
+
   // Set the exponent range of `Ctor`, [minE, maxE], to `range`, or if `range` is undefined to the
   // widest range, so that intermediate values do not overflow or underflow.
   // Return the previous range.
@@ -4681,6 +4652,7 @@
    *  mul
    *  pow
    *  random
+   *  rootn
    *  round
    *  set
    *  sign
@@ -5196,6 +5168,7 @@
     Decimal.mul = mul;
     Decimal.pow = pow;
     Decimal.random = random;
+    Decimal.rootn = rootn;
     Decimal.round = round;
     Decimal.sign = sign;          // ES6
     Decimal.sin = sin;
@@ -5536,6 +5509,19 @@
 
     // Apply minE, which a value with leading zeros may be below.
     return finalise(r);
+  }
+
+
+  /*
+   * Return a new Decimal whose value is the nth root of `x`, rounded to `precision` significant
+   * digits using rounding mode `rounding`.
+   *
+   * x {number|string|bigint|Decimal}
+   * n {number} The degree of the root. Integer, 1 to 1e9 inclusive.
+   *
+   */
+  function rootn(x, n) {
+    return new this(x).rootn(n);
   }
 
 

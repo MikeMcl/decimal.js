@@ -42,6 +42,7 @@ console.log('\n Testing decimal.js\n');
   'plus',
   'pow',
   'random',
+  'rootn',
   'round',
   'sign',
   'sin',
