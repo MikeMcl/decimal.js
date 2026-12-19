@@ -2025,7 +2025,8 @@ if (typeof BigInt == 'function') {
    *
    */
   P.toBigInt = function () {
-    var x = this,
+    var str,
+      x = this,
       Ctor = x.constructor;
 
     if (!x.d) return null;
@@ -2034,8 +2035,9 @@ if (typeof BigInt == 'function') {
     external = false;
     x = finalise(new Ctor(x), x.e + 1, Ctor.rounding);
     external = true;
+    str = digitsToString(x.d);
 
-    return BigInt(x.s < 0 ? '-' + finiteToString(x) : finiteToString(x));
+    return BigInt((x.s < 0 ? '-' + str : str) + getZeroString(x.e + 1 - str.length));
   };
 }
 
@@ -2095,7 +2097,7 @@ P.toExponential = function (dp, rm) {
     Ctor = x.constructor;
 
   if (dp === void 0) {
-    str = finiteToString(x, true);
+    str = toStringExponential(x);
   } else {
     checkInt32(dp, 0, MAX_DIGITS);
 
@@ -2107,7 +2109,7 @@ P.toExponential = function (dp, rm) {
     x = finalise(new Ctor(x), dp + 1, rm);
     external = true;
 
-    str = finiteToString(x, true, dp + 1);
+    str = toStringExponential(x, dp + 1);
   }
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
@@ -2136,7 +2138,7 @@ P.toFixed = function (dp, rm) {
     Ctor = x.constructor;
 
   if (dp === void 0) {
-    str = finiteToString(x);
+    str = toStringFixed(x);
   } else {
     checkInt32(dp, 0, MAX_DIGITS);
 
@@ -2150,7 +2152,7 @@ P.toFixed = function (dp, rm) {
     finalise(y, dp + x.e + 1, rm);
     external = true;
 
-    str = finiteToString(y, false, dp + y.e + 1);
+    str = toStringFixed(y, dp + y.e + 1);
   }
 
   // To determine whether to add the minus sign look at the value before it was rounded,
@@ -2603,7 +2605,7 @@ P.toPrecision = function (sd, rm) {
     Ctor = x.constructor;
 
   if (sd === void 0) {
-    str = finiteToString(x, x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos);
+    str = x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos ? toStringExponential(x) : toStringFixed(x);
   } else {
     checkInt32(sd, 1, MAX_DIGITS);
 
@@ -2615,7 +2617,7 @@ P.toPrecision = function (sd, rm) {
     x = finalise(new Ctor(x), sd, rm);
     external = true;
 
-    str = finiteToString(x, sd <= x.e || x.e <= Ctor.toExpNeg, sd);
+    str = sd <= x.e || x.e <= Ctor.toExpNeg ? toStringExponential(x, sd) : toStringFixed(x, sd);
   }
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
@@ -2664,7 +2666,7 @@ P.toSignificantDigits = P.toSD = function (sd, rm) {
 P.toString = function () {
   var x = this,
     Ctor = x.constructor,
-    str = finiteToString(x, x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos);
+    str = x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos ? toStringExponential(x) : toStringFixed(x);
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
 };
@@ -2687,7 +2689,7 @@ P.truncated = P.trunc = function () {
 P.valueOf = P.toJSON = function () {
   var x = this,
     Ctor = x.constructor,
-    str = finiteToString(x, x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos);
+    str = x.e <= Ctor.toExpNeg || x.e >= Ctor.toExpPos ? toStringExponential(x) : toStringFixed(x);
 
   return x.isNeg() ? '-' + str : str;
 };
@@ -2699,9 +2701,9 @@ P.valueOf = P.toJSON = function () {
 /*
  *  addAll                   compareWithin, sum
  *  argumentList             hypot, max, min, sum
- *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toFraction, P.toPower,
- *                           exactLog2, finiteToString, naturalExponential, naturalLogarithm,
- *                           parseNonDecimal
+ *  digitsToString           P.cubeRoot, P.logarithm, P.squareRoot, P.toBigInt, P.toFraction,
+ *                           P.toPower, exactLog2, toStringExponential, toStringFixed,
+ *                           naturalExponential, naturalLogarithm, parseNonDecimal
  *  checkInt32               P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
@@ -2722,8 +2724,6 @@ P.valueOf = P.toJSON = function () {
  *                           P.truncated, divide, getAngle, getLn10, getPi, naturalExponential,
  *                           naturalLogarithm, tangent, toLessThanHalfPi, trig, atan2, ceil,
  *                           floor, round, trunc, parseNonDecimal
- *  finiteToString           P.toBigInt, P.toExponential, P.toFixed, P.toPrecision, P.toString,
- *                           P.valueOf, toStringBinary
  *  getAngle                 P.acos, P.asin, P.atan, atan2
  *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
  *  getExtraDigits           trig
@@ -2731,7 +2731,7 @@ P.valueOf = P.toJSON = function () {
  *  getLn10                  P.logarithm, naturalLogarithm
  *  getPi                    tangent, toLessThanHalfPi, atan2
  *  getPrecision             P.precision, P.toFraction, parseNonDecimal
- *  getZeroString            digitsToString, finiteToString
+ *  getZeroString            P.toBigInt, digitsToString, toStringExponential, toStringFixed
  *  intPow                   P.toPower, exactLog2, parseNonDecimal
  *  isArray                  P.toFormat, argumentList, getFormat
  *  isOdd                    P.toPower, toLessThanHalfPi
@@ -2739,7 +2739,7 @@ P.valueOf = P.toJSON = function () {
  *  naturalExponential       P.naturalExponential, P.toPower
  *  naturalLogarithm         P.acosh, P.asinh, P.atanh, P.logarithm, P.naturalLogarithm,
  *                           P.toPower, naturalExponential
- *  nonFiniteToString        finiteToString, toStringBinary
+ *  nonFiniteToString        toStringExponential, toStringFixed, toStringBinary
  *  parseDecimal             Decimal
  *  parseNonDecimal          Decimal
  *  setRange                 P.acos, P.acosh, P.asin, P.asinh, P.atan, P.cosh, P.sinh, P.tanh,
@@ -2749,6 +2749,8 @@ P.valueOf = P.toJSON = function () {
  *  taylorSeries             P.cosh, P.sinh, cos, sin
  *  toLessThanHalfPi         trig
  *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
+ *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf
+ *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
  *  trig                     P.cos, P.sin, P.tan
  *  truncate                 intPow
  *
@@ -3471,30 +3473,44 @@ function exactLog2(x) {
 }
 
 
-function finiteToString(x, isExp, sd) {
-  if (!x.isFinite()) return nonFiniteToString(x);
-  var k,
-    e = x.e,
-    str = digitsToString(x.d),
-    len = str.length;
+// Unsigned. Exponential notation, with trailing zeros to `sd` significant digits if specified.
+function toStringExponential(x, sd) {
+  var k, len, str;
 
-  if (isExp) {
-    if (sd && (k = sd - len) > 0) {
-      str = str.charAt(0) + '.' + str.slice(1) + getZeroString(k);
-    } else if (len > 1) {
-      str = str.charAt(0) + '.' + str.slice(1);
-    }
+  if (!x.d) return nonFiniteToString(x);
 
-    str = str + (x.e < 0 ? 'e' : 'e+') + x.e;
-  } else if (e < 0) {
+  str = digitsToString(x.d);
+  len = str.length;
+
+  if ((k = sd - len) > 0) {
+    str = str.charAt(0) + '.' + str.slice(1) + getZeroString(k);
+  } else if (len > 1) {
+    str = str.charAt(0) + '.' + str.slice(1);
+  }
+
+  return str + (x.e < 0 ? 'e' : 'e+') + x.e;
+}
+
+
+// Unsigned. Fixed-point notation, with trailing zeros to `sd` significant digits if specified.
+function toStringFixed(x, sd) {
+  var k, len, str,
+    e = x.e;
+
+  if (!x.d) return nonFiniteToString(x);
+
+  str = digitsToString(x.d);
+  len = str.length;
+
+  if (e < 0) {
     str = '0.' + getZeroString(-e - 1) + str;
-    if (sd && (k = sd - len) > 0) str += getZeroString(k);
+    if ((k = sd - len) > 0) str += getZeroString(k);
   } else if (e >= len) {
     str += getZeroString(e + 1 - len);
-    if (sd && (k = sd - e - 1) > 0) str = str + '.' + getZeroString(k);
+    if ((k = sd - e - 1) > 0) str = str + '.' + getZeroString(k);
   } else {
     if ((k = e + 1) < len) str = str.slice(0, k) + '.' + str.slice(k);
-    if (sd && (k = sd - len) > 0) {
+    if ((k = sd - len) > 0) {
       if (e + 1 === len) str += '.';
       str += getZeroString(k);
     }
@@ -3582,9 +3598,9 @@ function getPrecision(digits) {
 
 
 function getZeroString(k) {
-  var zs = '';
-  for (; k--;) zs += '0';
-  return zs;
+  var z = '';
+  for (; k > 0; k--) z += '0';
+  return z;
 }
 
 
@@ -4400,7 +4416,7 @@ function toStringBinary(x, baseOut, sd, rm) {
   if (!x.isFinite()) {
     str = nonFiniteToString(x);
   } else {
-    str = finiteToString(x);
+    str = toStringFixed(x);
     i = str.indexOf('.');
 
     // Use exponential notation according to `toExpPos` and `toExpNeg`? No, but if required:
@@ -4427,7 +4443,7 @@ function toStringBinary(x, baseOut, sd, rm) {
       str = str.replace('.', '');
       y = new Ctor(1);
       y.e = str.length - i;
-      y.d = convertBase(finiteToString(y), 10, base);
+      y.d = convertBase(toStringFixed(y), 10, base);
       y.e = y.d.length;
     }
 
