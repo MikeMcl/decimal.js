@@ -259,4 +259,34 @@ T('toFraction', function () {
     t(String(n), n, '2');
     t(String(n), n, new Decimal(3));
   });
+
+  // Extremely small values. With a maximum denominator, these are returned at once.
+  t('0,1', '1e-1000000000', 1);
+  t('0,1', '1e-1000000000', 100);
+  t('0,1', '1.234567e-9000000000000000', '1e+1000');
+  t('1,' + new Decimal('1e+1000'), '1e-1000', '1e+1000');
+
+  // The sign of zero is that of the value.
+  T.assertEqual('-0', new Decimal('-1e-1000000000').toFraction(100)[0].valueOf());
+  T.assertEqual('0', new Decimal('1e-1000000000').toFraction(100)[0].valueOf());
+  T.assertEqual('-0', new Decimal('-0').toFraction('1e+1000')[0].valueOf());
+
+  // Either side of where zero is returned at once, i.e. |x| * maxDenominator < 0.1.
+  t('0,1', '0.000999', 99);
+  t('0,1', '0.001', 99);
+  t('0,1', '0.00999', 50);
+  t('1,51', '0.00999', 51);
+  t('1,99', '0.00999', 99);
+
+  // Just above 1 / (2 * maxDenominator), with a low precision.
+  Decimal.set({ precision: 1, rounding: 1 });
+  t('1,3200', '0.00015625000000000001', 3200);
+  t('0,1', '0.00015624999999999999', 3200);
+  Decimal.set({ precision: 20, rounding: 4 });
+
+  // Precision limit exceeded. The state is not changed.
+  tx(function () {new Decimal('1e-1000000000').toFraction()}, "1e-1000000000.toFraction()");
+  tx(function () {new Decimal('1e-1000000000').toFraction('1e+1000000000')}, "1e-1000000000.toFraction('1e+1000000000')");
+  T.assertEqual(20, Decimal.precision);
+  T.assertEqual(20, new Decimal('1.11111111111111111111111').plus(1).sd());
 });

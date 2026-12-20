@@ -2610,7 +2610,7 @@ f.format(x)                              // '&#8377;12,34,567.89'</pre>
     </h5>
     <p>
       <code>maxDenominator</code>: <a href='#value'><i>value</i></a>:
-      <code>1</code> &gt;= integer &lt; <code>Infinity</code>
+      <code>1</code> &lt;= integer &lt; <code>Infinity</code>
     </p>
     <p>
       Returns an array of two Decimals representing the value of this Decimal as a simple fraction
@@ -2621,7 +2621,14 @@ f.format(x)                              // '&#8377;12,34,567.89'</pre>
       If a maximum denominator is omitted, the denominator will be the lowest value necessary to
       represent the number exactly.
     </p>
-    <p>Throws on an invalid <code>maxDenominator</code> value.</p>
+    <p>
+      Pass a maximum denominator if the value may be extremely small, as otherwise the calculation
+      can be very slow and use a lot of memory.
+    </p>
+    <p>
+      Throws on an invalid <code>maxDenominator</code> value, or if the calculation would require
+      more than <code>1e+9</code> digits of precision.
+    </p>
     <pre>
 x = new Decimal(1.75)
 x.toFraction()                       // '7, 4'

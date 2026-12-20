@@ -54,6 +54,7 @@
 * `cbrt` and `sqrt` now share an implementation, which is faster, particularly at higher precisions.
 * Fix `cbrt` never returning, or returning a result with the wrong exponent, for some arguments with an exponent beyond about `6.755e15` or `-6.755e15`, e.g. `cbrt('1e6800000000000000')`.
 * Fix `cbrt` and `sqrt` being very slow for an argument with a long run of nines that is extremely close to a value with a short root, e.g. `cbrt` of `0.999...` with 5000 nines took 49 seconds.
+* Fix `toFraction` being very slow, or throwing a `RangeError` and leaving `precision` changed and later results unrounded, for an extremely small value. If a maximum denominator is specified and the nearest fraction is clearly zero, it is now returned at once, e.g. `1e-1000000000` with a maximum denominator of `100`. Otherwise, a precision limit error is thrown if more than 1e+9 digits of precision would be required.
 
 #### 10.6.0
 * 06/07/2025

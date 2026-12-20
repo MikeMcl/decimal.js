@@ -2158,6 +2158,13 @@ P.toFraction = function (maxD) {
   n1 = d0 = new Ctor(1);
   d1 = n0 = new Ctor(0);
 
+  // If |x| * maxD < 0.1 the nearest fraction is zero. This also means that the precision required
+  // below is limited by the number of digits of x and maxD, however small x is.
+  if (maxD != null && x.e + maxD.e < -2) {
+    n0.s = x.s;
+    return [n0, d0];
+  }
+
   d = new Ctor(d1);
   e = d.e = getPrecision(xd) - x.e - 1;
   k = e % LOG_BASE;
@@ -2166,12 +2173,16 @@ P.toFraction = function (maxD) {
   // d is 10**e, the minimum max-denominator needed.
   if (maxD == null || maxD.gt(d)) maxD = e > 0 ? d : n1;
 
+  // The precision required. Check it before any state is changed.
+  e = Math.max(xd.length * LOG_BASE * 2, e + 1);
+  if (e > MAX_DIGITS) throw Error(precisionLimitExceeded);
+
   external = false;
   n = new Ctor(digitsToString(xd));
   xn = n;
   xden = d;
   pr = Ctor.precision;
-  Ctor.precision = e = Math.max(xd.length * LOG_BASE * 2, e + 1);
+  Ctor.precision = e;
 
   for (;;)  {
     q = divide(n, d, 0, 1, 1);
