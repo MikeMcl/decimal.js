@@ -135,6 +135,9 @@
     LOG_BASE = 7,
     MAX_SAFE_INTEGER = 9007199254740991,
 
+    // The limit on the argument to `rootn`. It must be less than 2^31 as `checkInt32` is used.
+    MAX_ROOT_DEGREE = 1e9,
+
     // Less than the exact values to allow for floating-point error in the estimates that use them.
     LOG10_2 = 0.30102999566398119521,  // log[10](2)
     LOG10_5 = 0.69897000433601880479,  // log[10](5)
@@ -1696,7 +1699,7 @@
    *  rootn(-I)  =  -I      N
    *  rootn(N)   =   N      N
    *
-   * n {number} The degree of the root. Integer, 1 to 1e9 inclusive.
+   * n {number} The degree of the root. Integer, 1 to MAX_ROOT_DEGREE inclusive.
    *
    */
   P.rootn = function (n) {
@@ -1704,7 +1707,7 @@
       d = x.d,
       Ctor = x.constructor;
 
-    checkInt32(n, 1, 1e9);
+    checkInt32(n, 1, MAX_ROOT_DEGREE);
 
     // An even root of -0 is 0, and of any other negative value is NaN.
     if (x.s < 0 && n % 2 == 0) return new Ctor(d && !d[0] ? 0 : NaN);
@@ -4071,7 +4074,7 @@
    * digits using rounding mode `rounding`.
    *
    * `x` must be finite and non-zero, and must be positive if `n` is even.
-   * `n` is an integer of type number, 2 to 1e9.
+   * `n` is an integer of type number, 2 to MAX_ROOT_DEGREE.
    *
    * Newton's method is used: r = ((n - 1) * r + x / r^(n - 1)) / n
    *
@@ -5517,7 +5520,7 @@
    * digits using rounding mode `rounding`.
    *
    * x {number|string|bigint|Decimal}
-   * n {number} The degree of the root. Integer, 1 to 1e9 inclusive.
+   * n {number} The degree of the root. Integer, 1 to MAX_ROOT_DEGREE inclusive.
    *
    */
   function rootn(x, n) {
