@@ -14,9 +14,28 @@ From the root directory:
 node test/extra/powSqrt
 ```
 
-### hypothesis
+### mpmathTest.py
 
-Compares the results of `sqrt` and the exponential, logarithmic, trigonometric and hyperbolic
-functions with those of the Python library mpmath, for random values. Requires Python 3.
+Compares the results of the trigonometric, hyperbolic, exponential, logarithmic and root functions, and
+of `atan2` and `pow`, with those of the Python library mpmath. It is intended for large numbers of
+tests: with the default of four processes it can run tens of thousands a second.
 
-See [hypothesis/README.txt](hypothesis/README.txt).
+Each test has a random precision, up to 60, and a random rounding mode. Half of the arguments are random
+and, except for `pow`, half are chosen so that the result is at or very close to a value with few digits,
+as that is where incorrect rounding is most likely. It also checks that the settings are not changed.
+
+Requires Node.js, and Python 3 with mpmath (`pip install mpmath`).
+
+From the root directory:
+
+```bash
+python3 test/extra/mpmathTest.py asin acos atan
+python3 test/extra/mpmathTest.py sin -n 1000000 -j 8
+python3 test/extra/mpmathTest.py ln -p 20 -r 4 --file decimal.mjs
+python3 test/extra/mpmathTest.py all -n 10000
+python3 test/extra/mpmathTest.py --help
+```
+
+The seed is shown at the start of each run. To repeat a run, use `--seed` with the same options.
+
+Failures are expected for `asinh`, `atan2`, `atanh` and `tanh`, as they are not always correctly rounded.

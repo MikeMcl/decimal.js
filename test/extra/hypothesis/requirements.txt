@@ -1,3 +1,0 @@
-hypothesis
-mpmath
-pytest
