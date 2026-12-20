@@ -2635,6 +2635,7 @@ P.valueOf = P.toJSON = function () {
  *                           P.toPower, naturalExponential
  *  nonFiniteToString        toStringExponential, toStringFixed, toStringBinary
  *  parseDecimal             Decimal
+ *  parseDigits              Decimal, parseDecimal
  *  parseNonDecimal          Decimal
  *  root                     P.cubeRoot, P.rootn, P.squareRoot
  *  setRange                 P.acos, P.acosh, P.asin, P.asinh, P.atan, P.cosh, P.sinh, P.tanh,
@@ -3858,9 +3859,7 @@ function nonFiniteToString(x) {
  * Parse the value of a new Decimal `x` from string `str`.
  */
 function parseDecimal(x, str) {
-  var e, i, len;
-
-  // TODO BigInt str: no need to check for decimal point, exponential form or leading zeros.
+  var e, i;
 
   // Decimal point?
   if ((e = str.indexOf('.')) > -1) str = str.replace('.', '');
@@ -3880,6 +3879,17 @@ function parseDecimal(x, str) {
 
   // Determine leading zeros.
   for (i = 0; str.charCodeAt(i) === 48; i++);
+
+  return parseDigits(x, str, e, i);
+}
+
+
+/*
+ * Set the coefficient and exponent from decimal digits, the decimal point
+ * position and the number of leading zeros.
+ */
+function parseDigits(x, str, e, i) {
+  var len;
 
   // Determine trailing zeros.
   for (len = str.length; str.charCodeAt(len - 1) === 48; --len);
@@ -5127,7 +5137,9 @@ function clone(obj) {
         x.s = 1;
       }
 
-      return parseDecimal(x, v.toString());
+      // The absolute BigInt has no decimal point, exponent or leading zeros.
+      t = v.toString();
+      return parseDigits(x, t, t.length, 0);
     }
 
     throw Error(invalidArgument + v);

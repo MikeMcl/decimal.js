@@ -17,6 +17,12 @@ T('Decimal', function () {
     T.assertEqualProps(coefficient, exponent, sign, new Decimal(n));
   }
 
+  if (typeof BigInt == 'function') {
+    t([0], 0, 1, BigInt(0));
+    t([1], 7, -1, BigInt('-10000000'));
+    t([12345, 6789012, 3456000], 18, 1, BigInt('1234567890123456000'));
+  }
+
   t([0], 0, 1, 0);
   t([0], 0, -1, -0);
   t([1], 0, -1, -1);
