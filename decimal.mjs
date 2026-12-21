@@ -3981,8 +3981,9 @@ function parseDecimal(x, str) {
 
 
 /*
- * Set the coefficient and exponent from decimal digits, the decimal point
- * position and the number of leading zeros.
+ * Set the digits and exponent of a new Decimal `x` from `str`, a string of decimal digits with no
+ * sign, decimal point or exponent, whose value is 0.`str` * 10^`e`. `i` is the number of leading
+ * zeros of `str`.
  */
 function parseDigits(x, str, e, i) {
   var len;
