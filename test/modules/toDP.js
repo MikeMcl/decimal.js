@@ -497,7 +497,8 @@ T('toDecimalPlaces', function () {
   tx(function () {new Decimal('12.345').toDP(7.5)}, ".toDP(7.5)");
   tx(function () {new Decimal('12.345').toDP('1.1e1')}, ".toDP('1.1e1')");
   tx(function () {new Decimal('12.345').toDP('-1')}, ".toDP('-1')");
-  tx(function () {new Decimal('12.345').toDP(-23)}, ".toDP(-23)");
+  tx(function () {new Decimal('12.345').toDP(-1e9 - 1)}, ".toDP(-1e9 - 1)");
+  tx(function () {new Decimal('12.345').toDP(-1.5)}, ".toDP(-1.5)");
   tx(function () {new Decimal('12.345').toDP(1e9 + 1)}, ".toDP(1e9 + 1)");
   tx(function () {new Decimal('12.345').toDP(1e9 + 0.1)}, ".toDP(1e9 + 1)");
   tx(function () {new Decimal('12.345').toDP('-0.01')}, ".toDP('-0.01')");
@@ -528,4 +529,45 @@ T('toDecimalPlaces', function () {
   tx(function () {new Decimal('12.345').toDP(1, '-1e-1')}, ".toDP(1, '-1e-1')");
   tx(function () {new Decimal('12.345').toDP(1, Infinity)}, ".toDP(1, Infinity)");
   tx(function () {new Decimal('12.345').toDP(1, '-Infinity')}, ".toDP(1, '-Infinity')");
+
+  // Negative decimal places: round to a multiple of 10^-dp.
+
+  t('1300', '1250', -2);
+  t('-1200', '-1250', -2);
+  t('1300', '1250', -2, 0);
+  t('1200', '1250', -2, 1);
+  t('1300', '1250', -2, 4);
+  t('1200', '1250', -2, 6);
+  t('1400', '1350', -2, 6);
+  t('-1300', '-1250', -2, 0);
+  t('-1200', '-1250', -2, 2);
+  t('-1300', '-1250', -2, 3);
+  t('120', '123.456', -1, 4);
+  t('123000', '123456.789', -3, 1);
+  t('124000', '123456.789', -3, 0);
+  t('0', '49.99', -2, 4);
+  t('100', '50', -2, 4);
+  t('0', '50', -2, 5);
+  t('-0', '-4', -1, 4);
+  t('10', '0.001', -1, 0);
+  t('-0', '-0.001', -1, 1);
+  t('-10', '-0.001', -1, 3);
+  t('0', '0', -5, 0);
+  t('0', '0', -5, 2);
+  t('-0', '-0', -5, 3);
+  t('10000000', '9999999', -7, 4);
+  t('1230000000000000', '1.23456e15', -13, 4);
+  t('1e+300', '9.5e299', -300, 4);
+  t('0', '123', -1e9, 1);
+  t('NaN', NaN, -2, 4);
+  t('-Infinity', -1 / 0, -2, 4);
+
+  // The result is subject to maxE.
+  var D = Decimal.clone({ maxE: 3, minE: -3 });
+  T.assertEqual('Infinity', new D(9500).toDP(-3, 4).valueOf());
+  T.assertEqual('9000', new D(9500).toDP(-3, 1).valueOf());
+
+  var x = new Decimal('-1234.56');
+  T.assertEqual('-1300', x.toDP(-2, 0).valueOf());
+  T.assertEqual('-1234.56', x.valueOf());
 });

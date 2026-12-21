@@ -203,6 +203,29 @@ T('toFormat', function () {
   t('1.56', '1.555', [null, 2], 4);
   t('1.55', '1.555', [null, 2], 5);
 
+  // Negative decimal places: round to a multiple of 10^-dp.
+
+  t('1,235,000', '1234567.891', -3);
+  t('1,234,000', '1234567.891', -3, 1);
+  t('1,300', 1250, -2);
+  t('1,200', 1250, -2, 6);
+  t('-1,300', -1250, -2);
+  t('0', 4, -1);
+  t('-0', -4, -1);
+  t('0', 0, -3, 0);
+  t('NaN', NaN, -1);
+  t('-Infinity', -1 / 0, -2);
+  t('$1,200', 1234, -2, { prefix: '$' });
+  t('(1,200)', -1234, -2, 1, { negativeSign: '(', suffix: ')' });
+
+  // A negative min has no effect, as the value always has at least zero decimal places.
+  t('1,234.5', 1234.5, [-2, 3]);
+  t('1,200', 1234.5, [null, -2]);
+  t('1,200', 1234.5, [-5, -2]);
+  t('1,234.5', 1234.5, [-2, null]);
+  t('NaN', NaN, [-2, 3]);
+  t('Infinity', 1 / 0, [-2, -1]);
+
   // negativeSign and positiveSign.
 
   t('(1,234.56)', -1234.56, { negativeSign: '(', suffix: ')' });
@@ -291,17 +314,19 @@ T('toFormat', function () {
 
   // dp: not an integer, or out of range, including in an array.
 
-  tx(function () { new Decimal('1').toFormat(-1); }, 'toFormat(-1)');
+  tx(function () { new Decimal('1').toFormat(-1e9 - 1); }, 'toFormat(-1e9 - 1)');
   tx(function () { new Decimal('1').toFormat(1.5); }, 'toFormat(1.5)');
   tx(function () { new Decimal('1').toFormat(1e9 + 1); }, 'toFormat(1e9 + 1)');
-  tx(function () { new Decimal('1').toFormat([-1]); }, 'toFormat([-1])');
+  tx(function () { new Decimal('1').toFormat([-1e9 - 1]); }, 'toFormat([-1e9 - 1])');
+  tx(function () { new Decimal('1').toFormat([null, -1e9 - 1]); }, 'toFormat([null, -1e9 - 1])');
+  tx(function () { new Decimal('1').toFormat([-1, -2]); }, 'toFormat([-1, -2])');
   tx(function () { new Decimal('1').toFormat([0, 1.5]); }, 'toFormat([0, 1.5])');
   tx(function () { new Decimal('1').toFormat(['0']); }, "toFormat(['0'])");
   tx(function () { new Decimal('1').toFormat([0, 1, 2]); }, 'toFormat([0, 1, 2])');
 
   // Invalid arguments throw whatever the value.
 
-  tx(function () { new Decimal(NaN).toFormat(-1); }, 'NaN toFormat(-1)');
+  tx(function () { new Decimal(NaN).toFormat(-1e9 - 1); }, 'NaN toFormat(-1e9 - 1)');
   tx(function () { new Decimal(1 / 0).toFormat([3, 1]); }, 'Infinity toFormat([3, 1])');
   tx(function () { new Decimal(NaN).toFormat(2, 9); }, 'NaN toFormat(2, 9)');
   tx(function () { new Decimal('1').toFormat(null, 9); }, 'toFormat(null, 9)');

@@ -1871,7 +1871,10 @@ P.toBinary = function (sd, rm) {
  *
  * If `dp` is omitted, return a new Decimal whose value is the value of this Decimal.
  *
- * [dp] {number} Decimal places. Integer, 0 to MAX_DIGITS inclusive.
+ * If `dp` is negative, the value is rounded to a multiple of 10^-dp, e.g. to the nearest hundred
+ * if `dp` is -2.
+ *
+ * [dp] {number} Decimal places. Integer, -MAX_DIGITS to MAX_DIGITS inclusive.
  * [rm] {number} Rounding mode. Integer, 0 to 8 inclusive.
  *
  */
@@ -1882,7 +1885,7 @@ P.toDecimalPlaces = P.toDP = function (dp, rm) {
   x = new Ctor(x);
   if (dp === void 0) return x;
 
-  checkInt32(dp, 0, MAX_DIGITS);
+  checkInt32(dp, -MAX_DIGITS, MAX_DIGITS);
 
   if (rm === void 0) rm = Ctor.rounding;
   else checkInt32(rm, 0, 8);
@@ -1931,7 +1934,10 @@ P.toExponential = function (dp, rm) {
  *
  * As with JavaScript numbers, (-0).toFixed(0) is '0', but e.g. (-0.00001).toFixed(0) is '-0'.
  *
- * [dp] {number} Decimal places. Integer, 0 to MAX_DIGITS inclusive.
+ * If `dp` is negative, the value is rounded to a multiple of 10^-dp, e.g. (1250).toFixed(-2) is
+ * '1300' with the default rounding mode, and the result has no decimal point.
+ *
+ * [dp] {number} Decimal places. Integer, -MAX_DIGITS to MAX_DIGITS inclusive.
  * [rm] {number} Rounding mode. Integer, 0 to 8 inclusive.
  *
  * (-0).toFixed(0) is '0', but (-0.1).toFixed(0) is '-0'.
@@ -1948,7 +1954,7 @@ P.toFixed = function (dp, rm) {
   if (dp === void 0) {
     str = toStringFixed(x);
   } else {
-    checkInt32(dp, 0, MAX_DIGITS);
+    checkInt32(dp, -MAX_DIGITS, MAX_DIGITS);
 
     if (rm === void 0) rm = Ctor.rounding;
     else checkInt32(rm, 0, 8);
@@ -1982,7 +1988,7 @@ P.toFixed = function (dp, rm) {
  *
  * `dp` and `rm` can be null or undefined, or left out altogether, e.g. `x.toFormat(options)`.
  *
- * [dp] {number|number[]} Decimal places. Integer or integers, 0 to MAX_DIGITS inclusive.
+ * [dp] {number|number[]} Decimal places. Integer or integers, -MAX_DIGITS to MAX_DIGITS inclusive.
  * [rm] {number} Rounding mode. Integer, 0 to 8 inclusive.
  * [options] {object} See `format` in DEFAULTS.
  *
@@ -2013,10 +2019,10 @@ P.toFormat = function (dp, rm, options) {
   if (dp == null) {
     dp = void 0;
   } else if (isArray(dp)) {
-    min = dp[0] == null ? 0 : dp[0];
+    min = dp[0] == null ? -MAX_DIGITS : dp[0];
     max = dp[1] == null ? MAX_DIGITS : dp[1];
-    checkInt32(min, 0, MAX_DIGITS);
-    checkInt32(max, 0, MAX_DIGITS);
+    checkInt32(min, -MAX_DIGITS, MAX_DIGITS);
+    checkInt32(max, -MAX_DIGITS, MAX_DIGITS);
     if (min > max || dp.length > 2) throw Error(invalidArgument + dp);
     dp = x.d ? Math.min(Math.max(x.dp(), min), max) : min;
   }
@@ -3298,8 +3304,8 @@ function exactLog2(x) {
     }
 
     // Are there any non-zero digits after the rounding digit?
-    isTruncated = isTruncated || sd < 0 ||
-      xd[xdi + 1] !== void 0 || (j < 0 ? w : w % mathpow(10, digits - j - 1));
+    isTruncated = isTruncated || xd[xdi + 1] !== void 0 ||
+      (j < 0 ? w : w % mathpow(10, digits - j - 1));
 
     // The expression `w % mathpow(10, digits - j - 1)` returns all the digits of w to the right
     // of the digit at (left-to-right) index j, e.g. if w is 908714 and j is 2, the expression

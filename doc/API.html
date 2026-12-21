@@ -2440,7 +2440,7 @@ x.toBinary(1)                            // '0b1p+8'</pre>
       toDecimalPlaces<code class='inset'>.toDP([dp [, rm]]) <i>&rArr; Decimal</i></code>
     </h5>
     <p>
-      <code>dp</code>: <i>number</i>: integer, <code>0</code> to <code>1e+9</code> inclusive<br />
+      <code>dp</code>: <i>number</i>: integer, <code>-1e+9</code> to <code>1e+9</code> inclusive<br />
       <code>rm</code>: <i>number</i>: integer, <code>0</code> to <code>8</code> inclusive.
     </p>
     <p>
@@ -2449,6 +2449,11 @@ x.toBinary(1)                            // '0b1p+8'</pre>
     </p>
     <p>
       If <code>dp</code> is omitted, the return value will have the same value as this Decimal.
+    </p>
+    <p>
+      If <code>dp</code> is negative, the value is rounded to a multiple of
+      <code>10<sup>-dp</sup></code>, e.g. to the nearest hundred if <code>dp</code> is
+      <code>-2</code>.
     </p>
     <p>
       If <code>rm</code> is omitted, rounding mode <a href='#rounding'><code>rounding</code></a>
@@ -2463,7 +2468,9 @@ x.toDecimalPlaces(1, Decimal.ROUND_UP)    // '12.4'
 y = new Decimal(9876.54321)
 y.toDP(3)                           // '9876.543'
 y.toDP(1, 0)                        // '9876.6'
-y.toDP(1, Decimal.ROUND_DOWN)       // '9876.5'</pre>
+y.toDP(1, Decimal.ROUND_DOWN)       // '9876.5'
+y.toDP(-2)                          // '9900'
+y.toDP(-2, Decimal.ROUND_DOWN)      // '9800'</pre>
 
 
 
@@ -2511,7 +2518,7 @@ y.toExponential(3)                       // '4.560e+1'</pre>
       toFixed<code class='inset'>.toFixed([dp [, rm]]) <i>&rArr; string</i></code>
     </h5>
     <p>
-      <code>dp</code>: <i>number</i>: integer, <code>0</code> to <code>1e+9</code> inclusive<br />
+      <code>dp</code>: <i>number</i>: integer, <code>-1e+9</code> to <code>1e+9</code> inclusive<br />
       <code>rm</code>: <i>number</i>: integer, <code>0</code> to <code>8</code> inclusive
     </p>
     <p>
@@ -2521,6 +2528,11 @@ y.toExponential(3)                       // '4.560e+1'</pre>
     <p>
       If the value of this Decimal in normal notation has fewer than <code>dp</code> fraction
       digits, the return value will be appended with zeros accordingly.
+    </p>
+    <p>
+      If <code>dp</code> is negative, the value is rounded to a multiple of
+      <code>10<sup>-dp</sup></code>, e.g. to the nearest hundred if <code>dp</code> is
+      <code>-2</code>. The return value then has no fraction digits.
     </p>
     <p>
       Unlike <code>Number.prototype.toFixed</code>, which returns exponential notation if a number
@@ -2550,7 +2562,10 @@ x.toFixed(2)                      // '3.46'
 y.toFixed(2)                      // '3.46'
 y.toFixed(2, Decimal.ROUND_DOWN)  // '3.45'
 x.toFixed(5)                      // '3.45600'
-y.toFixed(5)                      // '3.45600'</pre>
+y.toFixed(5)                      // '3.45600'
+z = new Decimal(1250)
+z.toFixed(-2)                     // '1300'
+z.toFixed(-2, Decimal.ROUND_HALF_EVEN)  // '1200'</pre>
 
 
 
@@ -2558,7 +2573,7 @@ y.toFixed(5)                      // '3.45600'</pre>
       toFormat<code class='inset'>.toFormat([dp [, rm [, options]]]) <i>&rArr; string</i></code>
     </h5>
     <p>
-      <code>dp</code>: <i>number|number[]</i>: integer, <code>0</code> to <code>1e+9</code>
+      <code>dp</code>: <i>number|number[]</i>: integer, <code>-1e+9</code> to <code>1e+9</code>
       inclusive, or an array, <code>[min, max]</code>, of such integers<br />
       <code>rm</code>: <i>number</i>: integer, <code>0</code> to <code>8</code> inclusive<br />
       <code>options</code>: <i>object</i>: see <a href='#format'><code>format</code></a>
@@ -2578,6 +2593,15 @@ y.toFixed(5)                      // '3.45600'</pre>
       <code>max</code> decimal places, and zeros are appended only if it has fewer than
       <code>min</code>. Either can be omitted or <code>null</code>.
     </p>
+    <p>
+      If <code>dp</code> is negative, the value is rounded to a multiple of
+      <code>10<sup>-dp</sup></code>, e.g. to the nearest hundred if <code>dp</code> is
+      <code>-2</code>. The same applies to a negative <code>max</code>.
+    </p>
+    <p>
+      As a value never has fewer than zero decimal places, a negative <code>min</code> has the same
+      effect as <code>0</code>.
+    </p>
     <p>If <code>dp</code> is omitted, the return value will be unrounded.</p>
     <p>
       If <code>rm</code> is omitted, rounding mode <a href='#rounding'><code>rounding</code></a> is
@@ -2593,6 +2617,7 @@ x = new Decimal('1234567.891')
 x.toFormat()                             // '1,234,567.891'
 x.toFormat(2)                            // '1,234,567.89'
 x.toFormat(2, Decimal.ROUND_UP)          // '1,234,567.90'
+x.toFormat(-3)                           // '1,235,000'
 
 // At least 2, and at most 5, decimal places
 x.toFormat([2, 5])                       // '1,234,567.891'
