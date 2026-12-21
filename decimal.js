@@ -2524,9 +2524,10 @@
   /*
    *  addAll                   compareWithin, sum
    *  arccosine                P.acos, inverseTrig
-   *  arccotangent             arccosine, arcsine, arctangent
+   *  arccotangent             arccosine, arcsine, arctangent, arctangent2
    *  arcsine                  P.asin, inverseTrig
    *  arctangent               P.atan, inverseTrig
+   *  arctangent2              inverseTrig, atan2
    *  argumentList             hypot, max, min, sum
    *  digitsToString           P.logarithm, P.toBigInt, P.toFraction, P.toPower, exactLog2,
    *                           toStringExponential, toStringFixed, naturalExponential,
@@ -2558,11 +2559,11 @@
    *  getExtraDigits           trig
    *  getFormat                P.toFormat, config
    *  getLn10                  P.logarithm, naturalLogarithm
-   *  getPi                    tangent, toLessThanHalfPi, atan2
+   *  getPi                    arctangent2, tangent, toLessThanHalfPi
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal, root
    *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
    *  intPow                   P.toPower, exactLog2, parseNonDecimal, root
-   *  inverseTrig              P.acos, P.asin, P.atan
+   *  inverseTrig              P.acos, P.asin, P.atan, atan2
    *  isArray                  P.toFormat, argumentList, getFormat
    *  isOdd                    P.toPower, toLessThanHalfPi
    *  maxOrMin                 max, min
@@ -2573,7 +2574,7 @@
    *  parseDecimal             Decimal
    *  parseNonDecimal          Decimal
    *  root                     P.cubeRoot, P.rootn, P.squareRoot
-   *  setRange                 P.acosh, P.asinh, P.cosh, P.sinh, P.tanh, atan2, inverseTrig, trig
+   *  setRange                 P.acosh, P.asinh, P.cosh, P.sinh, P.tanh, inverseTrig, trig
    *  sin                      inverseTrig, tangent, trig
    *  tangent                  inverseTrig, trig
    *  taylorSeries             P.cosh, P.sinh, cos, sin
@@ -2606,9 +2607,9 @@
    * atan(t) = t - t^3/3 + t^5/5 - t^7/7 + ...    where t = 1 / cot(a)
    *
    * Error bound, for use by `inverseTrig`, where P is `Ctor.precision`:
-   * The relative error, including that of `c` and of the doubling in `arccosine`, is less than
-   * (3k + 7m + 75) * 10^(1-P), where k is the number of halvings and m is the number of terms.
-   * In units of 10^(1-P): c has an error of at most 3.5, and each halving adds at most 3. Neither a
+   * The relative error, including that of `c` and of the doubling in `arccosine` and `arctangent2`, is
+   * less than (3k + 7m + 75) * 10^(1-P), where k is the number of halvings and m is the number of terms.
+   * In units of 10^(1-P): c has an error of at most 5, and each halving adds at most 3. Neither a
    * halving nor the final arctangent magnifies a relative error.
    * Each term is calculated to the last digit of the sum, so it adds at most 7, but as the sum may lose
    * a digit at the first subtraction, the first term may add ten times that. The division, the
@@ -2643,18 +2644,50 @@
   }
 
 
-  // Return asin(x), where 0 < x < 1. For use by `inverseTrig`.
+  // Return asin(abs(x)), where 0 < abs(x) < 1. For use by `inverseTrig`.
   // cot(asin(x)) = sqrt(1 - x^2) / x
   function arcsine(Ctor, x) {
     var one = new Ctor(1);
-    return arccotangent(Ctor, one.minus(x).times(one.plus(x)).sqrt().div(x));
+    return arccotangent(Ctor, one.minus(x).times(one.plus(x)).sqrt().div(x.abs()));
   }
 
 
-  // Return atan(x), where x > 0. For use by `inverseTrig`.
+  // Return atan(abs(x)), where x is non-zero. For use by `inverseTrig`.
   // cot(atan(x)) = 1 / x
   function arctangent(Ctor, x) {
-    return arccotangent(Ctor, new Ctor(1).div(x));
+    return arccotangent(Ctor, new Ctor(1).div(x.abs()));
+  }
+
+
+  /*
+   * Return the angle a whose tangent is abs(y/x), or if x < 0, pi - a, where x and y are finite and
+   * non-zero. For use by `inverseTrig`.
+   *
+   * cot(a) = abs(x/y)
+   * cot((pi - a)/2) = tan(a/2) = 1 / (cot(a) + sqrt(cot(a)^2 + 1))
+   *
+   * If x < 0, subtract a from pi if the precision of pi is sufficient, as that is faster than
+   * calculating (pi - a)/2, which is at least pi/4. As pi - a > pi/2 > a, the relative error is then at
+   * most 3 units of 10^(1-P) more than that of a, where P is `Ctor.precision`, which with the smaller
+   * error of c is within the error bound in `arccotangent`. If abs(x/y) > 10^(P+1), a < 10^-(P+1) is
+   * negligible, and it is not calculated, as arccotangent(c) would not end if 1/c^2 underflowed.
+   *
+   * Otherwise, if abs(x/y) or its square overflows, the cotangent of (pi - a)/2 becomes zero, and if
+   * abs(x/y) underflows, cot(a) becomes zero, but the angle then differs by less than
+   * 10^-(EXP_LIMIT/2), far beyond any working precision. `atan2` does not use this if x > 0 and abs(x/y)
+   * is large enough to overflow.
+   */
+  function arctangent2(Ctor, x, y) {
+    var pr = Ctor.precision,
+      c = x.abs().div(y.abs());
+
+    if (x.s > 0) return arccotangent(Ctor, c);
+
+    if (pr <= PI_PRECISION) {
+      return !c.d || c.e > pr ? getPi(Ctor, pr, 1) : getPi(Ctor, pr, 1).minus(arccotangent(Ctor, c));
+    }
+
+    return arccotangent(Ctor, new Ctor(1).div(c.times(c).plus(1).sqrt().plus(c))).times(2);
   }
 
 
@@ -3546,9 +3579,10 @@
 
 
   /*
-   * Return a new Decimal whose value is the arccosine, arcsine or arctangent of `x`, as given by `fn`,
-   * correctly rounded to `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
-   * `x` is finite and non-zero, and abs(x) < 1 unless `fn` is `arctangent`.
+   * Return a new Decimal whose value is the arccosine, arcsine or arctangent of `x`, or if `fn` is
+   * `arctangent2` the value of atan2(y, x), as given by `fn`, correctly rounded to `Ctor.precision`
+   * significant digits using rounding mode `Ctor.rounding`.
+   * `x`, and `y` if given, are finite and non-zero, and abs(x) < 1 if `fn` is `arccosine` or `arcsine`.
    *
    * Calculate the result to pr + n significant digits plus guard digits, starting with n = 0, and check
    * the 5 digits from pr + n + 1, as `trig` does. See `trig` for why that is sufficient.
@@ -3558,10 +3592,11 @@
    * 100 * sd, and it is at least 1000. As k <= 50 and m < 1.31P + 2, that is true for any sd.
    *
    * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
-   * (Lindemann-Weierstrass), so they are never on a rounding boundary. The precision of pi is not
-   * relevant, as pi is not used.
+   * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
+   * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic. The precision of pi is not
+   * relevant, as pi is only used by `arctangent2` when its precision is sufficient.
    */
-  function inverseTrig(Ctor, x, fn) {
+  function inverseTrig(Ctor, x, fn, y) {
     var r, range, sd,
       n = 0,
       pr = Ctor.precision,
@@ -3569,7 +3604,7 @@
 
     // If x is tiny, asin(x) rounds as tan(x) does, as both are x plus less than abs(x)^3/2, and atan(x)
     // rounds as sin(x) does, as both are x less at most abs(x)^3/2. `trig` has the same condition.
-    if (fn !== arccosine && Math.max(pr + 1, x.sd()) <= -2 * x.e - 3) {
+    if ((fn === arcsine || fn === arctangent) && Math.max(pr + 1, x.sd()) <= -2 * x.e - 3) {
       return trig(Ctor, x, fn === arcsine ? tangent : sine);
     }
 
@@ -3580,22 +3615,22 @@
     for (;;) {
       sd = pr + n;
       Ctor.precision = sd + 8 + (sd + '').length;
-      r = fn(Ctor, fn === arccosine ? x : x.abs());
+      r = fn(Ctor, x, y);
 
       // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
       if (!checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
 
-      // Usually a few more digits are enough. If not, x is close to an argument that has a short result,
-      // and the run of zeros or nines is not usually longer than the number of digits of x.
-      n += n ? x.sd() + 10 : 10;
+      // Usually a few more digits are enough. If not, the argument is close to one that has a short
+      // result, and the run of zeros or nines is not usually longer than the number of digits of x and y.
+      n += n ? x.sd() + (y ? y.sd() : 0) + 10 : 10;
     }
 
     Ctor.precision = pr;
     Ctor.rounding = rm;
     setRange(Ctor, range);
 
-    // Set the sign before rounding. The arccosine is always positive.
-    if (fn !== arccosine) r.s = x.s;
+    // Set the sign before rounding. The arccosine is always positive, and atan2(y, x) has the sign of y.
+    if (fn !== arccosine) r.s = (y || x).s;
 
     return finalise(r, pr, rm, true);
   }
@@ -4859,10 +4894,8 @@
   function atan2(y, x) {
     y = new this(y);
     x = new this(x);
-    var range, pi, r,
-      pr = this.precision,
-      rm = this.rounding,
-      wpr = pr + 4;
+    var k, r,
+      pr = this.precision;
 
     // Either NaN
     if (!y.s || !x.s) {
@@ -4882,22 +4915,29 @@
 
     // Both non-zero and finite
     } else {
-      if (x.s < 0) {
+      k = pr + 1 + y.sd() + x.sd();
 
-        // This may throw so it must come before any change to the global state.
-        pi = getPi(this, wpr, 1);
-
-        this.precision = wpr;
-        this.rounding = 1;
+      // If x > 0 and y/x is tiny, atan(y/x) is nearer to zero than y/x by less than abs(y/x)^3/3, which
+      // is too little to reach a rounding boundary, so use y/x truncated to k digits and nudged towards
+      // zero. This is unlike `trig`, as y/x may have more than k digits.
+      // If k <= -2e - 2, where e = y.e - x.e is at least the exponent of y/x, both that difference and
+      // the nudge are less than u, a unit in the kth digit of y/x. Every rounding boundary is a multiple
+      // of u, as k > precision + 1, so only y/x truncated could be a boundary between the result and the
+      // nudged value. Then its digits after the (precision + 1)th would be a run of y.sd() + x.sd() zeros,
+      // which in long division is never followed by a non-zero digit, so y/x would be exact and the result
+      // and the nudged value both just nearer to zero than it.
+      // With `external` false nothing overflows or underflows before the result is rounded, and the
+      // product is exact. `precision` must still be k + 2 for 1 - 10^-(k+2) to be exact.
+      if (x.s > 0 && k <= -2 * (y.e - x.e) - 2) {
+        external = false;
+        this.precision = k + 2;
+        r = divide(y, x, k, 1).times(new this(1).minus('1e-' + (k + 2)));
+        this.precision = pr;
+        external = true;
+        r = finalise(r, pr, this.rounding, true);
+      } else {
+        r = inverseTrig(this, x, arctangent2, y);
       }
-
-      // y / x, and its arctangent if x > 0, may be beyond minE or maxE.
-      range = setRange(this);
-      r = divide(y, x, wpr, 1).atan();
-      setRange(this, range);
-      this.precision = pr;
-      this.rounding = rm;
-      r = x.s > 0 ? finalise(r) : y.s < 0 ? r.minus(pi) : r.plus(pi);
     }
 
     return r;

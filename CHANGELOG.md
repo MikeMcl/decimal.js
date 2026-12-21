@@ -58,6 +58,9 @@
 * `acos`, `asin` and `atan` are now always correctly rounded. The result is recalculated with more digits until the rounding is certain, using calculated error bounds.
 * `acos`, `asin` and `atan` are now faster, e.g. over twice as fast with a `precision` of `20`, and about 90 times as fast with a `precision` of `1000`.
 * `atan` no longer throws a precision limit error for a finite argument of `1e4500000000000000` or more, or `-1e4500000000000000` or less, when `precision` is greater than 1021.
+* `atan2` is now always correctly rounded. Previously `y/x` was rounded to a few more digits than `precision` before its arctangent was calculated, and the rounding of the result was not checked, e.g. with `precision` `3` and `ROUND_UP`, `atan2(2.010000000000007e-48, 5)` gave `4.02e-49` instead of `4.03e-49`.
+* `atan2` is now faster, e.g. about three times as fast with a `precision` of `20`, and about 90 times as fast with a `precision` of `1000`.
+* `atan2` no longer throws a precision limit error for finite non-zero arguments when `x` is negative and `precision` is greater than 1021.
 
 #### 10.6.0
 * 06/07/2025

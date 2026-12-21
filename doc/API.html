@@ -427,6 +427,10 @@ a.equals(b)                    // true</pre>
       result.
     </p>
     <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
+    <p>
       Domain: [<code>-Infinity, Infinity</code>]<br />
       Range: [<code>-pi, pi</code>]
     </p>
@@ -3114,11 +3118,12 @@ Decimal.set({ precision: 9 }).tan(991_digit_number)</pre>
     </p>
     <p>
       The results of the <code>inverseCosine</code>, <code>inverseSine</code> and
-      <code>inverseTangent</code> methods are also always correctly rounded. The formula above does
-      not apply to them, as they only use <code>PI</code> when the result is an exact multiple of
-      pi/4, e.g. <code>asin(1)</code>, <code>acos(0)</code> or <code>atan(Infinity)</code>. An error
-      is then thrown if the precision of <code>PI</code> is not sufficient, except for
-      <code>atan(1)</code> and <code>atan(-1)</code>, which are then calculated without it.
+      <code>inverseTangent</code> methods, and of <code>atan2</code>, are also always correctly
+      rounded. The formula above does not apply to them, as they only need <code>PI</code> when the
+      result is an exact multiple of pi/4, e.g. <code>asin(1)</code>, <code>acos(0)</code>,
+      <code>atan(Infinity)</code> or <code>atan2(0, -1)</code>. An error is then thrown if the
+      precision of <code>PI</code> is not sufficient, except for <code>atan(1)</code> and
+      <code>atan(-1)</code>, which are then calculated without it.
     </p>
     <p>
       If greater precision is required then the value of <code>PI</code> will need to be extended to
