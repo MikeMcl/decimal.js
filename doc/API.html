@@ -3119,22 +3119,33 @@ try {
       constant pi, which is defined as the string <code>PI</code> near the top of the source file.
     </p>
     <p>
-      It has a precision of <code>1025</code> digits, meaning that the trigonometric methods
-      can calculate up to just over <code>1000</code> digits, but the actual figure depends on the
-      precision of the argument passed to them. To calculate the actual figure use:
+      It has a precision of <code>1025</code> digits, meaning that the <code>cosine</code>,
+      <code>sine</code> and <code>tangent</code> methods can calculate up to just over
+      <code>1000</code> digits, but the actual figure depends on the
+      number of digits that the argument passed to them has before the decimal point when it is
+      written without an exponent, which is zero if the argument is less than one. To calculate the
+      actual figure use:
     </p>
-    <p><b>maximum_result_precision = 1000 - argument_precision</b></p>
-      For example, the following both work fine:
+    <p><b>maximum_result_precision = 1000 - argument_integer_digits</b></p>
+    <p>For example, the following both work fine:</p>
     <pre>
 Decimal.set({ precision: 991 }).tan(123456789)
-Decimal.set({ precision: 9 }).tan(991_digit_number)</pre>
+Decimal.set({ precision: 9 }).tan(991_digit_integer)</pre>
     <p>
-      as, for each, the result precision plus the argument precision, i.e. <code>991 + 9</code> and
-      <code>9 + 991</code>, is less than or equal to <code>1000</code>.
+      as, for each, the result precision plus the number of integer digits of the argument, i.e.
+      <code>991 + 9</code> and <code>9 + 991</code>, is less than or equal to <code>1000</code>.
+      The precision of the argument does not matter, so <code>1e500</code>, which has only one
+      significant digit but <code>501</code> integer digits, has a maximum result precision of
+      <code>499</code>.
     </p>
     <p>
-      An argument that is extremely close to a multiple of pi/2 may require up to twice its precision
-      to be subtracted.
+      The exception is an argument that is extremely close to a multiple of pi/2, as more digits of
+      pi are then needed to calculate its distance from that multiple. For example,
+      <code>122925461</code> differs from <code>78256779 * pi/2</code> by only about
+      <code>3e-9</code>, so, unlike <code>tan(123456789)</code> above,
+      <code>Decimal.set({ precision: 991 }).tan(122925461)</code> throws an error. For such an
+      argument, also subtract up to its precision, i.e. its number of significant digits, so up to
+      twice its number of digits for an integer.
     </p>
     <p>
       The results of the <code>cosine</code>, <code>sine</code> and <code>tangent</code> methods are
@@ -3162,6 +3173,16 @@ Decimal.set({ precision: 9 }).tan(991_digit_number)</pre>
     <p>To get the value of pi:</p>
     <pre>
 pi = Decimal.acos(-1)</pre>
+    <p>
+      As <code>atan(1)</code> is calculated without <code>PI</code> when the precision of
+      <code>PI</code> is not sufficient, pi can also be calculated to a greater precision, although
+      much more slowly. The result of <code>atan(1)</code> is rounded, and multiplying it by
+      <code>4</code> can round it again, so calculate it to a few more digits than required and then
+      round it:
+    </p>
+    <pre>
+Decimal.set({ precision: 2005 })
+pi = Decimal.atan(1).times(4).toSD(2000)</pre>
 
 
 
