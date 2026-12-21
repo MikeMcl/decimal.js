@@ -1,0 +1,27 @@
+# Closes pull requests opened by anyone but the repository owner. See CONTRIBUTING.md.
+# The pull request's code is never checked out or run.
+
+name: Close pull requests
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  close:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMENT: |
+            Thank you for this, but decimal.js doesn't accept pull requests, so I've closed it automatically.
+
+            Please [open an issue](https://github.com/${{ github.repository }}/issues/new) instead. You're welcome to describe a fix or include a diff in it. If I make a change, I'll write it myself and credit the issue. [CONTRIBUTING.md](https://github.com/${{ github.repository }}/blob/${{ github.event.repository.default_branch }}/CONTRIBUTING.md) explains why.
+        run: gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --comment "$COMMENT"

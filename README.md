@@ -261,6 +261,10 @@ terser decimal.mjs --source-map url=decimal.min.mjs.map -c -m --toplevel -o deci
 import Decimal from './decimal.min.mjs';
 ```
 
+## Contributing
+
+Pull requests are not accepted. Please [open an issue](https://github.com/MikeMcl/decimal.js/issues/new) instead. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 [The MIT Licence](LICENCE.md)
