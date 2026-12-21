@@ -1110,4 +1110,11 @@ T('atan', function () {
   T.assertEqual('1.5707963267948966192', Decimal.clone({ defaults: true }).atan('1e4500000000000001').valueOf());
   T.assertEqual('-1.5707963267948966192', Decimal.clone({ defaults: true }).atan('-1e8999999999999999').valueOf());
   T.assertEqual('1e-8999999999999999', Decimal.clone({ defaults: true }).atan('1e-8999999999999999').valueOf());
+
+  // A tiny argument nudged towards zero must not underflow before it is rounded.
+  t('1e-9000000000000000', 5, 0, '1e-9000000000000000');
+  t('1e-9000000000000000', 5, 4, '1e-9000000000000000');
+  t('1e-9000000000000000', 5, 1, '0');
+  t('-1e-9000000000000000', 5, 3, '-1e-9000000000000000');
+  t('-1e-9000000000000000', 5, 2, '-0');
 });

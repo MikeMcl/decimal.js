@@ -4644,6 +4644,8 @@ function trig(Ctor, x, fn) {
   // x is a multiple of 10^(e+1-k), and every rounding boundary is a multiple of 5 * 10^(e-k), as
   // k > pr. If k <= -2e - 3, then the difference is less than abs(x)^3/2 < 10^(e-k)/2 for sin and
   // tan, or x^2/2 < 10^(-pr-2) for cos, and a nudge of 10^-(k+2) relative is less than 10^(e-k-1).
+  // The nudged x is exact, and with `external` false it does not underflow before it is rounded,
+  // e.g. if x is 1e-9e15.
   k = fn === cosine ? pr + 1 : Math.max(pr + 1, x.sd());
 
   // Nothing below may throw until these and Ctor.precision are restored.
@@ -4654,7 +4656,11 @@ function trig(Ctor, x, fn) {
   if (k <= -2 * e - 3) {
     Ctor.precision = k + 5;
     r = new Ctor(1)[fn === tangent ? 'plus' : 'minus']('1e-' + (k + 2));
-    if (fn !== cosine) r = x.abs().times(r);
+    if (fn !== cosine) {
+      external = false;
+      r = x.abs().times(r);
+      external = true;
+    }
     quadrant = x.s < 0 ? 4 : 1;
   } else {
     for (;;) {

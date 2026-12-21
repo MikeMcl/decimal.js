@@ -189,4 +189,11 @@ T('sin', function () {
 
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('-0', Decimal.clone({ defaults: true, maxE: 2, minE: -1, precision: 2, rounding: 0 }).sin('-56.6').valueOf());
+
+  // A tiny argument nudged towards zero must not underflow before it is rounded.
+  t('1e-9000000000000000', 5, 0, '1e-9000000000000000');
+  t('1e-9000000000000000', 5, 4, '1e-9000000000000000');
+  t('1e-9000000000000000', 5, 1, '0');
+  t('-1e-9000000000000000', 5, 3, '-1e-9000000000000000');
+  t('-1e-9000000000000000', 5, 2, '-0');
 });

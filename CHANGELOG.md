@@ -61,6 +61,7 @@
 * `atan2` is now always correctly rounded. Previously `y/x` was rounded to a few more digits than `precision` before its arctangent was calculated, and the rounding of the result was not checked, e.g. with `precision` `3` and `ROUND_UP`, `atan2(2.010000000000007e-48, 5)` gave `4.02e-49` instead of `4.03e-49`.
 * `atan2` is now faster, e.g. about three times as fast with a `precision` of `20`, and about 90 times as fast with a `precision` of `1000`.
 * `atan2` no longer throws a precision limit error for finite non-zero arguments when `x` is negative and `precision` is greater than 1021.
+* Fix `sin` and `atan` of `1e-9000000000000000` returning `0` instead of `1e-9000000000000000`, unless rounding towards zero, and returning a value such as `0.0001` if rounding away from zero. The same applied to `-1e-9000000000000000`. The result just below the argument underflowed to zero before it was rounded.
 
 #### 10.6.0
 * 06/07/2025
