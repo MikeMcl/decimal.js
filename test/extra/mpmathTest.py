@@ -9,10 +9,11 @@ See README.md in this directory for what is required.
     python3 mpmathTest.py ln -p 20 -r 4 --file ../../decimal.mjs
     python3 mpmathTest.py --help
 
-Half of the arguments are random and, except for pow, half are chosen so that the result is at or very close
-to a value with few digits, as that is where incorrect rounding is most likely.
+Half of the arguments are random and half are chosen so that the result is at or very close to a value with few
+digits, as that is where incorrect rounding is most likely. For pow and log, some of the latter give an exact result.
 """
 import argparse
+from fractions import Fraction
 import json
 import os
 import random
@@ -47,6 +48,8 @@ FUNCTIONS = {
     'cbrt':  (-99, 99, False, 'cube'),
     'atan2': (-30, 30, True, None),
     'pow':   (-5, 5, False, None),
+    # log(x, base).
+    'log':   (-99, 99, False, None),
 }
 
 # The number of tests for which Node.js is started each time.
@@ -111,6 +114,7 @@ def worker(options, directory):
         'square': lambda x: x * x,
         'cube': lambda x: x * x * x,
         'pow': mp.power,
+        'log': mp.log,
     }
     get = lambda name: mp_functions.get(name) or getattr(mp, name)
 
@@ -127,10 +131,30 @@ def worker(options, directory):
         digits = str(rnd.randrange(1, 10 ** rnd.randint(1, max_digits)))
         return text(signed and rnd.random() < 0.5, digits, rnd.randint(least, greatest))
 
+    def exact_text(value):
+        """Return the Fraction `value`, whose denominator has no prime factors but 2 and 5, as text."""
+        k = 0
+        while (value * 10 ** k).denominator != 1:
+            k += 1
+        digits = str(abs(value.numerator * 10 ** k // value.denominator))
+        return text(value < 0, digits, len(digits) - 1 - k)
+
     def random_args(fn):
         least, greatest, signed, _ = FUNCTIONS[fn]
         if fn == 'pow':
-            return random_value(least, greatest, False, 10), str(rnd.randint(-500, 500) / 10)
+            x = random_value(least, greatest, False, 10)
+            if rnd.random() < 0.75 or mp.mpf(x) == 1:
+                return x, str(rnd.randint(-500, 500) / 10)
+            # A result whose exponent has up to 16 digits.
+            with mp.workdps(30):
+                y = mp.mpf(10) ** (rnd.random() * 15.9) / mp.log10(mp.mpf(x))
+                y = text(*digits_of(y if rnd.random() < 0.5 else -y, rnd.randint(1, 20)))
+            return x, y
+        if fn == 'log':
+            while True:
+                base = random_value(-3, 3, False, rnd.randint(1, 20))
+                if mp.mpf(base) != 1:
+                    return random_value(least, greatest, False), base
         if fn == 'atan2':
             return random_value(least, greatest, True), random_value(least, greatest, True)
         # Use a small range of exponents for half of the values, as otherwise most are extreme.
@@ -147,6 +171,10 @@ def worker(options, directory):
             # A tiny quotient with a run of zeros in its digits, unless it is recurring.
             digits = '%d%s%d' % (rnd.randint(1, 999), '0' * rnd.randint(0, 60), rnd.randint(1, 9))
             return text(rnd.random() < 0.5, digits, rnd.randint(-60, -5)), rnd.choice('12357')
+        if fn == 'pow':
+            return hard_pow_args(pr)
+        if fn == 'log':
+            return hard_log_args(pr)
         if not inverse:
             return random_args(fn)
         while True:
@@ -166,6 +194,59 @@ def worker(options, directory):
             if signed and fn not in ('acos', 'exp') and rnd.random() < 0.5:
                 negative = not negative
             return text(negative, digits, e), ''
+
+    def exact_power():
+        """Return s, p and q such that s^q and p/q are terminating decimals."""
+        s = Fraction(rnd.choice(['2', '3', '5', '7', '11', '12', '1.5', '0.5', '2.5', '0.2', '1.1', '0.03', '13.7']))
+        q = rnd.choice([1, 2, 4, 5, 8, 10, 16, 20, 25, 50])
+        p = rnd.choice([-1, 1]) * rnd.randint(1, 60)
+        return s, p, q
+
+    def hard_pow_args(pr):
+        """Return x and y, where x^y is exact, or is very close to a value with at most pr + 1 digits."""
+        if rnd.random() < 0.25:
+            s, p, q = exact_power()
+            return exact_text(s ** q), exact_text(Fraction(p, q))
+        u = rnd.random()
+        if u < 0.4:
+            y = str(rnd.randint(-500, 500) / 10 or 1)
+        elif u < 0.7:
+            y = str(rnd.choice([-1, 1]) * rnd.randrange(1, 10 ** rnd.randint(1, 6)))
+        else:
+            # An integer y too large for the integer path, or a large y with a fraction part.
+            y = rnd.randrange(2 ** 53, 2 ** 60) if u < 0.9 else rnd.randrange(1, 10 ** 20) / 10 ** rnd.randint(1, 10)
+            y = text(*digits_of(mp.mpf(y) * rnd.choice([-1, 1]), 30)) if u >= 0.9 else str(y * rnd.choice([-1, 1]))
+        target = str(rnd.randrange(1, 10 ** rnd.randint(1, pr + 1)))
+        if rnd.random() < 0.5:
+            target += '5'
+        target = text(False, target, rnd.randint(-20, 20))
+        with mp.workdps(pr + 100):
+            x = mp.power(mp.mpf(target), 1 / mp.mpf(y))
+            negative, digits, e = digits_of(x, rnd.randint(pr + 10, pr + 50))
+        # A negative x with an odd integer y.
+        negative = 'e' not in y and '.' not in y and int(y) % 2 == 1 and rnd.random() < 0.5
+        return text(negative, digits, e), y
+
+    def hard_log_args(pr):
+        """Return x and base, where log(x, base) is exact, or very close to a value with at most pr + 1 digits."""
+        if rnd.random() < 0.25:
+            s, p, q = exact_power()
+            # s^p must be a terminating decimal.
+            n = s.numerator
+            while n % 2 == 0 or n % 5 == 0:
+                n //= 2 if n % 2 == 0 else 5
+            return exact_text(s ** (p if n == 1 else abs(p))), exact_text(s ** q)
+        while True:
+            base = random_value(-3, 3, False, rnd.randint(1, 20))
+            if mp.mpf(base) != 1:
+                break
+        t = text(rnd.random() < 0.5, str(rnd.randrange(1, 10 ** rnd.randint(1, pr + 1))), rnd.randint(-5, 2))
+        with mp.workdps(pr + 100):
+            x = mp.power(mp.mpf(base), mp.mpf(t))
+            if not x or abs(mp.log10(x)) > 1e6:
+                return hard_log_args(pr)
+            negative, digits, e = digits_of(x, rnd.randint(pr + 10, pr + 50))
+        return text(False, digits, e), base
 
     def rounded(negative, digits, e, pr, rm, inexact):
         """Return the value rounded to pr digits. The digits are truncated if it is inexact."""

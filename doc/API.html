@@ -570,6 +570,10 @@ a.equals(b)                    // true</pre>
       rounding mode <a href='#rounding'><code>rounding</code></a>.
     </p>
     <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
+    <p>
       If there are no arguments, <code>0</code> is returned.
     </p>
     <pre>a = Decimal.hypot(x, y)
@@ -627,6 +631,10 @@ a.equals(b)                    // true</pre>
       rounded to <a href='#precision'><code>precision</code></a> significant digits using rounding
       mode <a href='#rounding'><code>rounding</code></a>.
     </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
     <pre>r = Decimal.log2(x)</pre>
 
 
@@ -637,6 +645,10 @@ a.equals(b)                    // true</pre>
       Returns a new Decimal whose value is the base <code>10</code> logarithm of <code>x</code>,
       rounded to <a href='#precision'><code>precision</code></a> significant digits using rounding
       mode <a href='#rounding'><code>rounding</code></a>.
+    </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
     </p>
     <pre>r = Decimal.log10(x)</pre>
 
@@ -1033,11 +1045,26 @@ Decimal.precision = 0
       <a href='#ceil'><code>ceil</code></a>,
       <a href='#clamp'><code>clampedTo</code></a>,
       <a href='#floor'><code>floor</code></a>,
+      <a href='#Dmax'><code>max</code></a>,
+      <a href='#Dmin'><code>min</code></a>,
       <a href='#neg'><code>negated</code></a>,
+      <a href='#Drandom'><code>random</code></a>,
       <a href='#round'><code>round</code></a>,
       <a href='#toDP'><code>toDecimalPlaces</code></a>,
       <a href='#toNearest'><code>toNearest</code></a> and
       <a href='#trunc'><code>truncated</code></a>.
+    </p>
+    <p>
+      Only functions that calculate the digits of their return value round it to
+      <code>precision</code>. The functions above do not: they change only the sign, return one of
+      their arguments or a bound, round to an integer or to the decimal places or multiple given as
+      an argument, or, in the case of <code>random</code>, generate a given number of decimal
+      places.
+    </p>
+    <p>
+      The return value of every function that rounds to <code>precision</code> will be correctly
+      rounded, i.e. rounded as if the result was first calculated to an infinite number of correct
+      digits before rounding.
     </p>
     <p>
       The <a href='#decimal'><code>Decimal</code></a> constructor does not round decimal string,
@@ -1544,6 +1571,10 @@ a.map((n) =&gt; x.eq(n, 0.01))    // [ true, true, false ]</pre>
     <p>
       Domain: [<code>-Infinity, Infinity</code>]<br />
       Range: [<code>-1, 1</code>]
+    </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
     </p>
     <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
@@ -2075,16 +2106,15 @@ x.logarithm()                            // '3'
 y = new Decimal(256)
 y.log(2)                                 // '8'</pre>
     <p>
-      The return value will <i>almost always</i> be correctly rounded, i.e. rounded as if the result
-      was first calculated to an infinite number of correct digits before rounding. If a result is
-      incorrectly rounded the maximum error will be <code>1</code> <i>ulp</i> (unit in the last
-      place).
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
     </p>
-    <p>Logarithms to base <code>2</code> or <code>10</code> will always be correctly rounded.</p>
     <p>
-      See <a href='#pow'><code>toPower</code></a> for the circumstances in which this method may
-      return an incorrectly rounded result, and see <a href='#ln'><code>naturalLogarithm</code></a>
-      for the precision limit.
+      Like <a href='#ln'><code>naturalLogarithm</code></a>, this method is dependent on the
+      <code>LN10</code> constant, so it can calculate up to just over <code>1000</code> digits. If
+      the precision of <code>LN10</code> is not sufficient for the correct rounding to be
+      determined, an error is thrown. Near that limit, this can happen for a result that is
+      extremely close to a rounding boundary, as more digits are then needed.
     </p>
     <p>The performance of this method degrades exponentially with increasing digits.</p>
 
@@ -2301,6 +2331,10 @@ x                                        // '1234.5'</pre>
       Domain: [<code>-Infinity, Infinity</code>]<br />
       Range: [<code>-1, 1</code>]
     </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
     <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
 x = new Decimal(0.5)
@@ -2345,6 +2379,10 @@ y.sqrt().eq(y.pow(0.5))                  // true</pre>
     <p>
       Domain: [<code>-Infinity, Infinity</code>]<br />
       Range: [<code>-Infinity, Infinity</code>]
+    </p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
     </p>
     <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
@@ -2837,47 +2875,21 @@ new Decimal(3).pow(-2)         // '0.11111111111111111111'
 
 new Decimal(1217652.23).pow('98765.489305603941')
 // '4.8227010515242461181e+601039'</pre>
-    <p><i>Is the pow function guaranteed to be correctly rounded?</i></p>
     <p>
-      The return value will <i>almost always</i> be correctly rounded, i.e. rounded as if the result
-      was first calculated to an infinite number of correct digits before rounding. If a result is
-      incorrectly rounded the maximum error will be <code>1</code> <i>ulp</i> (unit in the last
-      place).
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
     </p>
     <p>For non-integer and larger exponents this method uses the formula</p>
     <blockquote><code>x<sup>y</sup> = exp(y*ln(x))</code></blockquote>
     <p>
-      As the mathematical return values of the <a href='#exp'><code>exp</code></a> and
-      <a href='#ln'><code>ln</code></a> functions are both non-terminating (excluding arguments of
-      <code>0</code> or <code>1</code>), the values of the Decimals returned by the functions as
-      implemented by this library will necessarily be rounded approximations, which means that there
-      can be no guarantee of correct rounding when they are combined in the above formula.
+      so, like <a href='#ln'><code>naturalLogarithm</code></a>, it is dependent on the
+      <code>LN10</code> constant. For these exponents, it can calculate up to just over
+      <code>1000</code> digits, less the number of digits of the integer part of
+      <code>y*ln(x)</code>, which is at most one more than the number of digits of the exponent of
+      the result. If the precision of <code>LN10</code> is not sufficient for the correct rounding to
+      be determined, an error is thrown. Near that limit, this can happen for a result that is
+      extremely close to a rounding boundary, as more digits are then needed.
     </p>
-    <p>
-      The return value may, depending on the rounding mode, be incorrectly rounded only if the first
-      <code>15</code> rounding digits are <code>15</code> zeros (and there are non-zero digits
-      following at some point), or <code>15</code> nines, or a <code>5</code> followed by
-      <code>14</code> zeros, or a <code>4</code> followed by <code>14</code> nines.
-    </p>
-    <p>
-      Therefore, assuming the first <code>15</code> rounding digits are each equally likely to be
-      any digit, <code>0-9</code>, the probability of an incorrectly rounded result is less than
-      <code>1</code> in <code>250,000,000,000,000</code>.
-    </p>
-    <p>
-      An example of incorrect rounding:
-    </p>
-    <pre>
-Decimal.set({ precision: 20, rounding: 1 })
-new Decimal(28).pow('6.166675020000903537297764507632802193308677149')
-// 839756321.64088511</pre>
-    <p>As the exact mathematical result begins</p>
-    <pre>839756321.6408851099999999999999999999999999998969466049426031167...</pre>
-    <p>
-      and the rounding mode is set to <code><a href='#modes'>ROUND_DOWN</a></code>, the correct
-      return value should be
-    </p>
-    <pre>839756321.64088510999</pre>
 
 
 

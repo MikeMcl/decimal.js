@@ -1,6 +1,7 @@
 if (typeof T === 'undefined') require('../setup');
 
 T('log', function () {
+  var x, y;
 
   function t(n, base, expected, sd, rm) {
     Decimal.precision = sd;
@@ -17,11 +18,69 @@ T('log', function () {
     maxE: 9e15
   });
 
-  /*
-   Example of a log that will fail.
-   It results in 2.6 due to having 15 or more zeros from the first rounding digit.
-   t('4503599627370502', '1048576', '2.7', 2, 2);  // 2.60000000000000009610279511444746656225...
-   */
+  // The configuration must be unchanged after the precision limit is exceeded, in the first
+  // calculation or when the result is recalculated. x is close to 10^1.5, so log[10](x) and
+  // log[100](x) are close to 1.5 and 0.75 and need recalculating.
+  Decimal.config({ precision: 1045, rounding: 2, minE: -500, maxE: 500 });
+  x = new Decimal(1000).sqrt();
+  Decimal.precision = 1013;
+  T.assertException(function () { x.log(); }, 'log[10](sqrt(1000)) with precision 1013');
+  T.assertEqual('1013, 2, -500, 500',
+    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
+  T.assertException(function () { x.log(100); }, 'log[100](sqrt(1000)) with precision 1013');
+  T.assertEqual('1013, 2, -500, 500',
+    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
+  Decimal.precision = 1014;
+  T.assertException(function () { new Decimal(3).log(7); }, 'log[7](3) with precision 1014');
+  T.assertEqual('1014, 2, -500, 500',
+    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
+  Decimal.precision = 10;
+  T.assertEqual('0.3333333334', new Decimal(1).div(3).valueOf());
+  Decimal.config({ rounding: 4, minE: -9e15, maxE: 9e15 });
+
+  // The exact result is 2.60000000000000009610279511444746656225...
+  t('4503599627370502', '1048576', '2.7', 2, 2);
+  t('4503599627370502', '1048576', '2.6', 2, 1);
+
+  // Exact results.
+  t('8', '4', '1.5', 20, 4);
+  t('1000', '100', '1.5', 20, 4);
+  t('0.125', '0.25', '1.5', 20, 4);
+  t('2', '1024', '0.1', 20, 4);
+  t('8', '0.25', '-1.5', 20, 2);
+  t('8', '0.25', '-1.5', 20, 3);
+  t('8', '0.25', '-2', 1, 0);
+  t('8', '0.25', '-1', 1, 1);
+  t('8', '0.25', '-1', 1, 2);
+  t('8', '0.25', '-2', 1, 3);
+  t('8', '0.25', '-2', 1, 4);
+  t('8', '0.25', '-1', 1, 5);
+  t('8', '0.25', '-2', 1, 6);
+  t('3.0517578125', '1.5625', '2.5', 20, 4);
+  t('3.0517578125', '1.5625', '2', 1, 6);
+  t('1e-1000', '10', '-1000', 20, 4);
+  t('1e-1000', '1e-10', '100', 20, 4);
+  t('1.000000001', '1.000000002000000001', '0.5', 20, 4);
+
+  // An exact result whose calculation does not need LN10, but whose detection as exact needs the
+  // square root of a 2029-digit integer, which must not depend on LN10 either.
+  Decimal.precision = 2100;
+  x = new Decimal('1e1014').plus(1).div('1e1014');
+  y = x.pow(2);
+  t(x, y, '0.5', 1020, 1);
+  t(x, y, '0.5', 1020, 2);
+  t(x, y, '0.5', 1020, 4);
+
+  // Rational results that do not terminate.
+  t('32', '8', '1.6666666666666666667', 20, 4);
+  t('32', '8', '1.6666666666666666666', 20, 1);
+  t('3', '27', '0.33333333333333333333', 20, 4);
+  t('3', '27', '0.33333333333333333334', 20, 0);
+
+  // Results near a rounding boundary.
+  t('3.622287472545659454732872499327516252457718448715235048991290281955211098444788e+89', '88', '46.057999999999999999999999999999999999999999999999', 50, 3);
+  t('5.33773041581473413826237092902151557839158818493877182184127280479389156812e-16', '0.00150300546998', '5.410000000000000000000001', 25, 0);
+  t('1.402458692998972917287779989175929459467304482076062413889439698481014222604406176500906232023e+404', '0.34', '-862.60128899081207970537591238037888065609999999999999', 53, 2);
 
   t('0', '10', '-Infinity', 40, 4);
   t('-0', '10', '-Infinity', 40, 4);

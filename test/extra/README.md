@@ -17,12 +17,15 @@ node test/extra/powSqrt
 ### mpmathTest.py
 
 Compares the results of the trigonometric, hyperbolic, exponential, logarithmic and root functions, and
-of `atan2` and `pow`, with those of the Python library mpmath. It is intended for large numbers of
-tests: with the default of four processes it can run tens of thousands a second.
+of `atan2`, `pow` and `log` (with a random base), with those of the Python library mpmath. It is
+intended for large numbers of tests: with the default of four processes it can run tens of thousands a
+second.
 
 Each test has a random precision, up to 60, and a random rounding mode. Half of the arguments are random
-and, except for `pow`, half are chosen so that the result is at or very close to a value with few digits,
-as that is where incorrect rounding is most likely. It also checks that the settings are not changed.
+and half are chosen so that the result is at or very close to a value with few digits, as that is where
+incorrect rounding is most likely. For `pow` and `log`, some of the latter give an exact result, and a
+quarter of the random `pow` arguments give a result whose exponent has up to 16 digits. It also checks
+that the settings are not changed.
 
 Requires Node.js, and Python 3 with mpmath (`pip install mpmath`).
 
