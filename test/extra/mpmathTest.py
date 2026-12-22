@@ -32,8 +32,9 @@ FUNCTIONS = {
     'asin':  (-99, -1, True, 'sin'),
     'acos':  (-99, -1, True, 'cos'),
     'atan':  (-99, 99, True, 'tan'),
-    'sinh':  (-99, 2, True, 'asinh'),
-    'cosh':  (-99, 2, True, 'acosh'),
+    'sinh':  (-99, 15, True, 'asinh'),
+    'cosh':  (-99, 15, True, 'acosh'),
+    # For x >= 1000, tanh(x) has more nines than the limit in expected(), which would then give 1.
     'tanh':  (-99, 2, True, 'atanh'),
     'asinh': (-99, 99, True, 'sinh'),
     'acosh': (0, 99, False, 'cosh'),

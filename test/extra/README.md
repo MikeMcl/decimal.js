@@ -37,5 +37,3 @@ python3 test/extra/mpmathTest.py --help
 ```
 
 The seed is shown at the start of each run. To repeat a run, use `--seed` with the same options.
-
-Failures are expected for `asinh`, `atan2`, `atanh` and `tanh`, as they are not always correctly rounded.
