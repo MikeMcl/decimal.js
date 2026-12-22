@@ -468,13 +468,12 @@ P.greaterThanOrEqualTo = P.gte = function (y, tolerance) {
 
 
 /*
- * Return a new Decimal whose value is the hyperbolic cosine of the value in radians of this
- * Decimal.
+ * Return a new Decimal whose value is the hyperbolic cosine of the value of this Decimal.
  *
  * Domain: [-Infinity, Infinity]
  * Range: [1, Infinity]
  *
- * cosh(x) = 1 + x^2/2! + x^4/4! + x^6/6! + ...
+ * cosh(x) = 1 + 2*sinh^2(x/2)
  *
  * cosh(0)         = 1
  * cosh(-0)        = 1
@@ -482,69 +481,37 @@ P.greaterThanOrEqualTo = P.gte = function (y, tolerance) {
  * cosh(-Infinity) = Infinity
  * cosh(NaN)       = NaN
  *
- *  x        time taken (ms)   result
- * 1000      9                 9.8503555700852349694e+433
- * 10000     25                4.4034091128314607936e+4342
- * 100000    171               1.4033316802130615897e+43429
- * 1000000   3817              1.5166076984010437725e+434294
- * 10000000  abandoned after 2 minute wait
- *
- * TODO? Compare performance of cosh(x) = 0.5 * (exp(x) + exp(-x))
- *
  */
 P.hyperbolicCosine = P.cosh = function () {
-  var k, range, n, pr, rm, len,
+  var r,
     x = this,
     Ctor = x.constructor,
-    one = new Ctor(1);
+    pr = Ctor.precision;
 
   if (!x.isFinite()) return new Ctor(x.s ? 1 / 0 : NaN);
-  if (x.isZero()) return one;
+  if (x.isZero()) return new Ctor(1);
 
-  // If abs(x) > (maxE + 2) * ln(10), then cosh(x) > e^abs(x) / 2 > 10^(maxE + 1), so it
-  // overflows.
-  if (x.abs().gt((Ctor.maxE + 2) * Math.LN10)) return new Ctor(1 / 0);
+  // If abs(x) > (maxE + 4) * ln(10), then cosh(x) > e^abs(x) / 2 > 10^(maxE + 1), so it
+  // overflows. See `P.sinh`.
+  if (x.abs().gt((Ctor.maxE + 4) * Math.LN10)) return new Ctor(1 / 0);
 
-  pr = Ctor.precision;
-  rm = Ctor.rounding;
-  Ctor.precision = pr + Math.max(x.e, x.sd()) + 4;
-  Ctor.rounding = 1;
-  range = setRange(Ctor);
-  len = x.d.length;
-
-  // Argument reduction: cos(4x) = 1 - 8cos^2(x) + 8cos^4(x) + 1
-  // i.e. cos(x) = 1 - cos^2(x/4)(8 - 8cos^2(x/4))
-
-  // Estimate the optimum number of times to use the argument reduction.
-  // TODO? Estimation reused from cosine() and may not be optimal here.
-  if (len < 32) {
-    k = Math.ceil(len / 3);
-    n = (1 / tinyPow(4, k)).toString();
-  } else {
-    k = 16;
-    n = '2.3283064365386962890625e-10';
+  // If x is tiny, cosh(x) - 1 < x^2 is too small to reach a rounding boundary, so use 1 nudged up.
+  // As in `trig`, if pr + 1 <= -2 * x.e - 3, then x^2 < 10^-(pr+2), and both cosh(x) and the nudged 1
+  // are between 1 and 1 + 5 * 10^-pr, the lowest rounding boundary above it. The nudged 1 is exact,
+  // and with `external` false it does not underflow before it is rounded.
+  if (pr + 1 <= -2 * x.e - 3) {
+    external = false;
+    r = new Ctor(1).plus('1e-' + (pr + 2));
+    external = true;
+    return finalise(r, pr, Ctor.rounding, true);
   }
 
-  x = taylorSeries(Ctor, 1, x.times(n), new Ctor(1), true);
-
-  // Reverse argument reduction
-  var cosh2_x,
-    i = k,
-    d8 = new Ctor(8);
-  for (; i--;) {
-    cosh2_x = x.times(x);
-    x = one.minus(cosh2_x.times(d8.minus(cosh2_x.times(d8))));
-  }
-
-  setRange(Ctor, range);
-
-  return finalise(x, Ctor.precision = pr, Ctor.rounding = rm, true);
+  return correctlyRound(Ctor, x, hyperbolicCosine, 1);
 };
 
 
 /*
- * Return a new Decimal whose value is the hyperbolic sine of the value in radians of this
- * Decimal.
+ * Return a new Decimal whose value is the hyperbolic sine of the value of this Decimal.
  *
  * Domain: [-Infinity, Infinity]
  * Range: [-Infinity, Infinity]
@@ -557,85 +524,34 @@ P.hyperbolicCosine = P.cosh = function () {
  * sinh(-Infinity) = -Infinity
  * sinh(NaN)       = NaN
  *
- * x        time taken (ms)
- * 10       2 ms
- * 100      5 ms
- * 1000     14 ms
- * 10000    82 ms
- * 100000   886 ms            1.4033316802130615897e+43429
- * 200000   2613 ms
- * 300000   5407 ms
- * 400000   8824 ms
- * 500000   13026 ms          8.7080643612718084129e+217146
- * 1000000  48543 ms
- *
- * TODO? Compare performance of sinh(x) = 0.5 * (exp(x) - exp(-x))
- *
  */
 P.hyperbolicSine = P.sinh = function () {
-  var k, range, pr, rm, len,
-    x = this,
+  var x = this,
     Ctor = x.constructor;
 
   if (!x.isFinite() || x.isZero()) return new Ctor(x);
 
-  // If abs(x) > (maxE + 2) * ln(10), then abs(sinh(x)) > e^abs(x) / 2.01 > 10^(maxE + 1), so it
-  // overflows.
-  if (x.abs().gt((Ctor.maxE + 2) * Math.LN10)) return new Ctor(x.s / 0);
+  // If abs(x) > (maxE + 4) * ln(10), then abs(sinh(x)) > e^abs(x) / 2.01 > 10^(maxE + 1), so it
+  // overflows. As a double, converted to a Decimal by `gt`, (maxE + 4) * ln(10) differs from its
+  // exact value by less than 6, so the margin of more than 2 * ln(10) is needed. `cosh` and
+  // `hyperbolicSine` rely on this bound.
+  if (x.abs().gt((Ctor.maxE + 4) * Math.LN10)) return new Ctor(x.s / 0);
 
-  pr = Ctor.precision;
-  rm = Ctor.rounding;
-  Ctor.precision = pr + Math.max(x.e, x.sd()) + 4;
-  Ctor.rounding = 1;
-  range = setRange(Ctor);
-  len = x.d.length;
+  // If x is tiny, sinh(x) rounds as tan(x) does, as both are further from zero than x by less than
+  // abs(x)^3/2. `trig` has the same condition.
+  if (Math.max(Ctor.precision + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, tangent);
 
-  if (len < 3) {
-    x = taylorSeries(Ctor, 2, x, x, true);
-  } else {
-
-    // Alternative argument reduction: sinh(3x) = sinh(x)(3 + 4sinh^2(x))
-    // i.e. sinh(x) = sinh(x/3)(3 + 4sinh^2(x/3))
-    // 3 multiplications and 1 addition
-
-    // Argument reduction: sinh(5x) = sinh(x)(5 + sinh^2(x)(20 + 16sinh^2(x)))
-    // i.e. sinh(x) = sinh(x/5)(5 + sinh^2(x/5)(20 + 16sinh^2(x/5)))
-    // 4 multiplications and 2 additions
-
-    // Estimate the optimum number of times to use the argument reduction.
-    k = 1.4 * Math.sqrt(len);
-    k = k > 16 ? 16 : k | 0;
-
-    x = x.times(1 / tinyPow(5, k));
-    x = taylorSeries(Ctor, 2, x, x, true);
-
-    // Reverse argument reduction
-    var sinh2_x,
-      d5 = new Ctor(5),
-      d16 = new Ctor(16),
-      d20 = new Ctor(20);
-    for (; k--;) {
-      sinh2_x = x.times(x);
-      x = x.times(d5.plus(sinh2_x.times(d16.times(sinh2_x).plus(d20))));
-    }
-  }
-
-  Ctor.precision = pr;
-  Ctor.rounding = rm;
-  setRange(Ctor, range);
-
-  return finalise(x, pr, rm, true);
+  return correctlyRound(Ctor, x, hyperbolicSine, x.s);
 };
 
 
 /*
- * Return a new Decimal whose value is the hyperbolic tangent of the value in radians of this
- * Decimal.
+ * Return a new Decimal whose value is the hyperbolic tangent of the value of this Decimal.
  *
  * Domain: [-Infinity, Infinity]
  * Range: [-1, 1]
  *
- * tanh(x) = sinh(x) / cosh(x)
+ * tanh(x) = sinh(x) / sqrt(1 + sinh^2(x))
  *
  * tanh(0)         = 0
  * tanh(-0)        = -0
@@ -645,34 +561,31 @@ P.hyperbolicSine = P.sinh = function () {
  *
  */
 P.hyperbolicTangent = P.tanh = function () {
-  var range, pr, rm, s,
+  var r,
     x = this,
-    Ctor = x.constructor;
+    Ctor = x.constructor,
+    pr = Ctor.precision;
 
   if (!x.isFinite()) return new Ctor(x.s);
   if (x.isZero()) return new Ctor(x);
 
-  pr = Ctor.precision;
-  rm = Ctor.rounding;
-  Ctor.precision = pr + 7;
-  Ctor.rounding = 1;
-  range = setRange(Ctor);
+  // If x is tiny, tanh(x) rounds as sin(x) does, as both are nearer to zero than x by less than
+  // abs(x)^3/2. `trig` has the same condition.
+  if (Math.max(pr + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, sine);
 
-  // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > 1.2 * pr + 3 is less than 10^-(pr+2), too
-  // small to reach a rounding boundary, so then divide 1 nudged down, with the sign of x, by 1.
-  // This also avoids sinh(x) and cosh(x), which are very slow for a large x and may overflow.
-  if (x.abs().gt(1.2 * pr + 3)) {
-    s = new Ctor(1).minus('1e-' + (pr + 2));
-    s.s = x.s;
-    x = new Ctor(1);
-  } else {
-    s = x.sinh();
-    x = x.cosh();
+  // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > (pr + 2) * ln(10) / 2 + 0.35 is less than
+  // 10^-(pr+2), so abs(tanh(x)) and 1 nudged down are both between 1 - 5 * 10^-(pr+1), the highest
+  // rounding boundary below 1, and 1. So use 1 nudged down, with the sign of x. It is exact, and
+  // with `external` false it does not underflow before it is rounded.
+  if (x.abs().gt((pr + 2) * Math.LN10 / 2 + 0.35)) {
+    external = false;
+    r = new Ctor(1).minus('1e-' + (pr + 2));
+    external = true;
+    r.s = x.s;
+    return finalise(r, pr, Ctor.rounding, true);
   }
 
-  setRange(Ctor, range);
-
-  return divide(s, x, Ctor.precision = pr, Ctor.rounding = rm);
+  return correctlyRound(Ctor, x, hyperbolicTangent, x.s);
 };
 
 
@@ -2510,20 +2423,21 @@ P.valueOf = P.toJSON = function () {
  *                           naturalLogarithm, trig
  *  compareWithin            P.comparedTo
  *  convertBase              toStringBinary, parseNonDecimal
- *  correctlyRound           P.acos, P.acosh, P.asin, P.asinh, P.atan, P.atanh, atan2
+ *  correctlyRound           P.acos, P.acosh, P.asin, P.asinh, P.atan, P.atanh, P.cosh, P.sinh,
+ *                           P.tanh, atan2
  *  cos                      trig
  *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
- *                           P.tanh, P.toFraction, P.toNearest, toStringBinary,
+ *                           P.toFraction, P.toNearest, toStringBinary,
  *                           naturalExponential, naturalLogarithm, root, tangent, taylorSeries,
  *                           atan2
  *  exactLog2                P.logarithm
  *  finalise                 P.absoluteValue, P.ceil, P.cosh,
  *                           P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
- *                           P.modulo, P.negated, P.plus, P.rootn, P.round, P.sinh,
+ *                           P.modulo, P.negated, P.plus, P.rootn, P.round, P.tanh,
  *                           P.times, P.toBigInt, P.toDecimalPlaces, P.toExponential, P.toFixed,
  *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
  *                           P.truncated, arccotangent, arcosh, arcoth, arsinh, correctlyRound,
- *                           divide, getAngle, getLn10, getPi, naturalExponential,
+ *                           divide, getAngle, getLn10, getPi, hyperbolicSine, naturalExponential,
  *                           naturalLogarithm, root, tangent, toLessThanHalfPi, trig, atan2,
  *                           ceil, floor, round, trunc, parseNonDecimal
  *  getAngle                 P.acos, P.asin, P.atan, atan2
@@ -2534,6 +2448,9 @@ P.valueOf = P.toJSON = function () {
  *  getPi                    arctangent2, tangent, toLessThanHalfPi
  *  getPrecision             P.precision, P.toFraction, parseNonDecimal, root
  *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
+ *  hyperbolicCosine         P.cosh, correctlyRound
+ *  hyperbolicSine           P.sinh, correctlyRound, hyperbolicCosine, hyperbolicTangent
+ *  hyperbolicTangent        P.tanh, correctlyRound
  *  intPow                   P.toPower, exactLog2, parseNonDecimal, root
  *  isArray                  P.toFormat, argumentList, getFormat
  *  isOdd                    P.toPower, toLessThanHalfPi
@@ -2545,15 +2462,16 @@ P.valueOf = P.toJSON = function () {
  *  parseDigits              Decimal, parseDecimal
  *  parseNonDecimal          Decimal
  *  root                     P.cubeRoot, P.rootn, P.squareRoot
- *  setRange                 P.cosh, P.sinh, P.tanh, correctlyRound, trig
- *  sin                      P.asinh, P.atan, tangent, trig
- *  tangent                  P.asin, P.atanh, trig
- *  taylorSeries             P.cosh, P.sinh, cos, sin
+ *  setRange                 correctlyRound, trig
+ *  sin                      P.asinh, P.atan, P.tanh, tangent, trig
+ *  tangent                  P.asin, P.atanh, P.sinh, trig
+ *  taylorSeries             cos, hyperbolicSine, sin
  *  toLessThanHalfPi         trig
  *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
  *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf
  *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
- *  trig                     P.asin, P.asinh, P.atan, P.atanh, P.cos, P.sin, P.tan
+ *  trig                     P.asin, P.asinh, P.atan, P.atanh, P.cos, P.sin, P.sinh, P.tan,
+ *                           P.tanh
  *  truncate                 intPow
  *
  *  Throws:                  P.logarithm, P.precision, P.toFormat, P.toFraction, checkInt32,
@@ -2980,22 +2898,27 @@ function convertBase(str, baseIn, baseOut) {
 /*
  * Return a new Decimal whose value is fn(Ctor, x, y) with the sign `s`, correctly rounded to
  * `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
- * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh` or `artanh`, and
- * returns the absolute value of acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x) or
- * atanh(x). `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
+ * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh`, `artanh`,
+ * `hyperbolicCosine`, `hyperbolicSine` or `hyperbolicTangent`, and returns the absolute value of
+ * acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x), atanh(x), cosh(x), sinh(x) or tanh(x).
+ * `x`, and `y` if given, are finite and non-zero, and in the domain of the function. `fn` may
+ * increase `Ctor.precision` and `Ctor.maxE`, which are set again or restored here.
  *
  * Calculate the result to pr + n significant digits plus guard digits, starting with n = 0, and check
  * the 5 digits from pr + n + 1, as `trig` does. See `trig` for why that is sufficient.
  * The error must be less than one unit in the last of those 5 digits. With sd = pr + n, and P the
  * working precision, that requires 3k + 7m + 75 < 10^(P-sd-6), from the error bounds in
- * `arccotangent` and `arcoth`. P - sd - 6 is 2 plus the number of digits of sd, so the right side is
- * more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31P + 2, that is true for any sd.
+ * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(P-sd-6), from those in `hyperbolicCosine`,
+ * `hyperbolicSine` and `hyperbolicTangent`. P - sd - 6 is 2 plus the number of digits of sd, so the
+ * right side is more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31P + 2 in the
+ * first case, and k <= 39 in the second, that is true for any sd.
  *
  * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
  * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
  * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic, and so are acosh(x), asinh(x) and
- * atanh(x), as e to the power of each is algebraic. The precision of pi is not relevant, as pi is
- * only used by `arctangent2` when its precision is sufficient.
+ * atanh(x), as e to the power of each is algebraic, and cosh(x), sinh(x) and tanh(x), as each is
+ * algebraic in e^x. The precision of pi is not relevant, as pi is only used by `arctangent2` when its
+ * precision is sufficient.
  */
 function correctlyRound(Ctor, x, fn, s, y) {
   var r, range, sd,
@@ -3682,6 +3605,96 @@ function getZeroString(k) {
   var z = '';
   for (; k > 0; k--) z += '0';
   return z;
+}
+
+
+// Return cosh(x), where x is non-zero, not tiny and abs(x) is at most the bound in `P.cosh`. For use
+// by `correctlyRound`.
+// cosh(x) = 1 + 2s^2    where s = sinh(x/2)
+// x/2 is exact with `external` false. The relative error of cosh(x) is less than twice that of s
+// plus 3 units of 10^(1-P), as all the values are positive and the condition number 4s^2/(1 + 2s^2)
+// is less than 2. So it is less than (18.6k + 12.4) * 10^(1-P), from the error bound in
+// `hyperbolicSine`.
+function hyperbolicCosine(Ctor, x) {
+  var s;
+
+  external = false;
+  x = x.times(0.5);
+  external = true;
+  s = hyperbolicSine(Ctor, x);
+
+  return s.times(s).times(2).plus(1);
+}
+
+
+/*
+ * Return sinh(abs(x)), where x is non-zero and abs(x) is at most the bound in `P.sinh`. For use by
+ * `correctlyRound`, `hyperbolicCosine` and `hyperbolicTangent`.
+ * `Ctor.rounding` must be 1, and `Ctor.minE` and `Ctor.maxE` must be at their limits. Increases
+ * `Ctor.precision` by max(0, x.e + 1). Sets `Ctor.maxE` to EXP_LIMIT + 6, as abs(x) is less than
+ * (maxE + 4) * ln(10) + 6, so sinh(x) and cosh(x) are less than 10^(maxE + 7). Exponent arithmetic is
+ * still exact, as EXP_LIMIT + 6 is far below 2^53.
+ *
+ * sinh(x) = x + x^3/3! + x^5/5! + x^7/7! + ...
+ * sinh(5a) = sinh(a)(5 + sinh^2(a)(20 + 16sinh^2(a)))
+ *
+ * x is truncated to W digits, the new precision, and divided exactly by 5^k. k is at least
+ * log5(x) - 1, so the reduced argument a is at most about 5.
+ *
+ * Error bound, for use by `correctlyRound`, where P is `Ctor.precision` on entry:
+ * The relative error is less than (9.3k + 4.7) * 10^(1-P), and less than (7k + 3.5) * 10^(1-P)
+ * after it is divided by cosh^2(x), as in `hyperbolicTangent`.
+ * In units of 10^(1-W): truncating x adds 1. The Taylor series adds less than 2.5, as its terms are
+ * all positive, the term in a^(2j+1) is truncated j times, and the mean of j weighted by the terms
+ * is (a/tanh(a) - 1)/2 < 2. Each reverse step adds at most 7, as all its values are positive.
+ * A reverse step multiplies the relative error by 5tanh(a)/tanh(5a), and the last j steps together
+ * by 5^j * tanh(x/5^j)/tanh(x), which is less than x/tanh(x), the condition number of sinh. So the
+ * relative error is less than (7k + 3.5) * x/tanh(x) * 10^(1-W).
+ * If x < 1, then W = P and x/tanh(x) < 1.32, and otherwise x/tanh(x) < x + 1 < 1.1 * 10^(W-P).
+ * x/(tanh(x)cosh^2(x)) = 2x/sinh(2x) < 1. Products of errors are negligible, as 10^(1-P) <= 10^-9.
+ * k <= 39, as the estimate is at most 16, and x < 2.1e16 < 5^24.
+ */
+function hyperbolicSine(Ctor, x) {
+  var k, s2, w;
+
+  Ctor.precision = w = Ctor.precision + Math.max(0, x.e + 1);
+  Ctor.maxE = EXP_LIMIT + 6;
+  x = finalise(x.abs(), w, 1);
+
+  // Estimate the optimum number of times to use the argument reduction, as in `sine`, and if x > 5
+  // add ceil(log5(x)) - 1, to reduce it to at most about 5, above which the Taylor series is slower.
+  k = x.d.length < 3 ? 0 : Math.min(16, 1.4 * Math.sqrt(x.d.length)) | 0;
+  if (x.e >= 0) k += Math.max(0, Math.ceil(Math.log(x.toNumber()) / Math.log(5)) - 1);
+
+  // x/5^k = x * 2^k * 10^-k, which is exact with `external` false, as 2^k <= 2^39.
+  if (k) {
+    external = false;
+    x = x.times(mathpow(2, k)).times('1e-' + k);
+    external = true;
+  }
+
+  x = taylorSeries(Ctor, 2, x, x, true);
+
+  // Reverse argument reduction.
+  for (; k--;) {
+    s2 = x.times(x);
+    x = x.times(s2.times(s2.times(16).plus(20)).plus(5));
+  }
+
+  return x;
+}
+
+
+// Return tanh(abs(x)), where x is non-zero, not tiny, and abs(x) is at most the bound in `P.tanh`.
+// For use by `correctlyRound`.
+// tanh(x) = s/sqrt(1 + s^2)    where s = sinh(x)
+// As tanh(x) has a condition number of 1/(1 + s^2) = 1/cosh^2(x) with respect to s, its relative error
+// is less than that of s divided by cosh^2(x), plus 3 units of 10^(1-P) for the square, the square root
+// and the division. So it is less than (7k + 6.5) * 10^(1-P), from the error bound in
+// `hyperbolicSine`.
+function hyperbolicTangent(Ctor, x) {
+  var s = hyperbolicSine(Ctor, x);
+  return s.div(s.times(s).plus(1).sqrt());
 }
 
 
@@ -4448,7 +4461,7 @@ function tangent(Ctor, x, wpr) {
 }
 
 
-// Calculate Taylor series for `cos`, `cosh`, `sin` and `sinh`.
+// Calculate Taylor series for `cos`, `sin` and `sinh`.
 function taylorSeries(Ctor, n, x, y, isHyperbolic) {
   var j, t, u, x2,
     i = 1,

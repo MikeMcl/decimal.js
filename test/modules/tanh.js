@@ -119,11 +119,54 @@ T('tanh', function () {
   t('-0.54917290836787549931392', 88, 4, '-0.49990006636857985687649939062630289074578706968740926592041362893811220431493732027711');
   t('0.91999661041886666', 17, 6, '0.72589581132601256');
 
+  // As `t`, but with the result in exponential notation.
+  function te(n, pr, rm, expected) {
+    Decimal.precision = pr;
+    Decimal.rounding = rm;
+    T.assertEqual(expected, new Decimal(n).tanh().toExponential());
+  }
+
+  // A tiny x, where the result is just nearer to zero than x, and so may have a lower exponent.
+  te('-2.926888000835789782783044920006924469e-5', 8, 0, '-2.926888e-5');
+  te('1e-200', 5, 0, '1e-200');
+  te('1e-200', 5, 1, '9.9999e-201');
+  te('1e-200', 5, 2, '1e-200');
+  te('1e-200', 5, 3, '9.9999e-201');
+  te('-1e-30', 20, 2, '-9.9999999999999999999e-31');
+  te('-1e-30', 20, 3, '-1e-30');
+  te('1e-9000000000000000', 20, 0, '1e-9000000000000000');
+  te('1.234567890123456789012345678901e-9000000000000000', 20, 0, '1.2345678901234567891e-9000000000000000');
+  te('1.234567890123456789012345678901e-9000000000000000', 20, 1, '1.234567890123456789e-9000000000000000');
+
+  // The result rounded towards zero is below minE, so it underflows to zero.
+  te('1e-9000000000000000', 20, 1, '0e+0');
+  T.assertEqual('0', Decimal.clone({ defaults: true, precision: 5, rounding: 1, minE: -8 }).tanh('1e-8').valueOf());
+  T.assertEqual('1e-8', Decimal.clone({ defaults: true, precision: 5, rounding: 0, minE: -8 }).tanh('1e-8').valueOf());
+
+  // Either side of the condition for a tiny x.
+  te('1e-12', 20, 0, '1e-12');
+  te('1e-12', 20, 1, '9.9999999999999999999e-13');
+  te('1e-11', 20, 0, '1e-11');
+  te('1e-11', 20, 1, '9.9999999999999999999e-12');
+
+  // A long x.
+  te('1.' + new Array(10001).join('3'), 20, 4, '8.7006166174267187574e-1');
+  te('1.' + new Array(10001).join('3'), 20, 1, '8.7006166174267187574e-1');
+
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('0.9999999999999999915', Decimal.clone({ defaults: true, maxE: 3 }).tanh('20').valueOf());
   T.assertEqual('0.00027999999268266689614', Decimal.clone({ defaults: true, minE: -4 }).tanh('0.00028').valueOf());
 
-  // If abs(x) > 1.2 * precision + 3, the result is rounded as 1 nudged down, with the sign of x.
+  // Either side of (precision + 2) * ln(10) / 2 + 0.35, which is 25.68 for precision 20.
+  te('25.6', 20, 0, '1e+0');
+  te('25.6', 20, 1, '9.9999999999999999999e-1');
+  te('25.7', 20, 0, '1e+0');
+  te('25.7', 20, 1, '9.9999999999999999999e-1');
+  te('-23.4', 20, 1, '-9.9999999999999999999e-1');
+  te('-23.4', 20, 3, '-1e+0');
+
+  // If abs(x) > (precision + 2) * ln(10) / 2 + 0.35, the result is rounded as 1 nudged down, with the
+  // sign of x.
   T.assertEqual('1', Decimal.clone({ defaults: true }).tanh('1e16').valueOf());
   T.assertEqual('-1', Decimal.clone({ defaults: true }).tanh('-1e20').valueOf());
   T.assertEqual('1', Decimal.clone({ defaults: true }).tanh('1.5e8999999999999999').valueOf());

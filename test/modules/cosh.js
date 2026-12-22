@@ -119,10 +119,44 @@ T('cosh', function () {
   t('-0.833291445811118155331699076307265315671094768698998', 48, 2, '1.36774796193155903463660933986762434999452033326');
   t('-0.7', 66, 6, '1.25516900563094301816467474099029711586260477992884178681185039895');
 
+  // As `t`, but with the result in exponential notation.
+  function te(n, pr, rm, expected) {
+    Decimal.precision = pr;
+    Decimal.rounding = rm;
+    T.assertEqual(expected, new Decimal(n).cosh().toExponential());
+  }
+
+  // A tiny x, where the result is just above 1.
+  te('1e-200', 5, 0, '1.0001e+0');
+  te('-1e-200', 5, 1, '1e+0');
+  te('1e-9000000000000000', 20, 0, '1.0000000000000000001e+0');
+  te('1e-9000000000000000', 20, 1, '1e+0');
+  te('-1.234567890123456789012345678901e-9000000000000000', 20, 2, '1.0000000000000000001e+0');
+
+  // Either side of the condition for a tiny x.
+  te('1e-12', 20, 0, '1.0000000000000000001e+0');
+  te('1e-12', 20, 1, '1e+0');
+  te('1e-11', 20, 0, '1.0000000000000000001e+0');
+  te('1e-11', 20, 1, '1e+0');
+  te('-1e-10', 20, 0, '1.0000000000000000001e+0');
+  te('-1e-10', 20, 4, '1e+0');
+
+  // A large x.
+  te('24.5', 40, 0, '2.183658954882320726522036311063583587478e+10');
+  te('24.5', 40, 1, '2.183658954882320726522036311063583587477e+10');
+  te('1e5', 20, 4, '1.4033316802130615897e+43429');
+  te('1e6', 20, 4, '1.5166076984010437725e+434294');
+  te('-1e7', 20, 4, '3.2961162673092197448e+4342944');
+  te('2e16', 20, 4, '1.7864570638139221594e+8685889638065036');
+
+  // A long x.
+  te('1.' + new Array(10001).join('3'), 20, 4, '2.0286325163994522527e+0');
+  te('1.' + new Array(10001).join('3'), 20, 0, '2.0286325163994522528e+0');
+
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('1.0004004717267465015', Decimal.clone({ defaults: true, minE: -2 }).cosh('0.0283').valueOf());
 
-  // The result overflows if abs(x) > (maxE + 2) * ln(10).
+  // The result overflows if it is at least 10^(maxE + 1) after rounding.
   T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).cosh('1000').valueOf());
   T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).cosh('-1000').valueOf());
   T.assertEqual('3.0363136888649965294e+308', Decimal.clone({ defaults: true, maxE: 308 }).cosh('711').valueOf());
@@ -130,4 +164,16 @@ T('cosh', function () {
   T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 0 }).cosh('4.7').valueOf());
   T.assertEqual('Infinity', Decimal.clone({ defaults: true }).cosh('1e20').valueOf());
   T.assertEqual('Infinity', Decimal.clone({ defaults: true }).cosh('-2.1e16').valueOf());
+  T.assertEqual('Infinity', Decimal.clone({ defaults: true }).cosh('20723265836946416').valueOf());
+
+  // With this maxE, (maxE + 2) * ln(10) as a double is below the x at which the result overflows.
+  T.assertEqual('7.40513016239948579395134257949e+7840699620833250', Decimal.clone({ defaults: true, precision: 30, rounding: 1, maxE: 7840699620833250 }).cosh('-18053878065574710.381').valueOf());
+
+  // The configuration is unchanged.
+  Decimal.config({ precision: 20, rounding: 4, minE: -9e15, maxE: 9e15 });
+  Decimal.cosh('-20723265836946414');
+  T.assertEqual(20, Decimal.precision);
+  T.assertEqual(4, Decimal.rounding);
+  T.assertEqual(-9e15, Decimal.minE);
+  T.assertEqual(9e15, Decimal.maxE);
 });

@@ -119,15 +119,69 @@ T('sinh', function () {
   t('0.04434967092552732411292905', 99, 2, '0.0443642108672289452509083305837598955470962269229557910757510910026528522969230426477915847556546583');
   t('-0.20001290733229792426683137634566153903', 21, 4, '-0.201349168898446405328');
 
+  // As `t`, but with the result in exponential notation.
+  function te(n, pr, rm, expected) {
+    Decimal.precision = pr;
+    Decimal.rounding = rm;
+    T.assertEqual(expected, new Decimal(n).sinh().toExponential());
+  }
+
+  // A tiny x, where the result is just further from zero than x.
+  te('1e-30', 20, 0, '1.0000000000000000001e-30');
+  te('1e-30', 20, 1, '1e-30');
+  te('1e-30', 20, 2, '1.0000000000000000001e-30');
+  te('1e-30', 20, 3, '1e-30');
+  te('-1e-30', 20, 2, '-1e-30');
+  te('-1e-30', 20, 3, '-1.0000000000000000001e-30');
+  te('1e-200', 5, 0, '1.0001e-200');
+  te('1e-200', 5, 1, '1e-200');
+  te('1e-9000000000000000', 20, 0, '1.0000000000000000001e-9000000000000000');
+  te('1e-9000000000000000', 20, 1, '1e-9000000000000000');
+  te('1.234567890123456789012345678901e-9000000000000000', 20, 0, '1.2345678901234567891e-9000000000000000');
+  te('1.234567890123456789012345678901e-9000000000000000', 20, 4, '1.234567890123456789e-9000000000000000');
+
+  // Either side of the condition for a tiny x.
+  te('1e-12', 20, 0, '1.0000000000000000001e-12');
+  te('1e-11', 20, 0, '1.0000000000000000001e-11');
+  te('-1e-11', 20, 2, '-1e-11');
+  te('-1e-11', 20, 3, '-1.0000000000000000001e-11');
+
+  // A large x.
+  te('24.5', 40, 0, '2.183658954882320726519746576217938034584e+10');
+  te('24.5', 40, 1, '2.183658954882320726519746576217938034583e+10');
+  te('1e5', 20, 4, '1.4033316802130615897e+43429');
+  te('1e6', 20, 4, '1.5166076984010437725e+434294');
+  te('-1e7', 20, 4, '-3.2961162673092197448e+4342944');
+  te('1e16', 20, 4, '9.4510768270444245696e+4342944819032517');
+  te('20723265836946414', 20, 4, '8.5907916939022066962e+9000000000000000');
+  te('-2.0723265836946414e16', 20, 1, '-8.5907916939022066961e+9000000000000000');
+
+  // A long x.
+  te('1.' + new Array(10001).join('3'), 20, 4, '1.7650353782837254827e+0');
+  te('1.' + new Array(10001).join('3'), 20, 1, '1.7650353782837254826e+0');
+
   // Intermediate values are not limited by minE and maxE, which apply only to the result.
   T.assertEqual('0.028303777682438898029', Decimal.clone({ defaults: true, minE: -2 }).sinh('0.0283000000000000000001').valueOf());
 
-  // The result overflows if abs(x) > (maxE + 2) * ln(10).
+  // The result overflows if it is at least 10^(maxE + 1) after rounding.
   T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 308 }).sinh('1000').valueOf());
   T.assertEqual('-Infinity', Decimal.clone({ defaults: true, maxE: 308 }).sinh('-1000').valueOf());
   T.assertEqual('3.0363136888649965294e+308', Decimal.clone({ defaults: true, maxE: 308 }).sinh('711').valueOf());
   T.assertEqual('-Infinity', Decimal.clone({ defaults: true, maxE: 308 }).sinh('-713').valueOf());
+  T.assertEqual('1.7976931348622401301e+308', Decimal.clone({ defaults: true, maxE: 308, rounding: 1 }).sinh('710.4758600739439').valueOf());
   T.assertEqual('Infinity', Decimal.clone({ defaults: true, maxE: 0 }).sinh('4.7').valueOf());
   T.assertEqual('Infinity', Decimal.clone({ defaults: true }).sinh('1e20').valueOf());
   T.assertEqual('-Infinity', Decimal.clone({ defaults: true }).sinh('-2.1e16').valueOf());
+  T.assertEqual('-Infinity', Decimal.clone({ defaults: true }).sinh('-20723265836946416').valueOf());
+
+  // With this maxE, (maxE + 2) * ln(10) as a double is below the x at which the result overflows.
+  T.assertEqual('7.40513016239948579395134257949e+7840699620833250', Decimal.clone({ defaults: true, precision: 30, rounding: 1, maxE: 7840699620833250 }).sinh('18053878065574710.381').valueOf());
+
+  // The configuration is unchanged.
+  Decimal.config({ precision: 20, rounding: 4, minE: -9e15, maxE: 9e15 });
+  Decimal.sinh('20723265836946414');
+  T.assertEqual(20, Decimal.precision);
+  T.assertEqual(4, Decimal.rounding);
+  T.assertEqual(-9e15, Decimal.minE);
+  T.assertEqual(9e15, Decimal.maxE);
 });
