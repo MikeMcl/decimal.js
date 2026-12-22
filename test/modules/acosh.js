@@ -98,11 +98,6 @@ T('acosh', function () {
   // A long x.
   te('1.' + new Array(10001).join('1234567890'), 20, 4, '4.9192880882057698657e-1');
 
-  // There is no precision limit.
-  Decimal.precision = 2000;
-  Decimal.rounding = 4;
-  T.assertEqual('1.76274717403908605046521864995', Decimal.acosh(3).toSD(30, 1).valueOf());
-
   /*
   t('688794659750592416', 10, 4, '41.76686678');
   t('2', 9, 3, '1.31695789');

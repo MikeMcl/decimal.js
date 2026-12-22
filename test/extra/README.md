@@ -3,6 +3,23 @@
 These test programs are not run by `npm test`, as they are slow, use random values, or have other
 dependencies. Run them after changing the functions they test, and before a release.
 
+### slow.js
+
+Runs the modules in `slow/`, which hold tests moved from `test/modules` so that `npm test` stays quick.
+As a guide, `npm test` should take less than three seconds, and no module in `test/modules` more than
+about 200 ms. The modules in `slow/` are in the same format, and each can also be run on its own. They
+hold the `acos`, `asin` and `atan` tests with a precision above 30, most of the results with long runs
+of zeros or nines after the rounding position, `exp` results near rounding boundaries for arguments of
+about 100 digits, `tan` of 700-digit arguments near pi/4, and tests at precisions above the limits set
+by the lengths of `PI` and `LN10`. They take about eight seconds.
+
+From the root directory:
+
+```bash
+node test/extra/slow
+node test/extra/slow/atan
+```
+
 ### powSqrt.js
 
 Compares `pow(0.5)` with `sqrt()`, which are calculated by different methods, for 10,000 random

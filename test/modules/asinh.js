@@ -105,11 +105,6 @@ T('asinh', function () {
   // A long x.
   te('0.' + new Array(10001).join('1234567890'), 20, 4, '1.2314530794821689725e-1');
 
-  // There is no precision limit.
-  Decimal.precision = 2000;
-  Decimal.rounding = 4;
-  T.assertEqual('5.29834236561058875736882568911', Decimal.asinh(100).toSD(30, 1).valueOf());
-
   /*
   t('0.682', 3, 2, '0.638');
   t('-85.2', 9, 5, '-5.13818305');
