@@ -69,6 +69,47 @@ T('asinh', function () {
   t('-34170.3', 62, 0, '-11.132259305476110273648480940373325075775200555781318183293398');
   t('77.47574325137050802631', 52, 1, '5.043153724397571705290385521814303549847001281430545');
 
+  // As `t`, but with the result in exponential notation.
+  function te(n, pr, rm, expected) {
+    Decimal.precision = pr;
+    Decimal.rounding = rm;
+    T.assertEqual(expected, new Decimal(n).asinh().toExponential());
+  }
+
+  // A tiny x, where the result is just nearer to zero than x, and so may have a lower exponent.
+  te('-5.1e-82', 4, 1, '-5.099e-82');
+  te('-1e-30', 20, 0, '-1e-30');
+  te('1e-200', 5, 3, '9.9999e-201');
+  te('1e-200', 5, 2, '1e-200');
+  te('1e-100000', 20, 1, '9.9999999999999999999e-100001');
+  te('1e-9000000000000000', 5, 0, '1e-9000000000000000');
+  te('1e-9000000000000000', 5, 1, '0e+0');
+  T.assertEqual('-1e-8', Decimal.clone({ defaults: true, precision: 2, rounding: 0, minE: -8 }).asinh('-1e-8').valueOf());
+
+  // A large x, including where 1/x is below the least exponent, and either side of where the method
+  // changes.
+  te('1e100000', 20, 4, '2.3025920244658512835e+5');
+  te('-1e100000', 20, 4, '-2.3025920244658512835e+5');
+  te('1e9000000000000000', 20, 4, '2.0723265836946411849e+16');
+  te('5e9000000000000000', 20, 4, '2.0723265836946413459e+16');
+  te('-9.99e9000000000000000', 20, 4, '-2.0723265836946414151e+16');
+  te('3.7e15', 20, 0, '3.6540256395120809331e+1');
+  te('3.7e15', 20, 1, '3.654025639512080933e+1');
+  te('3.7e16', 20, 0, '3.8842841488114855015e+1');
+  te('3.7e16', 20, 1, '3.8842841488114855014e+1');
+  te('3.7e60', 20, 0, '1.4015658557985286512e+2');
+  te('3.7e60', 20, 1, '1.4015658557985286511e+2');
+  te('3.7e61', 20, 0, '1.424591706728469108e+2');
+  te('3.7e61', 20, 1, '1.4245917067284691079e+2');
+
+  // A long x.
+  te('0.' + new Array(10001).join('1234567890'), 20, 4, '1.2314530794821689725e-1');
+
+  // There is no precision limit.
+  Decimal.precision = 2000;
+  Decimal.rounding = 4;
+  T.assertEqual('5.29834236561058875736882568911', Decimal.asinh(100).toSD(30, 1).valueOf());
+
   /*
   t('0.682', 3, 2, '0.638');
   t('-85.2', 9, 5, '-5.13818305');

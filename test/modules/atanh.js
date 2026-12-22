@@ -17,10 +17,10 @@ T('atanh', function () {
     maxE: 9e15
   });
 
-  // The configuration must be unchanged after the precision limit is exceeded.
-  Decimal.precision = 1020;
-  T.assertException(function () { Decimal.atanh(0.99); }, 'atanh(0.99) with precision 1020');
-  T.assertEqual(1020, Decimal.precision);
+  // There is no precision limit, and the configuration is unchanged.
+  Decimal.precision = 2000;
+  T.assertEqual('2.64665241236224619770506064593', Decimal.atanh(0.99).toSD(30, 1).valueOf());
+  T.assertEqual(2000, Decimal.precision);
   T.assertEqual(4, Decimal.rounding);
 
   // -6.3000000000008334900000001984873...e-7
@@ -76,6 +76,45 @@ T('atanh', function () {
   t('-0.33', 51, 2, '-0.342828254415393852722154089483655258153765543829547');
   t('-0.127827075266907724285915869037463706439', 80, 1, '-0.1285302029045167436793945158211468632668697124786207606960739918130299633916413');
   t('0.7847923398129302653846940761', 14, 2, '1.057726963944');
+
+  // Few digits and a low precision.
+  t('0.4', 20, 4, '0.42364893019360180686');
+  t('0.7', 4, 0, '0.8674');
+  t('0.1', 1, 0, '0.2');
+  t('0.1', 1, 1, '0.1');
+  t('0.1', 1, 2, '0.2');
+  t('0.1', 1, 3, '0.1');
+  t('0.1', 1, 4, '0.1');
+  t('0.1', 1, 5, '0.1');
+  t('0.1', 1, 6, '0.1');
+  t('0.1', 1, 7, '0.1');
+  t('0.1', 1, 8, '0.1');
+  t('0.01', 3, 0, '0.0101');
+  t('0.01', 3, 3, '0.01');
+  t('-0.01', 3, 0, '-0.0101');
+  t('-0.01', 3, 3, '-0.0101');
+
+  // As `t`, but with the result in exponential notation.
+  function te(n, pr, rm, expected) {
+    Decimal.precision = pr;
+    Decimal.rounding = rm;
+    T.assertEqual(expected, new Decimal(n).atanh().toExponential());
+  }
+
+  // A tiny x, where the result is just further from zero than x.
+  te('1e-200', 5, 0, '1.0001e-200');
+  te('1e-200', 5, 1, '1e-200');
+  te('-1e-200', 5, 2, '-1e-200');
+  te('-1e-200', 5, 3, '-1.0001e-200');
+  te('1e-9000000000000000', 1, 0, '2e-9000000000000000');
+  te('1e-9000000000000000', 1, 1, '1e-9000000000000000');
+
+  // x close to 1 or -1.
+  te('0.' + new Array(3001).join('9'), 20, 4, '3.4542242130813484987e+3');
+  te('-0.' + new Array(3001).join('9') + '1', 25, 1, '-3.454276893339177411832309e+3');
+
+  // A long x.
+  te('0.' + new Array(10001).join('1234567890'), 20, 4, '1.2408981360945899855e-1');
 
   /*
   t('0.667', 7, 1, '0.8053191');

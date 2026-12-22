@@ -357,7 +357,7 @@ a.equals(b)                    // true</pre>
 
     <h5 id="Dacosh">acosh<code class='inset'>.acosh(x) <i>&rArr; Decimal</i></code></h5>
     <p><code>x</code>: <a href='#value'><i>value</i></a></p>
-    <p>See <code><a href='#acos'>inverseHyperbolicCosine</a></code>.</p>
+    <p>See <code><a href='#acosh'>inverseHyperbolicCosine</a></code>.</p>
     <pre>a = Decimal.acosh(x)
 b = new Decimal(x).acosh()
 a.equals(b)                    // true</pre>
@@ -387,7 +387,7 @@ a.equals(b)                    // true</pre>
 
     <h5 id="Dasinh">asinh<code class='inset'>.asinh(x) <i>&rArr; Decimal</i></code></h5>
     <p><code>x</code>: <a href='#value'><i>value</i></a></p>
-    <p>See <code><a href='#asin'>inverseHyperbolicSine</a></code>.</p>
+    <p>See <code><a href='#asinh'>inverseHyperbolicSine</a></code>.</p>
     <pre>a = Decimal.asinh(x)
 b = new Decimal(x).asinh()
 a.equals(b)                    // true</pre>
@@ -405,7 +405,7 @@ a.equals(b)                    // true</pre>
 
     <h5 id="Datanh">atanh<code class='inset'>.atanh(x) <i>&rArr; Decimal</i></code></h5>
     <p><code>x</code>: <a href='#value'><i>value</i></a></p>
-    <p>See <code><a href='#atan'>inverseHyperbolicTangent</a></code>.</p>
+    <p>See <code><a href='#atanh'>inverseHyperbolicTangent</a></code>.</p>
     <pre>a = Decimal.atanh(x)
 b = new Decimal(x).atanh()
 a.equals(b)                    // true</pre>
@@ -1799,15 +1799,18 @@ y.acos()                                 // '1.0471975511965977462'</pre>
       inverseHyperbolicCosine<code class='inset'>.acosh() <i>&rArr; Decimal</i></code>
     </h5>
     <p>
-      Returns a new Decimal whose value is the inverse hyperbolic cosine in radians of the value of
-      this Decimal, rounded to <a href='#precision'><code>precision</code></a> significant
-      digits using rounding mode <a href='#rounding'><code>rounding</code></a>.
+      Returns a new Decimal whose value is the inverse hyperbolic cosine of the value of this
+      Decimal, rounded to <a href='#precision'><code>precision</code></a> significant digits using
+      rounding mode <a href='#rounding'><code>rounding</code></a>.
     </p>
     <p>
       Domain: [<code>1, Infinity</code>]<br />
       Range: [<code>0, Infinity</code>]
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
     <pre>
 x = new Decimal(5)
 x.inverseHyperbolicCosine()              // '2.2924316695611776878'
@@ -1820,15 +1823,18 @@ y.acosh()                                // '4.6050701709847571595'</pre>
       inverseHyperbolicSine<code class='inset'>.asinh() <i>&rArr; Decimal</i></code>
     </h5>
     <p>
-      Returns a new Decimal whose value is the inverse hyperbolic sine in radians of the value of
-      this Decimal, rounded to <a href='#precision'><code>precision</code></a> significant digits
-      using rounding mode <a href='#rounding'><code>rounding</code></a>.
+      Returns a new Decimal whose value is the inverse hyperbolic sine of the value of this Decimal,
+      rounded to <a href='#precision'><code>precision</code></a> significant digits using rounding
+      mode <a href='#rounding'><code>rounding</code></a>.
     </p>
     <p>
       Domain: [<code>-Infinity, Infinity</code>]<br />
       Range: [<code>-Infinity, Infinity</code>]
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
     <pre>
 x = new Decimal(5)
 x.inverseHyperbolicSine()                // '2.3124383412727526203'
@@ -1841,15 +1847,18 @@ y.asinh()                                // '4.6052701709914238266'</pre>
       inverseHyperbolicTangent<code class='inset'>.atanh() <i>&rArr; Decimal</i></code>
     </h5>
     <p>
-      Returns a new Decimal whose value is the inverse hyperbolic tangent in radians of the value of
-      this Decimal, rounded to <a href='#precision'><code>precision</code></a> significant
-      digits using rounding mode <a href='#rounding'><code>rounding</code></a>.
+      Returns a new Decimal whose value is the inverse hyperbolic tangent of the value of this
+      Decimal, rounded to <a href='#precision'><code>precision</code></a> significant digits using
+      rounding mode <a href='#rounding'><code>rounding</code></a>.
     </p>
     <p>
       Domain: [<code>-1, 1</code>]<br />
       Range: [<code>-Infinity, Infinity</code>]
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      The return value will be correctly rounded, i.e. rounded as if the result was first calculated
+      to an infinite number of correct digits before rounding.
+    </p>
     <pre>
 x = new Decimal(0.5)
 x.inverseHyperbolicTangent()             // '0.5493061443340548457'

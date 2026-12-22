@@ -138,7 +138,8 @@
     // The limit on the argument to `rootn`. It must be less than 2^31 as `checkInt32` is used.
     MAX_ROOT_DEGREE = 1e9,
 
-    // The limit on the number of times an inverse trigonometric function halves its angle.
+    // The limit on the number of times an inverse trigonometric function halves its angle, and on
+    // the number of halvings an inverse hyperbolic function adds to those for a large angle.
     // It must be at most 53, so that 2 to the power of it is exact.
     MAX_HALVINGS = 50,
 
@@ -713,18 +714,18 @@
 
     if (x.isZero()) return getAngle(Ctor, 0.5, 1);
 
-    return inverseTrig(Ctor, x, arccosine);
+    return correctlyRound(Ctor, x, arccosine, 1);
   };
 
 
   /*
-   * Return a new Decimal whose value is the inverse of the hyperbolic cosine in radians of the
-   * value of this Decimal.
+   * Return a new Decimal whose value is the inverse of the hyperbolic cosine of the value of this
+   * Decimal.
    *
    * Domain: [1, Infinity]
    * Range: [0, Infinity]
    *
-   * acosh(x) = ln(x + sqrt(x^2 - 1))
+   * acosh(x) = 2*acoth(sqrt((x + 1)/(x - 1)))
    *
    * acosh(x < 1)     = NaN
    * acosh(NaN)       = NaN
@@ -737,40 +738,24 @@
    *
    */
   P.inverseHyperbolicCosine = P.acosh = function () {
-    var range, pr, rm,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (x.lte(1)) return new Ctor(x.eq(1) ? 0 : NaN);
     if (!x.isFinite()) return new Ctor(x);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-    Ctor.precision = pr + Math.max(Math.abs(x.e), x.sd()) + 4;
-    Ctor.rounding = 1;
-    range = setRange(Ctor);
-    external = false;
-
-    x = x.times(x).minus(1).sqrt().plus(x);
-
-    external = true;
-    Ctor.precision = pr;
-    Ctor.rounding = rm;
-    setRange(Ctor, range);
-
-    // naturalLogarithm, unlike P.ln, does not copy x, which may be beyond minE or maxE.
-    return naturalLogarithm(x);
+    return correctlyRound(Ctor, x, arcosh, 1);
   };
 
 
   /*
-   * Return a new Decimal whose value is the inverse of the hyperbolic sine in radians of the value
-   * of this Decimal.
+   * Return a new Decimal whose value is the inverse of the hyperbolic sine of the value of this
+   * Decimal.
    *
    * Domain: [-Infinity, Infinity]
    * Range: [-Infinity, Infinity]
    *
-   * asinh(x) = ln(x + sqrt(x^2 + 1))
+   * asinh(x) = 2*acoth((1 + sqrt(1 + x^2))/x)    (x > 0)
    *
    * asinh(NaN)       = NaN
    * asinh(Infinity)  = Infinity
@@ -780,39 +765,27 @@
    *
    */
   P.inverseHyperbolicSine = P.asinh = function () {
-    var range, pr, rm,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (!x.isFinite() || x.isZero()) return new Ctor(x);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-    Ctor.precision = pr + 2 * Math.max(Math.abs(x.e), x.sd()) + 6;
-    Ctor.rounding = 1;
-    range = setRange(Ctor);
-    external = false;
+    // If x is tiny, asinh(x) rounds as sin(x) does, as both are nearer to zero than x by less than
+    // abs(x)^3/2. `trig` has the same condition.
+    if (Math.max(Ctor.precision + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, sine);
 
-    x = x.times(x).plus(1).sqrt().plus(x);
-
-    external = true;
-    Ctor.precision = pr;
-    Ctor.rounding = rm;
-    setRange(Ctor, range);
-
-    // naturalLogarithm, unlike P.ln, does not copy x, which may be beyond minE or maxE.
-    return naturalLogarithm(x);
+    return correctlyRound(Ctor, x, arsinh, x.s);
   };
 
 
   /*
-   * Return a new Decimal whose value is the inverse of the hyperbolic tangent in radians of the
-   * value of this Decimal.
+   * Return a new Decimal whose value is the inverse of the hyperbolic tangent of the value of this
+   * Decimal.
    *
    * Domain: [-1, 1]
    * Range: [-Infinity, Infinity]
    *
-   * atanh(x) = 0.5 * ln((1 + x) / (1 - x))
+   * atanh(x) = acoth(1/x)
    *
    * atanh(|x| > 1)   = NaN
    * atanh(NaN)       = NaN
@@ -825,33 +798,17 @@
    *
    */
   P.inverseHyperbolicTangent = P.atanh = function () {
-    var pr, rm, wpr, xsd,
-      x = this,
+    var x = this,
       Ctor = x.constructor;
 
     if (!x.isFinite()) return new Ctor(NaN);
     if (x.e >= 0) return new Ctor(x.abs().eq(1) ? x.s / 0 : x.isZero() ? x : NaN);
 
-    pr = Ctor.precision;
-    rm = Ctor.rounding;
-    xsd = x.sd();
+    // If x is tiny, atanh(x) rounds as tan(x) does, as both are further from zero than x by less
+    // than abs(x)^3/2. `trig` has the same condition.
+    if (Math.max(Ctor.precision + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, tangent);
 
-    if (Math.max(xsd, pr) < 2 * -x.e - 1) return finalise(new Ctor(x), pr, rm, true);
-
-    Ctor.precision = wpr = xsd - x.e;
-
-    // Don't apply minE and maxE to the intermediate values.
-    external = false;
-
-    x = divide(x.plus(1), new Ctor(1).minus(x), wpr + pr, 1);
-
-    Ctor.precision = pr;
-
-    x = naturalLogarithm(x, pr + 4).times(0.5);
-
-    external = true;
-
-    return finalise(x, pr, rm, true);
+    return correctlyRound(Ctor, x, artanh, x.s);
   };
 
 
@@ -891,7 +848,11 @@
         : new Ctor(NaN);
     }
 
-    return inverseTrig(Ctor, x, arcsine);
+    // If x is tiny, asin(x) rounds as tan(x) does, as both are x plus less than abs(x)^3/2.
+    // `trig` has the same condition.
+    if (Math.max(Ctor.precision + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, tangent);
+
+    return correctlyRound(Ctor, x, arcsine, x.s);
   };
 
 
@@ -924,7 +885,11 @@
     // Beyond the precision of pi, calculate pi/4 as for any other argument.
     if (x.abs().eq(1) && Ctor.precision + 4 <= PI_PRECISION) return getAngle(Ctor, 0.25, x.s);
 
-    return inverseTrig(Ctor, x, arctangent);
+    // If x is tiny, atan(x) rounds as sin(x) does, as both are x less at most abs(x)^3/2.
+    // `trig` has the same condition.
+    if (Math.max(Ctor.precision + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, sine);
+
+    return correctlyRound(Ctor, x, arctangent, x.s);
   };
 
 
@@ -2529,37 +2494,42 @@
 
   /*
    *  addAll                   compareWithin, sum
-   *  arccosine                P.acos, inverseTrig
+   *  arccosine                P.acos, correctlyRound
    *  arccotangent             arccosine, arcsine, arctangent, arctangent2
-   *  arcsine                  P.asin, inverseTrig
-   *  arctangent               P.atan, inverseTrig
-   *  arctangent2              inverseTrig, atan2
+   *  arcosh                   P.acosh, correctlyRound
+   *  arcoth                   arcosh, arsinh, artanh
+   *  arcsine                  P.asin, correctlyRound
+   *  arctangent               P.atan, correctlyRound
+   *  arctangent2              correctlyRound, atan2
    *  argumentList             hypot, max, min, sum
+   *  arsinh                   P.asinh, arcosh, correctlyRound
+   *  artanh                   P.atanh, correctlyRound
    *  digitsToString           P.logarithm, P.toBigInt, P.toFraction, P.toPower, exactLog2,
    *                           toStringExponential, toStringFixed, naturalExponential,
    *                           naturalLogarithm, parseNonDecimal, root
    *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
    *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
    *                           random
-   *  checkRoundingDigits      P.logarithm, P.toPower, inverseTrig, naturalExponential,
+   *  checkRoundingDigits      P.logarithm, P.toPower, correctlyRound, naturalExponential,
    *                           naturalLogarithm, trig
    *  compareWithin            P.comparedTo
    *  convertBase              toStringBinary, parseNonDecimal
+   *  correctlyRound           P.acos, P.acosh, P.asin, P.asinh, P.atan, P.atanh, atan2
    *  cos                      trig
-   *  divide                   P.atanh, P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
+   *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
    *                           P.tanh, P.toFraction, P.toNearest, toStringBinary,
    *                           naturalExponential, naturalLogarithm, root, tangent, taylorSeries,
    *                           atan2
    *  exactLog2                P.logarithm
-   *  finalise                 P.absoluteValue, P.atanh, P.ceil, P.cosh,
+   *  finalise                 P.absoluteValue, P.ceil, P.cosh,
    *                           P.dividedToIntegerBy, P.floor, P.logarithm, P.minus,
    *                           P.modulo, P.negated, P.plus, P.rootn, P.round, P.sinh,
    *                           P.times, P.toBigInt, P.toDecimalPlaces, P.toExponential, P.toFixed,
    *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
-   *                           P.truncated, arccotangent, divide, getAngle, getLn10, getPi,
-   *                           inverseTrig, naturalExponential, naturalLogarithm, root, tangent,
-   *                           toLessThanHalfPi, trig, atan2, ceil, floor, round, trunc,
-   *                           parseNonDecimal
+   *                           P.truncated, arccotangent, arcosh, arcoth, arsinh, correctlyRound,
+   *                           divide, getAngle, getLn10, getPi, naturalExponential,
+   *                           naturalLogarithm, root, tangent, toLessThanHalfPi, trig, atan2,
+   *                           ceil, floor, round, trunc, parseNonDecimal
    *  getAngle                 P.acos, P.asin, P.atan, atan2
    *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
    *  getExtraDigits           trig
@@ -2569,27 +2539,25 @@
    *  getPrecision             P.precision, P.toFraction, parseNonDecimal, root
    *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
    *  intPow                   P.toPower, exactLog2, parseNonDecimal, root
-   *  inverseTrig              P.acos, P.asin, P.atan, atan2
    *  isArray                  P.toFormat, argumentList, getFormat
    *  isOdd                    P.toPower, toLessThanHalfPi
    *  maxOrMin                 max, min
    *  naturalExponential       P.naturalExponential, P.toPower
-   *  naturalLogarithm         P.acosh, P.asinh, P.atanh, P.logarithm, P.naturalLogarithm,
-   *                           P.toPower, naturalExponential
+   *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower, naturalExponential
    *  nonFiniteToString        toStringExponential, toStringFixed, toStringBinary
    *  parseDecimal             Decimal
    *  parseDigits              Decimal, parseDecimal
    *  parseNonDecimal          Decimal
    *  root                     P.cubeRoot, P.rootn, P.squareRoot
-   *  setRange                 P.acosh, P.asinh, P.cosh, P.sinh, P.tanh, inverseTrig, trig
-   *  sin                      inverseTrig, tangent, trig
-   *  tangent                  inverseTrig, trig
+   *  setRange                 P.cosh, P.sinh, P.tanh, correctlyRound, trig
+   *  sin                      P.asinh, P.atan, tangent, trig
+   *  tangent                  P.asin, P.atanh, trig
    *  taylorSeries             P.cosh, P.sinh, cos, sin
    *  toLessThanHalfPi         trig
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
    *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf
    *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
-   *  trig                     P.cos, P.sin, P.tan, inverseTrig
+   *  trig                     P.asin, P.asinh, P.atan, P.atanh, P.cos, P.sin, P.tan
    *  truncate                 intPow
    *
    *  Throws:                  P.logarithm, P.precision, P.toFormat, P.toFraction, checkInt32,
@@ -2598,7 +2566,7 @@
    */
 
 
-  // Return acos(x), where -1 < x < 1. For use by `inverseTrig`.
+  // Return acos(x), where -1 < x < 1. For use by `correctlyRound`.
   // cot(acos(x) / 2) = sqrt((1 + x) / (1 - x))
   function arccosine(Ctor, x) {
     var one = new Ctor(1);
@@ -2613,7 +2581,7 @@
    * cot(a/2) = cot(a) + sqrt(cot(a)^2 + 1)
    * atan(t) = t - t^3/3 + t^5/5 - t^7/7 + ...    where t = 1 / cot(a)
    *
-   * Error bound, for use by `inverseTrig`, where P is `Ctor.precision`:
+   * Error bound, for use by `correctlyRound`, where P is `Ctor.precision`:
    * The relative error, including that of `c` and of the doubling in `arccosine` and `arctangent2`, is
    * less than (3k + 7m + 75) * 10^(1-P), where k is the number of halvings and m is the number of terms.
    * In units of 10^(1-P): c has an error of at most 5, and each halving adds at most 3. Neither a
@@ -2651,7 +2619,91 @@
   }
 
 
-  // Return asin(abs(x)), where 0 < abs(x) < 1. For use by `inverseTrig`.
+  /*
+   * Return acosh(x), where x > 1. For use by `correctlyRound`.
+   *
+   * coth(acosh(x)/2) - 1 = sqrt((x + 1)/(x - 1)) - 1 = 2/(d + sqrt(d(d + 2)))    where d = x - 1
+   *
+   * d is calculated exactly, so that no digits are lost if x is close to 1, and then truncated to P
+   * digits, where P is `Ctor.precision`. As all the values are positive, the relative error of the
+   * argument of `arcoth` is then at most 5 units of 10^(1-P).
+   * If 2 * x.e > P, then x^2 > 10^(P+1), and asinh(x) - acosh(x) < 1/x^2 < 10^-(P+1), which is
+   * negligible as acosh(x) > 1, so use `arsinh`, which does not square x.
+   */
+  function arcosh(Ctor, x) {
+    var d,
+      pr = Ctor.precision;
+
+    if (2 * x.e > pr) return arsinh(Ctor, x);
+
+    external = false;
+    d = x.minus(1);
+    external = true;
+    d = finalise(d, pr, 1);
+
+    return arcoth(Ctor, new Ctor(2).div(d.plus(d.times(d.plus(2)).sqrt()))).times(2);
+  }
+
+
+  /*
+   * Return the value a > 0 whose hyperbolic cotangent is 1 + d, where d > 0.
+   * `Ctor.rounding` must be 1, and `Ctor.minE` and `Ctor.maxE` must be at their limits.
+   *
+   * coth(a/2) - 1 = d + sqrt(d(d + 2))    where d = coth(a) - 1
+   * atanh(t) = t + t^3/3 + t^5/5 + ...    where t = tanh(a) = 1 / (1 + d)
+   *
+   * As `arccotangent`, but for the hyperbolic cotangent. Using coth(a) - 1 rather than coth(a) means
+   * that no digits are lost when a is large, and all the values are positive.
+   *
+   * Error bound, for use by `correctlyRound`, where P is `Ctor.precision`:
+   * The relative error, including that of `d` and of the doubling or quadrupling in `arcosh` and
+   * `arsinh`, is less than (3k + 7m + 20) * 10^(1-P), where k is the number of halvings and m is the
+   * number of terms.
+   * In units of 10^(1-P): d has an error of at most 9, and each halving adds at most 3, as all its
+   * values are positive. Neither the halvings nor the series magnify the error of d, as the relative
+   * condition number of a halving is between 1/2 and 1, and that of a with respect to d is
+   * 1/((d + 2)a), which is less than 1. 1 + d and t add at most 2, which the series magnifies by less
+   * than 1.1, as t < 0.25.
+   * Each term is calculated to the last digit of the sum, so it adds at most 7. As the terms are all
+   * positive, the sum, unlike that in `arccotangent`, cannot lose a digit. The final multiplications
+   * add at most 3.
+   */
+  function arcoth(Ctor, d) {
+    var c, i, k, p, r, t, t2,
+      n = 1,
+      pr = Ctor.precision;
+
+    // Estimate the optimum number of halvings, as in `arccotangent`. If d < 1, a < 1.16m + 1, where
+    // m = -d.e, which may be large, so first halve it about log2(1.16m + 1) more times to make it less
+    // than 1. As pr >= 10 there are at least two other halvings if d < 10, so t < tanh(0.25) < 0.25,
+    // and if d >= 10 then t < 1/11. So there are fewer terms than in `arccotangent`.
+    k = Math.sqrt(pr) / 2 + 1 - 3.4 * Math.max(d.e, 0);
+    k = k < 0 ? 0 : Math.min(k, MAX_HALVINGS) | 0;
+    if (d.e < 0) k += Math.log(1.16 * -d.e + 1) / Math.LN2 + 1 | 0;
+
+    for (i = k; i--;) d = d.plus(d.times(d.plus(2)).sqrt());
+
+    r = t = new Ctor(1).div(d.plus(1));
+    t2 = t.times(t);
+
+    // p is the number of digits of the next power of t that can affect r.
+    while ((p = pr + t.e + t2.e + 1 - r.e) > 0) {
+      Ctor.precision = p;
+      t = t.times(finalise(new Ctor(t2), p, 1));
+      n += 2;
+      c = t.div(n);
+      Ctor.precision = pr;
+      r = r.plus(c);
+    }
+
+    // Multiply by 2^k in parts of at most 2^53, as k may be more than 53 (see `MAX_HALVINGS`).
+    for (; k > 0; k -= 53) r = r.times(mathpow(2, Math.min(k, 53)));
+
+    return r;
+  }
+
+
+  // Return asin(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
   // cot(asin(x)) = sqrt(1 - x^2) / x
   function arcsine(Ctor, x) {
     var one = new Ctor(1);
@@ -2659,7 +2711,7 @@
   }
 
 
-  // Return atan(abs(x)), where x is non-zero. For use by `inverseTrig`.
+  // Return atan(abs(x)), where x is non-zero. For use by `correctlyRound`.
   // cot(atan(x)) = 1 / x
   function arctangent(Ctor, x) {
     return arccotangent(Ctor, new Ctor(1).div(x.abs()));
@@ -2668,7 +2720,7 @@
 
   /*
    * Return the angle a whose tangent is abs(y/x), or if x < 0, pi - a, where x and y are finite and
-   * non-zero. For use by `inverseTrig`.
+   * non-zero. For use by `correctlyRound`.
    *
    * cot(a) = abs(x/y)
    * cot((pi - a)/2) = tan(a/2) = 1 / (cot(a) + sqrt(cot(a)^2 + 1))
@@ -2695,6 +2747,47 @@
     }
 
     return arccotangent(Ctor, new Ctor(1).div(c.times(c).plus(1).sqrt().plus(c))).times(2);
+  }
+
+
+  /*
+   * Return asinh(abs(x)), where x is non-zero. For use by `correctlyRound` and `arcosh`.
+   *
+   * coth(asinh(x)/2) - 1 = (1 + sqrt(1 + x^2))/x - 1 = (1 + 1/(x + sqrt(x^2 + 1)))/x
+   *
+   * x is truncated to P digits, where P is `Ctor.precision`. As all the values are positive, the
+   * relative error of the argument of `arcoth` is then at most 8 units of 10^(1-P).
+   * If 2 * x.e > P, then x^2 > 10^(P+1), so sqrt(x^2 + 1) is x to within a relative 10^-(P+1)/2.
+   * If x.e > 2P, then x > 10^(2P+1), and coth(asinh(x)/4) - 1 is 1/sqrt(x/2) to within a relative
+   * 10^-P, so use that, as 1/x may underflow.
+   */
+  function arsinh(Ctor, x) {
+    var y,
+      pr = Ctor.precision;
+
+    x = finalise(x.abs(), pr, 1);
+
+    if (x.e > 2 * pr) return arcoth(Ctor, new Ctor(1).div(x.times(0.5).sqrt())).times(4);
+
+    y = 2 * x.e > pr ? x : x.times(x).plus(1).sqrt();
+
+    return arcoth(Ctor, new Ctor(1).div(x.plus(y)).plus(1).div(x)).times(2);
+  }
+
+
+  // Return atanh(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
+  // coth(atanh(x)) - 1 = (1 - x)/x
+  // 1 - x is calculated exactly, so that no digits are lost if x is close to 1, so the relative error
+  // of the argument of `arcoth` is at most 1 unit of 10^(1-P), where P is `Ctor.precision`.
+  function artanh(Ctor, x) {
+    var u;
+
+    x = x.abs();
+    external = false;
+    u = new Ctor(1).minus(x);
+    external = true;
+
+    return arcoth(Ctor, u.div(x));
   }
 
 
@@ -2802,7 +2895,7 @@
    * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
    *
    * Check 5 rounding digits if `repeating` is null, 4 otherwise.
-   * `repeating == null` if caller is `inverseTrig`, `log`, `pow` or `trig`,
+   * `repeating == null` if caller is `correctlyRound`, `log`, `pow` or `trig`,
    * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
    *
    * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
@@ -2885,6 +2978,60 @@
     }
 
     return arr.reverse();
+  }
+
+
+  /*
+   * Return a new Decimal whose value is fn(Ctor, x, y) with the sign `s`, correctly rounded to
+   * `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
+   * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh` or `artanh`, and
+   * returns the absolute value of acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x) or
+   * atanh(x). `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
+   *
+   * Calculate the result to pr + n significant digits plus guard digits, starting with n = 0, and check
+   * the 5 digits from pr + n + 1, as `trig` does. See `trig` for why that is sufficient.
+   * The error must be less than one unit in the last of those 5 digits. With sd = pr + n, and P the
+   * working precision, that requires 3k + 7m + 75 < 10^(P-sd-6), from the error bounds in
+   * `arccotangent` and `arcoth`. P - sd - 6 is 2 plus the number of digits of sd, so the right side is
+   * more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31P + 2, that is true for any sd.
+   *
+   * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
+   * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
+   * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic, and so are acosh(x), asinh(x) and
+   * atanh(x), as e to the power of each is algebraic. The precision of pi is not relevant, as pi is
+   * only used by `arctangent2` when its precision is sufficient.
+   */
+  function correctlyRound(Ctor, x, fn, s, y) {
+    var r, range, sd,
+      n = 0,
+      pr = Ctor.precision,
+      rm = Ctor.rounding;
+
+    // Intermediate values must not underflow or overflow.
+    Ctor.rounding = 1;
+    range = setRange(Ctor);
+
+    for (;;) {
+      sd = pr + n;
+      Ctor.precision = sd + 8 + (sd + '').length;
+      r = fn(Ctor, x, y);
+
+      // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
+      if (!checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
+
+      // Usually a few more digits are enough. If not, the argument is close to one that has a short
+      // result, and the run of zeros or nines is not usually longer than the number of digits of x and y.
+      n += n ? x.sd() + (y ? y.sd() : 0) + 10 : 10;
+    }
+
+    Ctor.precision = pr;
+    Ctor.rounding = rm;
+    setRange(Ctor, range);
+
+    // Set the sign before rounding.
+    r.s = s;
+
+    return finalise(r, pr, rm, true);
   }
 
 
@@ -3583,64 +3730,6 @@
     external = true;
 
     return r;
-  }
-
-
-  /*
-   * Return a new Decimal whose value is the arccosine, arcsine or arctangent of `x`, or if `fn` is
-   * `arctangent2` the value of atan2(y, x), as given by `fn`, correctly rounded to `Ctor.precision`
-   * significant digits using rounding mode `Ctor.rounding`.
-   * `x`, and `y` if given, are finite and non-zero, and abs(x) < 1 if `fn` is `arccosine` or `arcsine`.
-   *
-   * Calculate the result to pr + n significant digits plus guard digits, starting with n = 0, and check
-   * the 5 digits from pr + n + 1, as `trig` does. See `trig` for why that is sufficient.
-   * The error must be less than one unit in the last of those 5 digits. With sd = pr + n, and P the
-   * working precision, that requires 3k + 7m + 75 < 10^(P-sd-6), from the error bound in
-   * `arccotangent`. P - sd - 6 is 2 plus the number of digits of sd, so the right side is more than
-   * 100 * sd, and it is at least 1000. As k <= 50 and m < 1.31P + 2, that is true for any sd.
-   *
-   * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
-   * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
-   * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic. The precision of pi is not
-   * relevant, as pi is only used by `arctangent2` when its precision is sufficient.
-   */
-  function inverseTrig(Ctor, x, fn, y) {
-    var r, range, sd,
-      n = 0,
-      pr = Ctor.precision,
-      rm = Ctor.rounding;
-
-    // If x is tiny, asin(x) rounds as tan(x) does, as both are x plus less than abs(x)^3/2, and atan(x)
-    // rounds as sin(x) does, as both are x less at most abs(x)^3/2. `trig` has the same condition.
-    if ((fn === arcsine || fn === arctangent) && Math.max(pr + 1, x.sd()) <= -2 * x.e - 3) {
-      return trig(Ctor, x, fn === arcsine ? tangent : sine);
-    }
-
-    // Intermediate values must not underflow or overflow.
-    Ctor.rounding = 1;
-    range = setRange(Ctor);
-
-    for (;;) {
-      sd = pr + n;
-      Ctor.precision = sd + 8 + (sd + '').length;
-      r = fn(Ctor, x, y);
-
-      // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
-      if (!checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
-
-      // Usually a few more digits are enough. If not, the argument is close to one that has a short
-      // result, and the run of zeros or nines is not usually longer than the number of digits of x and y.
-      n += n ? x.sd() + (y ? y.sd() : 0) + 10 : 10;
-    }
-
-    Ctor.precision = pr;
-    Ctor.rounding = rm;
-    setRange(Ctor, range);
-
-    // Set the sign before rounding. The arccosine is always positive, and atan2(y, x) has the sign of y.
-    if (fn !== arccosine) r.s = (y || x).s;
-
-    return finalise(r, pr, rm, true);
   }
 
 
@@ -4821,7 +4910,7 @@
    * Return a new Decimal whose value is the inverse of the hyperbolic cosine of `x`, rounded to
    * `precision` significant digits using rounding mode `rounding`.
    *
-   * x {number|string|bigint|Decimal} A value in radians.
+   * x {number|string|bigint|Decimal}
    *
    */
   function acosh(x) {
@@ -4858,7 +4947,7 @@
    * Return a new Decimal whose value is the inverse of the hyperbolic sine of `x`, rounded to
    * `precision` significant digits using rounding mode `rounding`.
    *
-   * x {number|string|bigint|Decimal} A value in radians.
+   * x {number|string|bigint|Decimal}
    *
    */
   function asinh(x) {
@@ -4882,7 +4971,7 @@
    * Return a new Decimal whose value is the inverse of the hyperbolic tangent of `x`, rounded to
    * `precision` significant digits using rounding mode `rounding`.
    *
-   * x {number|string|bigint|Decimal} A value in radians.
+   * x {number|string|bigint|Decimal}
    *
    */
   function atanh(x) {
@@ -4960,7 +5049,7 @@
         external = true;
         r = finalise(r, pr, this.rounding, true);
       } else {
-        r = inverseTrig(this, x, arctangent2, y);
+        r = correctlyRound(this, x, arctangent2, y.s, y);
       }
     }
 

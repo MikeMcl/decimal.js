@@ -64,6 +64,10 @@
 * `atan2` is now faster, e.g. about three times as fast with a `precision` of `20`, and about 90 times as fast with a `precision` of `1000`.
 * `atan2` no longer throws a precision limit error for finite non-zero arguments when `x` is negative and `precision` is greater than 1021.
 * Fix `sin` and `atan` of `1e-9000000000000000` returning `0` instead of `1e-9000000000000000`, unless rounding towards zero, and returning a value such as `0.0001` if rounding away from zero. The same applied to `-1e-9000000000000000`. The result just below the argument underflowed to zero before it was rounded.
+* `acosh`, `asinh` and `atanh` are now always correctly rounded. As with `acos`, `asin` and `atan`, the result is recalculated with more digits until the rounding is certain, using calculated error bounds. Previously `asinh` and `atanh` were sometimes rounded incorrectly, e.g. with `precision` `20` and `ROUND_UP`, `asinh(-1e-30)` gave `-1.0000000000000000001e-30` instead of `-1e-30`, and with `ROUND_HALF_UP`, `atanh(0.4)` gave `0.42364893019360180685` instead of `0.42364893019360180686`.
+* `acosh`, `asinh` and `atanh` no longer throw a precision limit error when `precision` is greater than about 1010, as they no longer use `ln`.
+* `acosh`, `asinh` and `atanh` are now faster at higher precisions, e.g. about 4 to 6 times as fast with a `precision` of `500`, and 6 to 9 times as fast with a `precision` of `1000`, but slower at low precisions, e.g. up to half as fast with a `precision` of `20`.
+* Fix `acosh`, `asinh` and `atanh` being very slow, or throwing a `RangeError`, for an argument with a large exponent or many digits. E.g. `asinh('1e-100000')` and `asinh('1e100000')` took about 12 seconds, `acosh('1e100000')` about 6 seconds, and `asinh('1e9000000000000000')` threw a `RangeError`.
 
 #### 10.6.0
 * 06/07/2025
