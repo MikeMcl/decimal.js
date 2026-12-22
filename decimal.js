@@ -114,7 +114,7 @@
   // ----------------------------------- END OF EDITABLE DEFAULTS ------------------------------- //
 
 
-    Decimal, inexact, noConflict, quadrant,
+    Decimal, inexact, intPowTruncated, noConflict, quadrant,
     external = true,
 
     decimalError = '[DecimalError] ',
@@ -2211,12 +2211,35 @@
     e = mathfloor(y.e / LOG_BASE);
 
     // If y is a small integer use the 'exponentiation by squaring' algorithm.
+    // Calculate x^k to sd = pr + e significant digits plus guard digits, starting with e = 0. If no
+    // value was truncated, x^k is exact, so round it, or for a negative y divide 1 by it, which is
+    // also correctly rounded. Otherwise, as `correctlyRound` does, check the 5 digits after sd,
+    // which by the error bound in `intPow` are correct to within one unit in the last of them,
+    // and if the result may be at or near a rounding boundary, recalculate it with more digits.
+    // This ends, as with enough digits nothing is truncated.
     if (e >= y.d.length - 1 && (k = yn < 0 ? -yn : yn) <= MAX_SAFE_INTEGER) {
-      r = intPow(Ctor, x, k, pr);
+      for (e = 0;;) {
+        r = intPow(Ctor, x, k, pr + e);
 
-      // Divide r directly: passing it to the constructor (as div does) would apply minE and maxE
-      // to the intermediate value x^-y instead of only to the result.
-      return y.s < 0 ? divide(new Ctor(1), r, pr, rm) : finalise(r, pr, rm);
+        // Divide r directly: passing it to the constructor (as div does) would apply minE and maxE
+        // to the intermediate value x^-y instead of only to the result.
+        if (!intPowTruncated) return y.s < 0 ? divide(new Ctor(1), r, pr, rm) : finalise(r, pr, rm);
+
+        // 1/r is truncated to the 5 digits after sd. As r has a relative error less than
+        // 10^-(sd+5), so does 1/r, to first order.
+        if (y.s < 0) {
+          r = divide(new Ctor(1), r, pr + e + 5, 1);
+
+          // Underflow to zero or overflow to Infinity.
+          if (!r.d || !r.d[0]) return r;
+        }
+
+        // After the first check only a run of zeros or nines matters, so pass 1 as the rounding
+        // mode.
+        if (!checkRoundingDigits(r.d, pr + e, e ? 1 : rm)) return finalise(r, pr, rm);
+
+        e += e ? x.sd() + 10 : 10;
+      }
     }
 
     s = x.s;
@@ -3704,27 +3727,35 @@
 
 
   /*
-   * Return a new Decimal whose value is the value of Decimal `x` to the power `n`, where `n` is an
-   * integer of type number.
+   * Return a new Decimal whose value is the value of Decimal `x` to the power `n`, where `n` is a
+   * non-negative integer of type number, calculated to at least `pr` significant digits plus 21
+   * guard digits. Set `intPowTruncated` to true if any value was truncated, otherwise to false,
+   * in which case the result is exact.
    *
-   * Implements 'exponentiation by squaring'. Called by `pow`, `parseNonDecimal`
-   * and `root`.
+   * Implements 'exponentiation by squaring'. Called by `pow`, `parseNonDecimal`, `rootn` and
+   * `exactLog2`.
    *
+   * Error bound, for use by `pow`:
+   * Each value is truncated to k = ceil(pr/7 + 4) words, which is at least 7(k - 1) + 1 >= pr + 22
+   * digits, so with a relative error less than t = 10^-(pr+21). Squaring doubles the relative
+   * error, so x^(2^j) has a relative error less than (2^j - 1)t, and multiplying it into r adds
+   * less than t, so the relative error of the result is less than n*t (products of errors are
+   * negligible). As n <= 2^53 < 10^16, that is less than 10^-(pr+5), i.e. less than one unit in
+   * the 5th digit after the first pr digits.
    */
   function intPow(Ctor, x, n, pr) {
-    var isTruncated,
-      r = new Ctor(1),
+    var r = new Ctor(1),
 
       // Max n of 9007199254740991 takes 53 loop iterations.
-      // Maximum digits array length; leaves [28, 34] guard digits.
       k = Math.ceil(pr / LOG_BASE + 4);
 
     external = false;
+    intPowTruncated = false;
 
     for (;;) {
       if (n % 2) {
         r = r.times(x);
-        if (truncate(r.d, k)) isTruncated = true;
+        if (truncate(r.d, k)) intPowTruncated = true;
       }
 
       n = mathfloor(n / 2);
@@ -3732,12 +3763,13 @@
 
         // To ensure correct rounding when r.d is truncated, increment the last word if it is zero.
         n = r.d.length - 1;
-        if (isTruncated && r.d[n] === 0) ++r.d[n];
+        if (intPowTruncated && r.d[n] === 0) ++r.d[n];
         break;
       }
 
+      // A truncated x makes r inexact even if r is never truncated, e.g. if n is a power of 2.
       x = x.times(x);
-      truncate(x.d, k);
+      if (truncate(x.d, k)) intPowTruncated = true;
     }
 
     external = true;
