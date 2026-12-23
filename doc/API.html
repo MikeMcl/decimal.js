@@ -870,10 +870,6 @@ Decimal.set({ precision: 50, defaults: true })</pre>
       knows that the assignment is valid.
     </p>
     <pre>Decimal.precision = 40</pre>
-    <p>
-      See <a href='#Errors'>Errors</a> for when to use this method to restore the settings after an
-      unexpected error.
-    </p>
 
 
 
@@ -3125,21 +3121,11 @@ try {
   }
 }</pre>
     <p>
-      Some methods temporarily change <code>precision</code> and <code>rounding</code> during a
-      calculation. If the JavaScript runtime throws an error before they are restored, a stack
-      overflow for example, and the program continues, use <a href='#Dset'><code>set</code></a> to
-      restore them. Also restore <code>minE</code> and <code>maxE</code> if not using their default
-      values.
+      It is safe to catch an error and continue. An error thrown during a calculation, whether by this
+      library or by the JavaScript runtime (a stack overflow, for example), does not affect any later
+      calculation. No calculation changes the settings of a Decimal constructor, even temporarily, and
+      there is no internal state that could be left inconsistent, so there is nothing to restore.
     </p>
-    <p>This is <i>not</i> necessary after a Decimal Error.</p>
-    <pre>
-try {
-  // ...
-} catch (e) {
-  if (!/DecimalError/.test(e.message)) {
-    Decimal.set({ precision: 50, rounding: 4 })
-  }
-}</pre>
 
 
 

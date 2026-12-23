@@ -1,0 +1,187 @@
+// Tests that a calculation never changes a constructor or its operands, so that it cannot leave
+// either in an invalid state, however it ends, and that both can be frozen.
+if (typeof T === 'undefined') require('../setup');
+
+T('robustness', function () {
+  var D, i, j, key, manyDigits, narrow, one, ref, x,
+    t = T.assert,
+    settings = { defaults: true, precision: 20, rounding: 4 },
+
+    // One or more calls of each method that does more than one operation, as [x, method, y].
+    calls = [
+      ['2.5', 'acos'], ['0.3', 'acos'], ['2.5', 'acosh'], ['0.3', 'asin'], ['0.3', 'asinh'],
+      ['2.5', 'atan'], ['0.3', 'atanh'], ['2.5', 'cbrt'], ['2.5', 'cos'], ['1e-20', 'cos'],
+      ['2.5', 'cosh'], ['1e-20', 'cosh'], ['2.5', 'div', '0.7'], ['25', 'divToInt', '0.7'],
+      ['2.5', 'eq', '2.6', '0.2'], ['2.5', 'exp'], ['2.5', 'ln'], ['1e2000000000000000', 'ln'],
+      ['2.5', 'log'], ['2.5', 'log', '3'], ['8', 'log', '2'], ['2.5', 'minus', '0.7'],
+      ['1e30', 'mod', '0.7'], ['1e3000', 'mod', '0.7'], ['2.5', 'plus', '0.7'], ['2.5', 'pow', '0.7'],
+      ['2.5', 'pow', '-31'], ['6.25', 'pow', '0.5'], ['2.5', 'rootn', 5], ['2.5', 'sin'],
+      ['1e-20', 'sin'], ['2.5', 'sinh'], ['2.5', 'sqrt'], ['2.5', 'tan'], ['0.3', 'tanh'],
+      ['99', 'tanh'], ['2.5', 'times', '0.7'], ['2.5', 'toBinary'], ['2.5', 'toExponential', 0],
+      ['2.5', 'toFixed', 0], ['0.3', 'toFraction'], ['0.3', 'toFraction', '7'],
+      ['2.5', 'toNearest', '0.7'], ['2.5', 'toPrecision', 1]
+    ],
+    staticCalls = [
+      ['atan2', '2.5', '-0.7'], ['atan2', '1e-30', '3'], ['atan2', '0', '-3'],
+      ['hypot', '3', '4', '5'], ['sum', '3', '-4', '5'], ['random']
+    ];
+
+  // Convert the numeric strings of `c` to Decimals, optionally frozen.
+  function toDecimals(c, isFrozen) {
+    return c.map(function (v) {
+      if (!/\d/.test(v) || typeof v != 'string' || /[a-z]{3}/.test(v)) return v;
+      v = new D(v);
+      if (isFrozen) Object.freeze(Object.freeze(v).d);
+      return v;
+    });
+  }
+
+  function call(c) {
+    return c[0][c[1]](c[2], c[3]);
+  }
+
+  function staticCall(c) {
+    return D[c[0]](c[1], c[2], c[3]);
+  }
+
+  // The settings, and a result that shows whether values are being rounded.
+  function getState() {
+    return [D.precision, D.rounding, D.minE, D.maxE, one.div(3), manyDigits.plus(one)].join();
+  }
+
+  // Call `fn` when there are `n` levels left before the stack overflows, and return true if it throws.
+  function callNearOverflow(fn, c, n) {
+    var isError = false;
+
+    (function descend() {
+      try {
+        descend();
+      } catch (e) {}
+
+      if (--n === 0) {
+        try {
+          fn(c);
+        } catch (e) {
+          isError = true;
+        }
+      }
+    })();
+
+    return isError;
+  }
+
+  function testOverflow(fn, c) {
+    var n, state,
+      isValid = true;
+
+    D = Decimal.clone(settings);
+    one = new D(1);
+    manyDigits = new D('1.23456789012345678901234');
+    c = toDecimals(c);
+
+    // V8 cannot recover from a stack overflow when it is compiling a regular expression, so make sure
+    // that any used are already compiled.
+    for (n = 0; n < 4; n++) fn(c);
+    state = getState();
+
+    // Stop when there is enough of the stack left for the call to succeed.
+    for (n = 1; n < 200 && callNearOverflow(fn, c, n); n += 3) {
+      if (getState() !== state) isValid = false;
+    }
+
+    // At least one of the calls must have failed for this to be a test.
+    t(isValid && n > 1);
+  }
+
+  // Fill most of the stack first, as otherwise it would have to be filled for each call.
+  callNearOverflow(function () {
+    for (i = 0; i < calls.length; i++) testOverflow(call, calls[i]);
+    for (i = 0; i < staticCalls.length; i++) testOverflow(staticCall, staticCalls[i]);
+  }, 0, 500);
+
+  // Check that the above was not itself ended by a stack overflow.
+  T.assertEqual(calls.length + staticCalls.length, i + calls.length);
+
+  // A frozen constructor, and frozen operands.
+
+  function testFrozen(fn, c) {
+    var expected;
+    D = Decimal.clone(settings);
+    expected = String(fn(toDecimals(c)));
+    Object.freeze(D);
+    T.assertEqual(expected, String(fn(toDecimals(c, true))));
+  }
+
+  for (i = 0; i < calls.length; i++) testFrozen(call, calls[i]);
+  for (i = 0; i < staticCalls.length; i++) {
+    if (staticCalls[i][0] != 'random') testFrozen(staticCall, staticCalls[i]);
+  }
+
+  // The remaining methods do not change a frozen operand either.
+  D = Decimal.clone(settings);
+  x = Object.freeze(new D('-12345.678'));
+  Object.freeze(x.d);
+  for (key in { abs: 1, ceil: 1, dp: 1, floor: 1, isInt: 1, neg: 1, round: 1, sd: 1, toBigInt: 1,
+      toFormat: 1, toHex: 1, toJSON: 1, toNumber: 1, toOctal: 1, toString: 1, trunc: 1, valueOf: 1 }) {
+    if (x[key]) T.assertEqual(String(new D('-12345.678')[key]()), String(x[key]()));
+  }
+  T.assertEqual('-12345.7', x.toDP(1).toString());
+  T.assertEqual('-12000', x.toSD(2).toString());
+  T.assertEqual('5', x.clamp(5, 7).toString());
+  T.assertEqual('-12345.678', D.min(x, 3).toString());
+
+  // The exponent range is only applied to the operands and the result, not to intermediate values.
+  // The operands and results here are all less than 10 and at least 1, so have an exponent of 0.
+  narrow = [
+    ['6.3', 'acosh'], ['3.1', 'asinh'], ['4.7', 'atan'], ['6.3', 'cbrt'], ['1.7', 'cosh'],
+    ['9.7', 'div', '3.1'], ['2.1', 'exp'], ['9.3', 'ln'], ['9.3', 'log', '3.1674'], ['8', 'log', '2'],
+    ['9.7', 'mod', '3.3'], ['3.1', 'pow', '1.9335'], ['1.21', 'pow', '1.5'], ['1.7', 'pow', '3'],
+    ['6.3', 'rootn', 5], ['1.7', 'sin'], ['1.7', 'sinh'], ['2', 'sqrt'], ['1.2', 'tan'],
+    ['6.1', 'toNearest', '3.1']
+  ];
+
+  for (i = 0; i < narrow.length; i++) {
+    for (j = 0; j < 9; j++) {
+      if (narrow[i][1] == 'sin' && j != 0 && j != 2) continue;
+      D = Decimal.clone({ defaults: true, precision: narrow[i][1] == 'sin' ? 1 : 25, rounding: j });
+      ref = String(call(toDecimals(narrow[i])));
+      D.set({ minE: 0, maxE: 0 });
+      T.assertEqual(ref, String(call(toDecimals(narrow[i]))));
+    }
+  }
+
+  D = Decimal.clone({ defaults: true, minE: 0, maxE: 0 });
+  T.assertEqual('5', String(D.hypot(3, 4)));
+  T.assertEqual('6', String(D.sum(9, 9, 9, -9, -9, -3)));
+  T.assertEqual('2.1112158270654807747', String(D.atan2(5, -3)));
+  T.assertEqual('3,1', String(new D(3).toFraction()));
+
+  // An operand that is outside a range set after it was created.
+  D = Decimal.clone({ defaults: true });
+  one = new D('1e5');
+  manyDigits = new D('1e-5');
+  D.set({ minE: -3, maxE: 3 });
+  T.assertEqual('Infinity', String(one.pow('0.5')));
+  T.assertEqual('0', String(one.pow(-1)));
+  T.assertEqual('0', String(manyDigits.pow('0.5')));
+  T.assertEqual('1', String(one.tanh()));
+  T.assertEqual('5', String(one.log()));
+
+  // Terminating a script does not run its `finally` blocks.
+  if (typeof window == 'undefined') {
+    D = Decimal.clone(settings);
+    one = new D(1);
+    manyDigits = new D('1.23456789012345678901234');
+    ref = getState();
+    for (i = 0; i < 3; i++) {
+      try {
+        require('vm').runInNewContext('for (;;) f()', {
+          f: function () { new D('12345.678').sin(); D.atan2('1.2', '-3'); new D('2.5').pow('0.7'); }
+        }, { timeout: 5 + i });
+      } catch (e) {
+        T.assertEqual('ERR_SCRIPT_EXECUTION_TIMEOUT', e.code);
+      }
+      T.assertEqual(ref, getState());
+    }
+  }
+});

@@ -51,7 +51,9 @@
 * Fix `tanh` being very slow for a large argument, and returning `NaN` for one above about `1e16`. If the absolute value of the argument is greater than `(precision + 2) * ln(10) / 2 + 0.35`, the result is now worked out without calculating `sinh`, e.g. `tanh(3000)` and `tanh(1e20)` return `1` at once.
 * `cosh` and `sinh` now return `Infinity` or `-Infinity` at once if the absolute value of the argument is greater than `(maxE + 4) * ln(10)`, rather than calculating a result that overflows. E.g. `cosh(1e20)` previously never returned, and with `maxE` `308`, `cosh(200000)` took about half a second.
 * #193 Document how to use degrees with the trigonometric methods.
-* #97 `clone`, `config` and `set` now also restore the library's internal state, in case an unexpected error during a calculation, e.g. a stack overflow, left it changed. Previously, results could remain unrounded even after the settings were restored.
+* #97 An unexpected error during a calculation, e.g. a stack overflow, no longer affects later results. Previously, it could leave `precision`, `rounding`, `minE` or `maxE` changed, or later results unrounded. No calculation now changes the settings of a constructor, even temporarily, so a constructor can be frozen, as can a Decimal and its digits.
+* Fix `log10` returning `NaN` when `maxE` is `0`, as the base, `10`, became `Infinity`.
+* Fix `pow` and `tanh` sometimes returning an incorrect result, or throwing a `TypeError`, when `minE` or `maxE` was changed after the Decimal was created and its value is now beyond them.
 * `sqrt(-0)` now returns `0` rather than `-0`, as an even root is never negative. This differs from `Math.sqrt`, but is consistent with `pow(-0, 0.5)`.
 * `cbrt` and `sqrt` now share an implementation, which is faster, particularly at higher precisions.
 * Fix `cbrt` never returning, or returning a result with the wrong exponent, for some arguments with an exponent beyond about `6.755e15` or `-6.755e15`, e.g. `cbrt('1e6800000000000000')`.

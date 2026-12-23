@@ -419,40 +419,6 @@ T('config', function () {
   Decimal.config({ defaults: true });
   t(Decimal.format.suffix === '');
 
-  // The internal state is restored, so that results are rounded, if an unexpected error left it
-  // changed. `times` is replaced to simulate an error during a calculation.
-
-  function isRounded(Ctor) {
-    return new Ctor('1.11111111111111111111111').plus(1).sd() === Ctor.precision;
-  }
-
-  function testRestore(restore) {
-    var error,
-      times = Decimal.prototype.times;
-
-    Decimal.prototype.times = function () { throw Error('Unexpected'); };
-    try {
-      Decimal.hypot(3, 4);
-    } catch (e) {
-      error = e;
-    }
-    Decimal.prototype.times = times;
-
-    t(error.message === 'Unexpected');
-    t(!isRounded(Decimal));
-    restore();
-    t(isRounded(Decimal));
-    t(isRounded(D10));
-  }
-
-  var D10 = Decimal.clone({ precision: 10 });
-
-  testRestore(function () { Decimal.config({ defaults: true }); });
-  testRestore(function () { Decimal.config({ precision: 20 }); });
-  testRestore(function () { D10.config({}); });
-  testRestore(function () { Decimal.clone(); });
-  testRestore(function () { Decimal.clone({ defaults: true }); });
-
   // Decimal.set is an alias for Decimal.config
   T.assertEqual(Decimal.set, Decimal.config);
 });

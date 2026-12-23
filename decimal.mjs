@@ -110,8 +110,7 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
 // ----------------------------------- END OF EDITABLE DEFAULTS ------------------------------- //
 
 
-  inexact, intPowTruncated, quadrant,
-  external = true,
+  inexact, intPowTruncated, ONE,
 
   decimalError = '[DecimalError] ',
   invalidArgument = decimalError + 'Invalid argument: ',
@@ -276,42 +275,11 @@ P.clampedTo = P.clamp = function (min, max) {
  *
  */
 P.comparedTo = P.cmp = function (y, tolerance) {
-  var i, j, xd, xdL, xs, yd, ydL, ys,
-    x = this;
+  var x = this;
 
   y = new x.constructor(y);
 
-  if (tolerance !== void 0) return compareWithin(x, y, tolerance);
-
-  xd = x.d;
-  yd = y.d;
-  xs = x.s;
-  ys = y.s;
-
-  // Either NaN or ±Infinity?
-  if (!xd || !yd) {
-    return !xs || !ys ? NaN : xs !== ys ? xs : xd === yd ? 0 : !xd ^ xs < 0 ? 1 : -1;
-  }
-
-  // Either zero?
-  if (!xd[0] || !yd[0]) return xd[0] ? xs : yd[0] ? -ys : 0;
-
-  // Signs differ?
-  if (xs !== ys) return xs;
-
-  // Compare exponents.
-  if (x.e !== y.e) return x.e > y.e ^ xs < 0 ? 1 : -1;
-
-  xdL = xd.length;
-  ydL = yd.length;
-
-  // Compare digit by digit.
-  for (i = 0, j = xdL < ydL ? xdL : ydL; i < j; ++i) {
-    if (xd[i] !== yd[i]) return xd[i] > yd[i] ^ xs < 0 ? 1 : -1;
-  }
-
-  // Compare lengths.
-  return xdL === ydL ? 0 : xdL > ydL ^ xs < 0 ? 1 : -1;
+  return tolerance === void 0 ? compareTo(x, y) : compareWithin(x, y, tolerance);
 };
 
 
@@ -358,10 +326,11 @@ P.cosine = P.cos = function () {
  *
  */
 P.cubeRoot = P.cbrt = function () {
-  var x = this;
+  var x = this,
+    Ctor = x.constructor;
 
-  // ±0, ±Infinity or NaN?
-  return x.d && x.d[0] ? root(x, 3) : new x.constructor(x);
+  // Not ±0, ±Infinity or NaN?
+  return new Ctor(x.d && x.d[0] ? root(x, 3, Ctor.precision, Ctor.rounding) : x);
 };
 
 
@@ -410,7 +379,9 @@ P.decimalPlaces = P.dp = function () {
  *
  */
 P.dividedBy = P.div = function (y) {
-  return divide(this, new this.constructor(y));
+  var x = this,
+    Ctor = x.constructor;
+  return new Ctor(divide(x, new Ctor(y), Ctor.precision, Ctor.rounding));
 };
 
 
@@ -422,7 +393,7 @@ P.dividedBy = P.div = function (y) {
 P.dividedToIntegerBy = P.divToInt = function (y) {
   var x = this,
     Ctor = x.constructor;
-  return finalise(divide(x, new Ctor(y), 0, 1, 1), Ctor.precision, Ctor.rounding);
+  return new Ctor(roundTo(divide(x, new Ctor(y), 0, 1, 1), Ctor.precision, Ctor.rounding));
 };
 
 
@@ -483,10 +454,9 @@ P.greaterThanOrEqualTo = P.gte = function (y, tolerance) {
  *
  */
 P.hyperbolicCosine = P.cosh = function () {
-  var r,
-    x = this,
+  var x = this,
     Ctor = x.constructor,
-    pr = Ctor.precision;
+    p = Ctor.precision;
 
   if (!x.isFinite()) return new Ctor(x.s ? 1 / 0 : NaN);
   if (x.isZero()) return new Ctor(1);
@@ -496,14 +466,10 @@ P.hyperbolicCosine = P.cosh = function () {
   if (x.abs().gt((Ctor.maxE + 4) / LOG10_E)) return new Ctor(1 / 0);
 
   // If x is tiny, cosh(x) - 1 < x^2 is too small to reach a rounding boundary, so use 1 nudged up.
-  // As in `trig`, if pr + 1 <= -2 * x.e - 3, then x^2 < 10^-(pr+2), and both cosh(x) and the nudged 1
-  // are between 1 and 1 + 5 * 10^-pr, the lowest rounding boundary above it. The nudged 1 is exact,
-  // and with `external` false it does not underflow before it is rounded.
-  if (pr + 1 <= -2 * x.e - 3) {
-    external = false;
-    r = new Ctor(1).plus('1e-' + (pr + 2));
-    external = true;
-    return finalise(r, pr, Ctor.rounding, true);
+  // As in `trig`, if p + 1 <= -2 * x.e - 3, then x^2 < 10^-(p+2), and both cosh(x) and the nudged 1
+  // are between 1 and 1 + 5 * 10^-p, the lowest rounding boundary above it. The nudged 1 is exact.
+  if (p + 1 <= -2 * x.e - 3) {
+    return new Ctor(roundTo(plus(ONE, '1e-' + (p + 2), p), p, Ctor.rounding, true));
   }
 
   return correctlyRound(Ctor, x, hyperbolicCosine, 1);
@@ -564,25 +530,22 @@ P.hyperbolicTangent = P.tanh = function () {
   var r,
     x = this,
     Ctor = x.constructor,
-    pr = Ctor.precision;
+    p = Ctor.precision;
 
   if (!x.isFinite()) return new Ctor(x.s);
   if (x.isZero()) return new Ctor(x);
 
   // If x is tiny, tanh(x) rounds as sin(x) does, as both are nearer to zero than x by less than
   // abs(x)^3/2. `trig` has the same condition.
-  if (Math.max(pr + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, sine);
+  if (Math.max(p + 1, x.sd()) <= -2 * x.e - 3) return trig(Ctor, x, sine);
 
-  // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > (pr + 2) * ln(10) / 2 + 0.35 is less than
-  // 10^-(pr+2), so abs(tanh(x)) and 1 nudged down are both between 1 - 5 * 10^-(pr+1), the highest
-  // rounding boundary below 1, and 1. So use 1 nudged down, with the sign of x. It is exact, and
-  // with `external` false it does not underflow before it is rounded.
-  if (x.abs().gt((pr + 2) / LOG10_E / 2 + 0.35)) {
-    external = false;
-    r = new Ctor(1).minus('1e-' + (pr + 2));
-    external = true;
+  // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > (p + 2) * ln(10) / 2 + 0.35 is less than
+  // 10^-(p+2), so abs(tanh(x)) and 1 nudged down are both between 1 - 5 * 10^-(p+1), the highest
+  // rounding boundary below 1, and 1. So use 1 nudged down, with the sign of x. It is exact.
+  if (compareTo(toPositive(x), toF((p + 2) / LOG10_E / 2 + 0.35)) > 0) {
+    r = minus(ONE, '1e-' + (p + 2), p);
     r.s = x.s;
-    return finalise(r, pr, Ctor.rounding, true);
+    return new Ctor(roundTo(r, p, Ctor.rounding, true));
   }
 
   return correctlyRound(Ctor, x, hyperbolicTangent, x.s);
@@ -906,9 +869,9 @@ P.logarithm = P.log = function (base) {
     arg = this,
     Ctor = arg.constructor;
 
-  // Default base is 10.
+  // Default base is 10. An F, as 10 is Infinity as a Decimal if `Ctor.maxE` is 0.
   if (base == null) {
-    base = new Ctor(10);
+    base = toF(10);
     isBase10 = true;
   } else {
     base = new Ctor(base);
@@ -934,27 +897,16 @@ P.logarithm = P.log = function (base) {
   // quotient truncated to sd + 10 digits, each have one less than 10^-(sd+9). The total, less than
   // 1.1 * 10^-(sd+8), is less than 0.0011 u5.
   //
-  // log[base](arg) is either rational, p/q, when arg^q = base^p, or transcendental
+  // log[base](arg) is either rational, n/q, when arg^q = base^n, or transcendental
   // (Gelfond-Schneider), so only an exact result can be on a rounding boundary or have a run of
   // zeros or nines that never ends, and `isExactPower` checks for one.
-  return correctlyRound(Ctor, arg, function (Ctor, x, b, sd) {
-    var r;
-
-    if (isBase10 && sd + 10 > LN10_PRECISION) return;
-    external = false;
-    r = naturalLogarithm(x, sd, true);
-
-    if (r) {
-      d = isBase10 ? getLn10(Ctor, sd + 10) : naturalLogarithm(b, sd, true);
-      r = d && divide(r, d, sd + 10, 1);
-    }
-
-    external = true;
-    return r;
+  return correctlyRound(Ctor, arg, function (x, wp, b, sd) {
+    b = isBase10 ? getLn10(sd + 10) : naturalLogarithm(b, sd);
+    return divide(naturalLogarithm(x, sd), b, sd + 10, 1);
 
   // The result is negative if one of arg and base is less than 1 and the other is not.
   }, (arg.e < 0) == (base.e < 0) ? 1 : -1, base, function (t) {
-    return isExactPower(Ctor, base, t, arg);
+    return isExactPower(base, t, arg);
   });
 };
 
@@ -981,7 +933,7 @@ P.logarithm = P.log = function (base) {
  *
  */
 P.minus = P.sub = function (y) {
-  var d, e, i, j, k, len, pr, rm, xd, xe, xLTy, yd,
+  var p, rm,
     x = this,
     Ctor = x.constructor;
 
@@ -1004,129 +956,10 @@ P.minus = P.sub = function (y) {
     return y;
   }
 
-  // If signs differ...
-  if (x.s != y.s) {
-    y.s = -y.s;
-    return x.plus(y);
-  }
-
-  xd = x.d;
-  yd = y.d;
-  pr = Ctor.precision;
+  p = Ctor.precision;
   rm = Ctor.rounding;
 
-  // If either is zero...
-  if (!xd[0] || !yd[0]) {
-
-    // Return y negated if x is zero and y is non-zero.
-    if (yd[0]) y.s = -y.s;
-
-    // Return x if y is zero and x is non-zero.
-    else if (xd[0]) y = new Ctor(x);
-
-    // Return zero if both are zero.
-    // From IEEE 754 (2008) 6.3: 0 - 0 = -0 - -0 = -0 when rounding to -Infinity.
-    else return new Ctor(rm === 3 ? -0 : 0);
-
-    return external ? finalise(y, pr, rm) : y;
-  }
-
-  // x and y are finite, non-zero numbers with the same sign.
-
-  // Calculate base 1e7 exponents.
-  e = mathfloor(y.e / LOG_BASE);
-  xe = mathfloor(x.e / LOG_BASE);
-
-  xd = xd.slice();
-  k = xe - e;
-
-  // If base 1e7 exponents differ...
-  if (k) {
-    xLTy = k < 0;
-
-    if (xLTy) {
-      d = xd;
-      k = -k;
-      len = yd.length;
-    } else {
-      d = yd;
-      e = xe;
-      len = xd.length;
-    }
-
-    // Numbers with massively different exponents would result in a very high number of
-    // zeros needing to be prepended, but this can be avoided while still ensuring correct
-    // rounding by limiting the number of zeros to `Math.ceil(pr / LOG_BASE) + 2`.
-    i = Math.max(Math.ceil(pr / LOG_BASE), len) + 2;
-
-    if (k > i) {
-      k = i;
-      d.length = 1;
-    }
-
-    // Prepend zeros to equalise exponents.
-    d.reverse();
-    for (i = k; i--;) d.push(0);
-    d.reverse();
-
-  // Base 1e7 exponents equal.
-  } else {
-
-    // Check digits to determine which is the bigger number.
-
-    i = xd.length;
-    len = yd.length;
-    xLTy = i < len;
-    if (xLTy) len = i;
-
-    for (i = 0; i < len; i++) {
-      if (xd[i] != yd[i]) {
-        xLTy = xd[i] < yd[i];
-        break;
-      }
-    }
-
-    k = 0;
-  }
-
-  if (xLTy) {
-    d = xd;
-    xd = yd;
-    yd = d;
-    y.s = -y.s;
-  }
-
-  len = xd.length;
-
-  // Append zeros to `xd` if shorter.
-  // Don't add zeros to `yd` if shorter as subtraction only needs to start at `yd` length.
-  for (i = yd.length - len; i > 0; --i) xd[len++] = 0;
-
-  // Subtract yd from xd.
-  for (i = yd.length; i > k;) {
-
-    if (xd[--i] < yd[i]) {
-      for (j = i; j && xd[--j] === 0;) xd[j] = BASE - 1;
-      --xd[j];
-      xd[i] += BASE;
-    }
-
-    xd[i] -= yd[i];
-  }
-
-  // Remove trailing zeros.
-  for (; xd[--len] === 0;) xd.pop();
-
-  // Remove leading zeros and adjust exponent accordingly.
-  for (; xd[0] === 0; xd.shift()) --e;
-
-  // Zero?
-  if (!xd[0]) return new Ctor(rm === 3 ? -0 : 0);
-
-  y.d = xd;
-  y.e = getBase10Exponent(xd, e);
-
-  return external ? finalise(y, pr, rm) : y;
+  return finalise(subtractFrom(x, y, p, rm), p, rm);
 };
 
 
@@ -1167,7 +1000,8 @@ P.minus = P.sub = function (y) {
 P.modulo = P.mod = function (y) {
   var d, k, m, q, r, s, shift, xe, ye,
     x = this,
-    Ctor = x.constructor;
+    Ctor = x.constructor,
+    p = Ctor.precision;
 
   y = new Ctor(y);
 
@@ -1182,13 +1016,10 @@ P.modulo = P.mod = function (y) {
   // If y is ±Infinity, return x if it is zero or has the sign s, else return Infinity with sign s.
   if (!y.d) {
     if (x.d[0] && x.s != s) return new Ctor(s / 0);
-    r = finalise(new Ctor(x), Ctor.precision, Ctor.rounding);
+    r = finalise(new Ctor(x), p, Ctor.rounding);
     r.s = s;
     return r;
   }
-
-  // Prevent rounding of intermediate calculations.
-  external = false;
 
   // Express the gap in base 1e7 digits so it is always a safe integer.
   xe = mathfloor(x.e / LOG_BASE) - x.d.length + 1;
@@ -1201,21 +1032,21 @@ P.modulo = P.mod = function (y) {
 
     // Reduce the dividend modulo 2|y| by repeated squaring, preserving the parity
     // of the quotient for ROUND_HALF_EVEN.
-    x = new Ctor(x);
+    x = toF(x);
     x.e -= xe * LOG_BASE;
-    d = y.times(2);
+    d = times(y, 2);
     d.e -= ye * LOG_BASE;
-    k = new Ctor(BASE);
+    k = toF(BASE);
 
     for (; shift; shift = mathfloor(shift / 2)) {
       if (shift % 2) {
-        x = x.times(k);
-        x = x.minus(divide(x, d, 0, 1, 1).times(d));
+        x = times(x, k);
+        x = minus(x, times(d, divide(x, d, 0, 1, 1)), p);
       }
 
       if (shift > 1) {
-        k = k.times(k);
-        k = k.minus(divide(k, d, 0, 1, 1).times(d));
+        k = times(k, k);
+        k = minus(k, times(d, divide(k, d, 0, 1, 1)), p);
       }
     }
 
@@ -1226,17 +1057,13 @@ P.modulo = P.mod = function (y) {
 
     // Euclidean division: q = sign(y) * floor(x / abs(y))
     // result = x - q * y    where  0 <= result < abs(y)
-    q = divide(x, y.abs(), 0, 3, 1);
+    q = divide(x, toPositive(y), 0, 3, 1);
     q.s *= y.s;
   } else {
     q = divide(x, y, 0, m, 1);
   }
 
-  r = x.minus(q.times(y));
-
-  external = true;
-
-  finalise(r, Ctor.precision, Ctor.rounding);
+  r = new Ctor(roundTo(minus(x, times(y, q), p), p, Ctor.rounding));
 
   // The sign of a zero must not depend on the rounding mode used by the subtraction.
   if (r.isZero()) r.s = s;
@@ -1250,9 +1077,33 @@ P.modulo = P.mod = function (y) {
  * i.e. the base e raised to the power the value of this Decimal, rounded to `precision`
  * significant digits using rounding mode `rounding`.
  *
+ *  exp(Infinity)  = Infinity
+ *  exp(-Infinity) = 0
+ *  exp(NaN)       = NaN
+ *  exp(±0)        = 1
+ *
  */
 P.naturalExponential = P.exp = function () {
-  return naturalExponential(this);
+  var x = this,
+    Ctor = x.constructor,
+    p = Ctor.precision;
+
+  // 0/NaN/Infinity?
+  if (!x.d || !x.d[0] || x.e > 17) {
+
+    return new Ctor(x.d
+      ? !x.d[0] ? 1 : x.s < 0 ? 0 : 1 / 0
+      : x.s ? x.s < 0 ? 0 : x : 0 / 0);
+  }
+
+  // If |x| < 10^-(p + 2) there is no rounding boundary between 1 + x and exp(x), so return
+  // 1 + x rounded. Otherwise, as the result for a tiny x has a long run of zeros or nines after
+  // its first digit, getting past it would need a precision of about -x.e digits.
+  // Use x itself rather than a copy, as copying an x created before minE was raised could make
+  // it zero.
+  if (x.e < -p - 2) return x.plus(1);
+
+  return new Ctor(naturalExponential(x, p, Ctor.rounding));
 };
 
 
@@ -1260,9 +1111,26 @@ P.naturalExponential = P.exp = function () {
  * Return a new Decimal whose value is the natural logarithm of the value of this Decimal,
  * rounded to `precision` significant digits using rounding mode `rounding`.
  *
+ *  ln(-n)        = NaN
+ *  ln(0)         = -Infinity
+ *  ln(-0)        = -Infinity
+ *  ln(1)         = 0
+ *  ln(Infinity)  = Infinity
+ *  ln(-Infinity) = NaN
+ *  ln(NaN)       = NaN
+ *
  */
 P.naturalLogarithm = P.ln = function () {
-  return naturalLogarithm(this);
+  var x = this,
+    xd = x.d,
+    Ctor = x.constructor;
+
+  // Is x negative or Infinity, NaN, 0 or 1?
+  if (x.s < 0 || !xd || !xd[0] || !x.e && xd[0] == 1 && xd.length == 1) {
+    return new Ctor(xd && !xd[0] ? -1 / 0 : x.s != 1 ? NaN : xd ? 0 : x);
+  }
+
+  return new Ctor(naturalLogarithm(x, Ctor.precision, Ctor.rounding));
 };
 
 
@@ -1300,7 +1168,7 @@ P.negated = P.neg = function () {
  *
  */
 P.plus = P.add = function (y) {
-  var carry, d, e, i, k, len, pr, rm, xd, yd,
+  var p, rm,
     x = this,
     Ctor = x.constructor;
 
@@ -1321,94 +1189,10 @@ P.plus = P.add = function (y) {
     return y;
   }
 
-   // If signs differ...
-  if (x.s != y.s) {
-    y.s = -y.s;
-    return x.minus(y);
-  }
-
-  xd = x.d;
-  yd = y.d;
-  pr = Ctor.precision;
+  p = Ctor.precision;
   rm = Ctor.rounding;
 
-  // If either is zero...
-  if (!xd[0] || !yd[0]) {
-
-    // Return x if y is zero.
-    // Return y if y is non-zero.
-    if (!yd[0]) y = new Ctor(x);
-
-    return external ? finalise(y, pr, rm) : y;
-  }
-
-  // x and y are finite, non-zero numbers with the same sign.
-
-  // Calculate base 1e7 exponents.
-  k = mathfloor(x.e / LOG_BASE);
-  e = mathfloor(y.e / LOG_BASE);
-
-  xd = xd.slice();
-  i = k - e;
-
-  // If base 1e7 exponents differ...
-  if (i) {
-
-    if (i < 0) {
-      d = xd;
-      i = -i;
-      len = yd.length;
-    } else {
-      d = yd;
-      e = k;
-      len = xd.length;
-    }
-
-    // Limit number of zeros prepended to max(ceil(pr / LOG_BASE), len) + 1.
-    k = Math.ceil(pr / LOG_BASE);
-    len = k > len ? k + 1 : len + 1;
-
-    if (i > len) {
-      i = len;
-      d.length = 1;
-    }
-
-    // Prepend zeros to equalise exponents. Note: Faster to use reverse then do unshifts.
-    d.reverse();
-    for (; i--;) d.push(0);
-    d.reverse();
-  }
-
-  len = xd.length;
-  i = yd.length;
-
-  // If yd is longer than xd, swap xd and yd so xd points to the longer array.
-  if (len - i < 0) {
-    i = len;
-    d = yd;
-    yd = xd;
-    xd = d;
-  }
-
-  // Only start adding at yd.length - 1 as the further digits of xd can be left as they are.
-  for (carry = 0; i;) {
-    carry = (xd[--i] = xd[i] + yd[i] + carry) / BASE | 0;
-    xd[i] %= BASE;
-  }
-
-  if (carry) {
-    xd.unshift(carry);
-    ++e;
-  }
-
-  // Remove trailing zeros.
-  // No need to check for zero, as +x + +y != 0 && -x + -y != 0
-  for (len = xd.length; xd[--len] == 0;) xd.pop();
-
-  y.d = xd;
-  y.e = getBase10Exponent(xd, e);
-
-  return external ? finalise(y, pr, rm) : y;
+  return finalise(addTo(x, y, p, rm), p, rm);
 };
 
 
@@ -1463,7 +1247,9 @@ P.rootn = function (n) {
   // ±0, ±Infinity or NaN?
   if (!d || !d[0]) return new Ctor(x);
 
-  return n == 1 ? finalise(new Ctor(x), Ctor.precision, Ctor.rounding) : root(x, n);
+  return n == 1
+    ? finalise(new Ctor(x), Ctor.precision, Ctor.rounding)
+    : new Ctor(root(x, n, Ctor.precision, Ctor.rounding));
 };
 
 
@@ -1532,7 +1318,7 @@ P.squareRoot = P.sqrt = function () {
   // Negative, -Infinity or NaN?
   if (!(x.s > 0)) return new Ctor(NaN);
 
-  return d ? root(x, 2) : new Ctor(x);
+  return new Ctor(d ? root(x, 2, Ctor.precision, Ctor.rounding) : x);
 };
 
 
@@ -1582,69 +1368,22 @@ P.tangent = P.tan = function () {
  *
  */
 P.times = P.mul = function (y) {
-  var carry, e, i, k, r, rL, t, xdL, ydL,
-    x = this,
+  var x = this,
     Ctor = x.constructor,
     xd = x.d,
     yd = (y = new Ctor(y)).d;
 
-  y.s *= x.s;
+  // If either is NaN or ±Infinity...
+  if (!xd || !yd) {
+    y.s *= x.s;
 
-   // If either is NaN, ±Infinity or ±0...
-  if (!xd || !xd[0] || !yd || !yd[0]) {
-
-    return new Ctor(!y.s || xd && !xd[0] && !yd || yd && !yd[0] && !xd
-
-      // Return NaN if either is NaN.
-      // Return NaN if x is ±0 and y is ±Infinity, or y is ±0 and x is ±Infinity.
-      ? NaN
-
-      // Return ±Infinity if either is ±Infinity.
-      // Return ±0 if either is ±0.
-      : !xd || !yd ? y.s / 0 : y.s * 0);
+    // Return NaN if either is NaN.
+    // Return NaN if x is ±0 and y is ±Infinity, or y is ±0 and x is ±Infinity.
+    // Return ±Infinity if either is ±Infinity.
+    return new Ctor(!y.s || xd && !xd[0] || yd && !yd[0] ? NaN : y.s / 0);
   }
 
-  e = mathfloor(x.e / LOG_BASE) + mathfloor(y.e / LOG_BASE);
-  xdL = xd.length;
-  ydL = yd.length;
-
-  // Ensure xd points to the longer array.
-  if (xdL < ydL) {
-    r = xd;
-    xd = yd;
-    yd = r;
-    rL = xdL;
-    xdL = ydL;
-    ydL = rL;
-  }
-
-  // Initialise the result array with zeros.
-  r = [];
-  rL = xdL + ydL;
-  for (i = rL; i--;) r.push(0);
-
-  // Multiply!
-  for (i = ydL; --i >= 0;) {
-    carry = 0;
-    for (k = xdL + i; k > i;) {
-      t = r[k] + yd[i] * xd[k - i - 1] + carry;
-      r[k--] = t % BASE | 0;
-      carry = t / BASE | 0;
-    }
-
-    r[k] = (r[k] + carry) % BASE | 0;
-  }
-
-  // Remove trailing zeros.
-  for (; !r[--rL];) r.pop();
-
-  if (carry) ++e;
-  else r.shift();
-
-  y.d = r;
-  y.e = getBase10Exponent(r, e);
-
-  return external ? finalise(y, Ctor.precision, Ctor.rounding) : y;
+  return finalise(multiplyBy(x, y), Ctor.precision, Ctor.rounding);
 };
 
 
@@ -1667,9 +1406,7 @@ if (typeof BigInt == 'function') {
     if (!x.d) return null;
 
     // The rounded value can exceed the exponent limits.
-    external = false;
-    x = finalise(new Ctor(x), x.e + 1, Ctor.rounding);
-    external = true;
+    x = roundTo(toF(x), x.e + 1, Ctor.rounding);
     str = digitsToString(x.d);
 
     return BigInt((x.s < 0 ? '-' + str : str) + getZeroString(x.e + 1 - str.length));
@@ -1731,23 +1468,18 @@ P.toDecimalPlaces = P.toDP = function (dp, rm) {
  */
 P.toExponential = function (dp, rm) {
   var str,
-    x = this,
-    Ctor = x.constructor;
+    x = this;
 
   if (dp === void 0) {
     str = toStringExponential(x);
   } else {
     checkInt32(dp, 0, MAX_DIGITS);
 
-    if (rm === void 0) rm = Ctor.rounding;
+    if (rm === void 0) rm = x.constructor.rounding;
     else checkInt32(rm, 0, 8);
 
     // The rounded string can exceed the exponent limits.
-    external = false;
-    x = finalise(new Ctor(x), dp + 1, rm);
-    external = true;
-
-    str = toStringExponential(x, dp + 1);
+    str = toStringExponential(roundTo(toF(x), dp + 1, rm), dp + 1);
   }
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
@@ -1786,12 +1518,8 @@ P.toFixed = function (dp, rm) {
     if (rm === void 0) rm = Ctor.rounding;
     else checkInt32(rm, 0, 8);
 
-    y = new Ctor(x);
-
     // The rounded string can exceed the exponent limits.
-    external = false;
-    finalise(y, dp + x.e + 1, rm);
-    external = true;
+    y = roundTo(new Ctor(x), dp + x.e + 1, rm);
 
     str = toStringFixed(y, dp + y.e + 1);
   }
@@ -1901,10 +1629,18 @@ P.toFormat = function (dp, rm, options) {
  *
  */
 P.toFraction = function (maxD) {
-  var d, d0, d1, d2, e, k, n, n0, n1, pr, q, r, xn, xden,
+  var d, d0, d1, d2, e, k, n, n0, n1, q, xn, xden,
     x = this,
     xd = x.d,
     Ctor = x.constructor;
+
+  // The exponent range is not applied to the result.
+  function toDecimal(num, s) {
+    var r = new Ctor(s);
+    r.e = num.e;
+    r.d = num.d.slice();
+    return r;
+  }
 
   if (maxD != null) {
     maxD = new Ctor(maxD);
@@ -1913,66 +1649,55 @@ P.toFraction = function (maxD) {
 
   if (!xd) return new Ctor(x);
 
-  n1 = d0 = new Ctor(1);
-  d1 = n0 = new Ctor(0);
+  n1 = d0 = ONE;
+  d1 = n0 = toF(0);
 
   // If |x| * maxD < 0.1 the nearest fraction is zero. This also means that the precision required
   // below is limited by the number of digits of x and maxD, however small x is.
-  if (maxD != null && x.e + maxD.e < -2) {
-    n0.s = x.s;
-    return [n0, d0];
-  }
+  if (maxD != null && x.e + maxD.e < -2) return [new Ctor(x.s * 0), new Ctor(1)];
 
-  d = new Ctor(d1);
+  d = toF(0);
   e = d.e = getPrecision(xd) - x.e - 1;
   k = e % LOG_BASE;
   d.d[0] = mathpow(10, k < 0 ? LOG_BASE + k : k);
 
   // d is 10**e, the minimum max-denominator needed.
-  if (maxD == null || maxD.gt(d)) maxD = e > 0 ? d : n1;
+  if (maxD == null || compareTo(maxD, d) > 0) maxD = e > 0 ? d : n1;
 
-  // The precision required. Check it before any state is changed.
+  // The precision required.
   e = Math.max(xd.length * LOG_BASE * 2, e + 1);
   if (e > MAX_DIGITS) throw Error(precisionLimitExceeded);
 
-  external = false;
-  n = new Ctor(digitsToString(xd));
+  n = toF(digitsToString(xd));
   xn = n;
   xden = d;
-  pr = Ctor.precision;
-  Ctor.precision = e;
 
   for (;;)  {
     q = divide(n, d, 0, 1, 1);
-    d2 = d0.plus(q.times(d1));
-    if (d2.cmp(maxD) == 1) break;
+    d2 = plus(d0, times(d1, q), e);
+    if (compareTo(d2, maxD) == 1) break;
     d0 = d1;
     d1 = d2;
     d2 = n1;
-    n1 = n0.plus(q.times(d2));
+    n1 = plus(n0, times(d2, q), e);
     n0 = d2;
     d2 = d;
-    d = n.minus(q.times(d2));
-    if (d.isZero()) break;
+    d = minus(n, times(d2, q), e);
+    if (!d.d[0]) break;
     n = d2;
   }
 
-  d2 = divide(maxD.minus(d0), d1, 0, 1, 1);
-  n0 = n0.plus(d2.times(n1));
-  d0 = d0.plus(d2.times(d1));
+  d2 = divide(minus(maxD, d0, e), d1, 0, 1, 1);
+  n0 = plus(n0, times(n1, d2), e);
+  d0 = plus(d0, times(d1, d2), e);
+
   // Determine which fraction is closer to x, n0/d0 or n1/d1, by exact comparison
   // using cross-multiplication: |n1/d1 - xn/xden| <= |n0/d0 - xn/xden| is equivalent
   // to |n1*xden - xn*d1| * d0 <= |n0*xden - xn*d0| * d1.
-  r = n1.times(xden).minus(xn.times(d1)).abs().times(d0)
-      .cmp(n0.times(xden).minus(xn.times(d0)).abs().times(d1)) < 1
-      ? [n1, d1] : [n0, d0];
-
-  r[0].s = x.s;
-
-  Ctor.precision = pr;
-  external = true;
-
-  return r;
+  return compareTo(
+    times(toPositive(minus(times(n1, xden), times(xn, d1), e)), d0),
+    times(toPositive(minus(times(n0, xden), times(xn, d0), e)), d1)
+  ) < 1 ? [toDecimal(n1, x.s), toDecimal(d1, 1)] : [toDecimal(n0, x.s), toDecimal(d0, 1)];
 };
 
 
@@ -2045,10 +1770,7 @@ P.toNearest = function (y, rm) {
     // prevent it from reversing the direction of directional rounding modes.
     y.s = 1;
 
-    external = false;
-    x = divide(x, y, 0, rm, 1).times(y);
-    external = true;
-    finalise(x);
+    x = new Ctor(times(y, divide(x, y, 0, rm, 1)));
 
   // If y is zero, return zero with the sign of x.
   } else {
@@ -2124,9 +1846,9 @@ P.toOctal = function (sd, rm) {
  *
  */
 P.toPower = P.pow = function (y) {
-  var e, k, pr, r, rm, s,
-    x = this,
-    Ctor = x.constructor,
+  var e, k, p, r, rm, rn, s,
+    Ctor = this.constructor,
+    x = new Ctor(this),
     yn = +(y = new Ctor(y));
 
   // Either ±Infinity, NaN or ±0?
@@ -2138,20 +1860,18 @@ P.toPower = P.pow = function (y) {
     ));
   }
 
-  x = new Ctor(x);
-
   if (x.eq(1)) return x;
 
-  pr = Ctor.precision;
+  p = Ctor.precision;
   rm = Ctor.rounding;
 
-  if (y.eq(1)) return finalise(x, pr, rm);
+  if (y.eq(1)) return finalise(x, p, rm);
 
   // y exponent
   e = mathfloor(y.e / LOG_BASE);
 
   // If y is a small integer use the 'exponentiation by squaring' algorithm.
-  // Calculate x^k to sd = pr + e significant digits plus guard digits, starting with e = 0. If no
+  // Calculate x^k to sd = p + e significant digits plus guard digits, starting with e = 0. If no
   // value was truncated, x^k is exact, so round it, or for a negative y divide 1 by it, which is
   // also correctly rounded. Otherwise, as `correctlyRound` does, check the 5 digits after sd,
   // which by the error bound in `intPow` are correct to within one unit in the last of them,
@@ -2159,24 +1879,19 @@ P.toPower = P.pow = function (y) {
   // This ends, as with enough digits nothing is truncated.
   if (e >= y.d.length - 1 && (k = yn < 0 ? -yn : yn) <= MAX_SAFE_INTEGER) {
     for (e = 0;;) {
-      r = intPow(Ctor, x, k, pr + e);
+      r = intPow(x, k, p + e);
 
-      // Divide r directly: passing it to the constructor (as div does) would apply minE and maxE
-      // to the intermediate value x^-y instead of only to the result.
-      if (!intPowTruncated) return y.s < 0 ? divide(new Ctor(1), r, pr, rm) : finalise(r, pr, rm);
+      if (!intPowTruncated) {
+        return new Ctor(y.s < 0 ? divide(ONE, r, p, rm) : roundTo(r, p, rm));
+      }
 
       // 1/r is truncated to the 5 digits after sd. As r has a relative error less than
       // 10^-(sd+5), so does 1/r, to first order.
-      if (y.s < 0) {
-        r = divide(new Ctor(1), r, pr + e + 5, 1);
-
-        // Underflow to zero or overflow to Infinity.
-        if (!r.d || !r.d[0]) return r;
-      }
+      if (y.s < 0) r = divide(ONE, r, p + e + 5, 1);
 
       // After the first check only a run of zeros or nines matters, so pass 1 as the rounding
       // mode.
-      if (!checkRoundingDigits(r.d, pr + e, e ? 1 : rm)) return finalise(r, pr, rm);
+      if (!checkRoundingDigits(r.d, p + e, e ? 1 : rm)) return new Ctor(roundTo(r, p, rm));
 
       e += e ? x.sd() + 10 : 10;
     }
@@ -2202,12 +1917,11 @@ P.toPower = P.pow = function (y) {
 
   // x^y = exp(r), where r = y*ln(x), which has the sign of y if x > 1, otherwise the opposite sign.
   x.s = 1;
-  external = false;
 
   // Estimate log10(abs(r)) from y and x, or from y and x - 1 if x is near 1, as then ln(x) is
   // about x - 1, and +x may be 1. The error is far less than 0.001.
   if ((x.e == 0 || x.e == -1) && Math.abs(+x - 1) < 1e-3) {
-    e = x.minus(1);
+    e = minus(x, 1, p);
     e = e.e + 1 + Math.log('0.' + digitsToString(e.d).slice(0, 15)) * LOG10_E;
   } else {
     e = Math.log(Math.abs(Math.log('0.' + digitsToString(x.d).slice(0, 15)) +
@@ -2220,37 +1934,34 @@ P.toPower = P.pow = function (y) {
   // Overflow or underflow, if abs(r) is certainly more than (maxE + 4)*ln(10) or
   // (4 - minE)*ln(10).
   if (e > Math.log((k > 0 ? Ctor.maxE + 4 : 4 - Ctor.minE) / LOG10_E) * LOG10_E + 0.01) {
-    external = true;
     return new Ctor(k > 0 ? s / 0 : s * 0);
   }
 
-  // Calculate ln(x) to pr + k significant digits plus guard digits, where k is the number of digits
+  // Calculate ln(x) to p + k significant digits plus guard digits, where k is the number of digits
   // of the integer part of r, so that the error of ln(x) multiplied by y is small enough. See the
   // error bound below. Start with k from the estimate, and recalculate ln(x) if r has more digits.
   k = Math.max(0, mathfloor(e + 1e-3) + 1);
-  r = y.times(naturalLogarithm(x, pr + k));
+  r = times(y, naturalLogarithm(x, p + k));
   e = Math.max(0, r.e + 1);
-  if (e > k) r = y.times(naturalLogarithm(x, pr + e));
+  if (e > k) r = times(y, naturalLogarithm(x, p + e));
   k = e;
 
   // Overflow or underflow, if r is more than (maxE + 4)*ln(10) or less than (minE - 4)*ln(10).
-  if (+r > (Ctor.maxE + 4) / LOG10_E || +r < (Ctor.minE - 4) / LOG10_E) {
-    external = true;
+  rn = toNumber(r);
+  if (rn > (Ctor.maxE + 4) / LOG10_E || rn < (Ctor.minE - 4) / LOG10_E) {
     return new Ctor(r.s > 0 ? s / 0 : s * 0);
   }
 
-  // If abs(r) < 10^-(pr + 2), there is no rounding boundary between exp(r) and 1 + r, so round
-  // 1 + r. The boundaries nearest to 1, other than 1 itself, are at least 5 * 10^-(pr + 1) from it,
+  // If abs(r) < 10^-(p + 2), there is no rounding boundary between exp(r) and 1 + r, so round
+  // 1 + r. The boundaries nearest to 1, other than 1 itself, are at least 5 * 10^-(p + 1) from it,
   // and both values are on the same side of 1, as r has the right sign.
-  if (r.e < -pr - 2) {
-    r = r.plus(1);
+  if (r.e < -p - 2) {
+    r = plus(r, 1, p);
     r.s = s;
-    external = true;
-    return finalise(r, pr, rm);
+    return new Ctor(roundTo(r, p, rm));
   }
 
-  e = Math.abs(+r) < 3.3 ? 1 : 0;
-  external = true;
+  e = Math.abs(rn) < 3.3 ? 1 : 0;
 
   // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
   // (u5), where a relative error d is less than d * 10^(sd+5) u5:
@@ -2263,18 +1974,13 @@ P.toPower = P.pow = function (y) {
   // abs(r) < 3.3, which allows for r changing slightly when recalculated. Then it adds less than
   // 0.112 u5, and the total is less than 0.113 u5.
   //
-  // x^y is exact only if y = p/q in lowest terms and x is the qth power of a rational number
+  // x^y is exact only if y = n/q in lowest terms and x is the qth power of a rational number
   // (Gelfond-Schneider), so only an exact x^y can be on a rounding boundary or have a run of zeros
   // or nines that never ends, and `isExactPower` checks for one.
-  return correctlyRound(Ctor, x, function (Ctor, x, y, sd) {
-    var t;
-    external = false;
-    t = sd == pr ? r : naturalLogarithm(x, sd + k, true);
-    if (t) t = naturalExponential(sd == pr ? t : y.times(t), sd + e);
-    external = true;
-    return t;
+  return correctlyRound(Ctor, x, function (x, wp, y, sd) {
+    return naturalExponential(sd == p ? r : times(y, naturalLogarithm(x, sd + k)), sd + e);
   }, s, y, function (t) {
-    return isExactPower(Ctor, x, y, t);
+    return isExactPower(x, y, t);
   });
 };
 
@@ -2291,7 +1997,7 @@ P.toPower = P.pow = function (y) {
  *
  */
 P.toPrecision = function (sd, rm) {
-  var str,
+  var str, y,
     x = this,
     Ctor = x.constructor;
 
@@ -2304,11 +2010,9 @@ P.toPrecision = function (sd, rm) {
     else checkInt32(rm, 0, 8);
 
     // The rounded string can exceed the exponent limits.
-    external = false;
-    x = finalise(new Ctor(x), sd, rm);
-    external = true;
+    y = roundTo(toF(x), sd, rm);
 
-    str = sd <= x.e || x.e <= Ctor.toExpNeg ? toStringExponential(x, sd) : toStringFixed(x, sd);
+    str = sd <= y.e || y.e <= Ctor.toExpNeg ? toStringExponential(y, sd) : toStringFixed(y, sd);
   }
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
@@ -2391,135 +2095,292 @@ P.valueOf = P.toJSON = function () {
 
 /*
  *  addAll                   compareWithin, sum
- *  arccosine                P.acos, correctlyRound
+ *  addTo                    P.plus, plus, subtractFrom
+ *  arccosine                P.inverseCosine
  *  arccotangent             arccosine, arcsine, arctangent, arctangent2
- *  arcosh                   P.acosh, correctlyRound
+ *  arcosh                   P.inverseHyperbolicCosine
  *  arcoth                   arcosh, arsinh, artanh
- *  arcsine                  P.asin, correctlyRound
- *  arctangent               P.atan, correctlyRound
- *  arctangent2              correctlyRound, atan2
- *  argumentList             hypot, max, min, sum
- *  arsinh                   P.asinh, arcosh, correctlyRound
- *  artanh                   P.atanh, correctlyRound
- *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
- *                           toStringExponential, toStringFixed, naturalExponential,
- *                           naturalLogarithm, parseNonDecimal, root
+ *  arcsine                  P.inverseSine
+ *  arctangent               P.inverseTangent
+ *  arctangent2              atan2
+ *  argumentList             maxOrMin, hypot, sum
+ *  arsinh                   P.inverseHyperbolicSine, arcosh
+ *  artanh                   P.inverseHyperbolicTangent
  *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
- *  checkRoundingDigits      P.toPower, correctlyRound, naturalExponential, naturalLogarithm, trig
+ *  checkRoundingDigits      P.toPower, correctlyRound, naturalExponential, naturalLogarithm,
+ *                           trig
+ *  compareTo                P.comparedTo, P.hyperbolicTangent, P.toFraction, compareWithin,
+ *                           tangent, toLessThanHalfPi, trig
  *  compareWithin            P.comparedTo
- *  convertBase              toStringBinary, parseNonDecimal
- *  correctlyRound           P.acos, P.acosh, P.asin, P.asinh, P.atan, P.atanh, P.cosh,
- *                           P.logarithm, P.sinh, P.tanh, P.toPower, atan2
- *  cos                      trig
+ *  convertBase              parseNonDecimal, toStringBinary
+ *  correctlyRound           P.hyperbolicCosine, P.hyperbolicSine, P.hyperbolicTangent,
+ *                           P.inverseCosine, P.inverseHyperbolicCosine, P.inverseHyperbolicSine,
+ *                           P.inverseHyperbolicTangent, P.inverseSine, P.inverseTangent,
+ *                           P.logarithm, P.toPower, atan2
+ *  cosine                   P.cosine, trig
+ *  digitsToString           P.times, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
+ *                           naturalExponential, naturalLogarithm, parseNonDecimal, root,
+ *                           toStringExponential, toStringFixed
  *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
- *                           P.toFraction, P.toNearest, toStringBinary,
- *                           naturalExponential, naturalLogarithm, root, tangent, taylorSeries,
- *                           atan2
+ *                           P.toFraction, P.toNearest, P.toPower, arccosine, arccotangent,
+ *                           arcosh, arcoth, arcsine, arctangent, arctangent2, arsinh, artanh,
+ *                           hyperbolicTangent, naturalExponential, naturalLogarithm, root,
+ *                           tangent, taylorSeries, toLessThanHalfPi, toStringBinary, atan2
+ *  F                        most of those that calculate a value
  *  factorTwosAndFives       isExactPower
- *  finalise                 P.absoluteValue, P.ceil, P.cosh,
- *                           P.dividedToIntegerBy, P.floor, P.minus,
- *                           P.modulo, P.negated, P.plus, P.rootn, P.round, P.tanh,
- *                           P.times, P.toBigInt, P.toDecimalPlaces, P.toExponential, P.toFixed,
- *                           P.toNearest, P.toPower, P.toPrecision, P.toSignificantDigits,
- *                           P.truncated, arccotangent, arcosh, arcoth, arsinh, correctlyRound,
- *                           divide, getAngle, getLn10, getPi, hyperbolicSine, isExactPower,
- *                           naturalExponential, naturalLogarithm, root, tangent,
- *                           toLessThanHalfPi, trig, atan2, ceil, floor, round, trunc,
- *                           parseNonDecimal
- *  getAngle                 P.acos, P.asin, P.atan, atan2
- *  getBase10Exponent        P.minus, P.plus, P.times, parseNonDecimal
+ *  finalise                 P.absoluteValue, P.ceil, P.floor, P.minus, P.modulo, P.negated,
+ *                           P.plus, P.rootn, P.round, P.times, P.toDecimalPlaces, P.toPower,
+ *                           P.toSignificantDigits, P.truncated, parseNonDecimal, ceil, Decimal,
+ *                           floor, random, round, trunc
+ *  getAngle                 P.inverseCosine, P.inverseSine, P.inverseTangent, atan2
+ *  getBase10Exponent        addAll, addTo, multiplyBy, parseNonDecimal, subtractFrom
  *  getExtraDigits           trig
  *  getFormat                P.toFormat, config
  *  getLn10                  P.logarithm, naturalLogarithm
  *  getPi                    arctangent2, tangent, toLessThanHalfPi
- *  getPrecision             P.precision, P.toFraction, parseNonDecimal, root
- *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
- *  hyperbolicCosine         P.cosh, correctlyRound
- *  hyperbolicSine           P.sinh, correctlyRound, hyperbolicCosine, hyperbolicTangent
- *  hyperbolicTangent        P.tanh, correctlyRound
+ *  getPrecision             P.precision, P.toFraction, correctlyRound, getExtraDigits,
+ *                           parseNonDecimal, root, trig
+ *  getZeroString            P.times, digitsToString, root, toStringExponential, toStringFixed
+ *  hyperbolicCosine         P.hyperbolicCosine
+ *  hyperbolicSine           P.hyperbolicSine, hyperbolicCosine, hyperbolicTangent
+ *  hyperbolicTangent        P.hyperbolicTangent
  *  intPow                   P.toPower, isIntPow, parseNonDecimal, root
  *  isArray                  P.toFormat, argumentList, getFormat
  *  isExactPower             P.logarithm, P.toPower
  *  isIntPow                 isExactPower
  *  isOdd                    P.toPower, toLessThanHalfPi
  *  maxOrMin                 max, min
+ *  minus                    most of those that calculate a value
+ *  multiplyBy               P.times, times
  *  naturalExponential       P.naturalExponential, P.toPower
- *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower, naturalExponential
- *  nonFiniteToString        toStringExponential, toStringFixed, toStringBinary
- *  parseDecimal             Decimal
- *  parseDigits              Decimal, parseDecimal
+ *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower
+ *  nonFiniteToString        toStringBinary, toStringExponential, toStringFixed
+ *  parseDecimal             toF, Decimal
+ *  parseDigits              parseDecimal, Decimal
  *  parseNonDecimal          Decimal
- *  root                     P.cubeRoot, P.rootn, P.squareRoot, isExactPower
- *  setRange                 correctlyRound, trig
- *  sin                      P.asinh, P.atan, P.tanh, tangent, trig
- *  tangent                  P.asin, P.atanh, P.sinh, trig
- *  taylorSeries             cos, hyperbolicSine, sin
+ *  plus                     most of those that calculate a value
+ *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arccotangent, arcosh,
+ *                           arcoth, arcsine, arctangent2, arsinh, hyperbolicTangent,
+ *                           isExactPower, tangent, hypot
+ *  roundTo                  most of those that calculate a value
+ *  setToZero                subtractFrom
+ *  sine                     P.hyperbolicTangent, P.inverseHyperbolicSine, P.inverseTangent,
+ *                           P.sine, tangent, trig
+ *  subtractFrom             P.minus, addTo, minus
+ *  tangent                  P.hyperbolicSine, P.inverseHyperbolicTangent, P.inverseSine,
+ *                           P.tangent, trig
+ *  taylorSeries             cosine, hyperbolicSine, sine
+ *  times                    most of those that calculate a value
+ *  tinyPow                  cosine, sine
+ *  toF                      most of those that calculate a value
  *  toLessThanHalfPi         trig
+ *  toNumber                 P.toPower, hyperbolicSine
+ *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arcsine, arctangent,
+ *                           arctangent2, arsinh, artanh, hyperbolicSine, root, toLessThanHalfPi,
+ *                           trig
  *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
- *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf
+ *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf, toNumber
  *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
- *  trig                     P.asin, P.asinh, P.atan, P.atanh, P.cos, P.sin, P.sinh, P.tan,
- *                           P.tanh
+ *  trig                     P.cosine, P.hyperbolicSine, P.hyperbolicTangent,
+ *                           P.inverseHyperbolicSine, P.inverseHyperbolicTangent, P.inverseSine,
+ *                           P.inverseTangent, P.sine, P.tangent
  *  truncate                 intPow
  *
- *  Throws:                  P.logarithm, P.precision, P.toFormat, P.toFraction, checkInt32,
- *                           compareWithin, getAngle, getFormat, getLn10, getPi,
- *                           naturalLogarithm, trig, config, random, Decimal
+ *  Throws:                  P.clampedTo, P.precision, P.toFormat, P.toFraction, checkInt32,
+ *                           compareWithin, getAngle, getFormat, getLn10, getPi, toLessThanHalfPi,
+ *                           trig, config, Decimal, random
  */
 
 
-// Return acos(x), where -1 < x < 1. For use by `correctlyRound`.
+/*
+ * F, for float: an internal number, whose properties are as those of a Decimal. It is never returned
+ * to the user.
+ *
+ * It has no methods, settings or exponent range: internal functions are passed the precision and
+ * rounding mode, so that a calculation never changes a constructor, and `minE` and `maxE` are applied
+ * only to the result, when it is converted by passing it to the Decimal constructor.
+ *
+ * s {number} Sign: -1, 1 or NaN.
+ * e {number} Exponent: integer, or NaN if `d` is null.
+ * d {number[]} Digits, or null for ±Infinity and NaN.
+ */
+function F(s, e, d) {
+  this.s = s;
+  this.e = e;
+  this.d = d;
+}
+
+
+// Return x + y, rounded to `p` significant digits using rounding mode `rm`. If `rm` is omitted it is
+// exact, unless the exponents of `x` and `y` are too far apart for that to matter. See `subtractFrom`.
+// `x` is a finite Decimal or F. So is `y`, or it is any value accepted by `toF`.
+function plus(x, y, p, rm) {
+  y = addTo(x, toF(y), p);
+  return rm === void 0 ? y : roundTo(y, p, rm);
+}
+
+
+// Return x - y. As `plus`.
+function minus(x, y, p, rm) {
+  y = subtractFrom(x, toF(y), p);
+  return rm === void 0 ? y : roundTo(y, p, rm);
+}
+
+
+// Return x * y. As `plus`, but always exact if `rm` is omitted.
+// The digits of `y` do not need to be copied, as `multiplyBy` does not change them.
+function times(x, y, p, rm) {
+  y = multiplyBy(x, typeof y == 'object' ? new F(y.s, y.e, y.d) : toF(y));
+  return rm === void 0 ? y : roundTo(y, p, rm);
+}
+
+
+// Return `y` set to `x` plus `y`. As `subtractFrom`.
+function addTo(x, y, p, rm) {
+  var carry, d, e, i, k, len, xd, yd;
+
+  // If signs differ...
+  if (x.s != y.s) {
+    y.s = -y.s;
+    return subtractFrom(x, y, p, rm);
+  }
+
+  xd = x.d;
+  yd = y.d;
+
+  // If either is zero...
+  if (!xd[0] || !yd[0]) {
+
+    // Return x if y is zero.
+    // Return y if y is non-zero.
+    if (!yd[0]) {
+      y.e = x.e;
+      y.d = xd.slice();
+    }
+
+    return y;
+  }
+
+  // x and y are finite, non-zero numbers with the same sign.
+
+  // Calculate base 1e7 exponents.
+  k = mathfloor(x.e / LOG_BASE);
+  e = mathfloor(y.e / LOG_BASE);
+
+  xd = xd.slice();
+  i = k - e;
+
+  // If base 1e7 exponents differ...
+  if (i) {
+
+    if (i < 0) {
+      d = xd;
+      i = -i;
+      len = yd.length;
+    } else {
+      d = yd;
+      e = k;
+      len = xd.length;
+    }
+
+    // Limit number of zeros prepended to max(ceil(p / LOG_BASE), len) + 1.
+    k = Math.ceil(p / LOG_BASE);
+    len = k > len ? k + 1 : len + 1;
+
+    if (i > len) {
+      i = len;
+      d.length = 1;
+    }
+
+    // Prepend zeros to equalise exponents. Note: Faster to use reverse then do unshifts.
+    d.reverse();
+    for (; i--;) d.push(0);
+    d.reverse();
+  }
+
+  len = xd.length;
+  i = yd.length;
+
+  // If yd is longer than xd, swap xd and yd so xd points to the longer array.
+  if (len - i < 0) {
+    i = len;
+    d = yd;
+    yd = xd;
+    xd = d;
+  }
+
+  // Only start adding at yd.length - 1 as the further digits of xd can be left as they are.
+  for (carry = 0; i;) {
+    carry = (xd[--i] = xd[i] + yd[i] + carry) / BASE | 0;
+    xd[i] %= BASE;
+  }
+
+  if (carry) {
+    xd.unshift(carry);
+    ++e;
+  }
+
+  // Remove trailing zeros.
+  // No need to check for zero, as +x + +y != 0 && -x + -y != 0
+  for (len = xd.length; xd[--len] == 0;) xd.pop();
+
+  y.d = xd;
+  y.e = getBase10Exponent(xd, e);
+
+  return y;
+}
+
+
+// Return acos(x), where -1 < x < 1. For use by `correctlyRound`. This and the functions like it below
+// return an F calculated using `p` significant digits, with each value truncated to that length.
 // cot(acos(x) / 2) = sqrt((1 + x) / (1 - x))
-function arccosine(Ctor, x) {
-  var one = new Ctor(1);
-  return arccotangent(Ctor, one.plus(x).div(one.minus(x)).sqrt()).times(2);
+function arccosine(x, p) {
+  x = divide(plus(x, 1, p, 1), minus(ONE, x, p, 1), p, 1);
+  return times(arccotangent(root(x, 2, p, 1), p), 2, p, 1);
 }
 
 
 /*
  * Return the angle, greater than 0 and at most pi/2, whose cotangent is `c`, where c >= 0.
- * `Ctor.rounding` must be 1, and `Ctor.minE` and `Ctor.maxE` must be at their limits.
+ * Calculated using `p` significant digits.
  *
  * cot(a/2) = cot(a) + sqrt(cot(a)^2 + 1)
  * atan(t) = t - t^3/3 + t^5/5 - t^7/7 + ...    where t = 1 / cot(a)
  *
- * Error bound, for use by `correctlyRound`, where P is `Ctor.precision`:
+ * Error bound, for use by `correctlyRound`:
  * The relative error, including that of `c` and of the doubling in `arccosine` and `arctangent2`, is
- * less than (3k + 7m + 75) * 10^(1-P), where k is the number of halvings and m is the number of terms.
- * In units of 10^(1-P): c has an error of at most 5, and each halving adds at most 3. Neither a
+ * less than (3k + 7m + 75) * 10^(1-p), where k is the number of halvings and m is the number of terms.
+ * In units of 10^(1-p): c has an error of at most 5, and each halving adds at most 3. Neither a
  * halving nor the final arctangent magnifies a relative error.
  * Each term is calculated to the last digit of the sum, so it adds at most 7, but as the sum may lose
  * a digit at the first subtraction, the first term may add ten times that. The division, the
  * omitted terms and the final multiplications add at most 5.
  */
-function arccotangent(Ctor, c) {
-  var i, k, p, r, t, t2,
-    n = 1,
-    pr = Ctor.precision;
+function arccotangent(c, p) {
+  var i, k, r, sd, t, t2,
+    n = 1;
 
   // Estimate the optimum number of halvings. Fewer are needed if the angle is already small.
-  // As pr >= 10 there are at least two if c < 10, so t <= tan(pi/8) < 0.42.
-  k = Math.sqrt(pr) / 2 + 1 - 3.4 * Math.max(c.e, 0);
+  // As p >= 10 there are at least two if c < 10, so t <= tan(pi/8) < 0.42.
+  k = Math.sqrt(p) / 2 + 1 - 3.4 * Math.max(c.e, 0);
   k = k < 0 ? 0 : Math.min(k, MAX_HALVINGS) | 0;
 
-  for (i = k; i--;) c = c.times(c).plus(1).sqrt().plus(c);
+  for (i = k; i--;) c = plus(root(plus(times(c, c, p, 1), 1, p, 1), 2, p, 1), c, p, 1);
 
-  r = t = new Ctor(1).div(c);
-  t2 = t.times(t);
+  r = t = divide(ONE, c, p, 1);
+  t2 = times(t, t, p, 1);
 
-  // p is the number of digits of the next power of t that can affect r.
-  while ((p = pr + t.e + t2.e + 1 - r.e) > 0) {
-    Ctor.precision = p;
-    t = t.times(finalise(new Ctor(t2), p, 1));
+  // sd is the number of digits of the next power of t that can affect r.
+  while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
+    t = times(t, roundTo(toF(t2), sd, 1), sd, 1);
     n += 2;
-    c = t.div(n);
-    Ctor.precision = pr;
-    r = n & 2 ? r.minus(c) : r.plus(c);
+    c = divide(t, toF(n), sd, 1);
+    r = n & 2 ? minus(r, c, p, 1) : plus(r, c, p, 1);
   }
 
-  return r.times(mathpow(2, k));
+  return times(r, mathpow(2, k), p, 1);
 }
 
 
@@ -2528,30 +2389,27 @@ function arccotangent(Ctor, c) {
  *
  * coth(acosh(x)/2) - 1 = sqrt((x + 1)/(x - 1)) - 1 = 2/(d + sqrt(d(d + 2)))    where d = x - 1
  *
- * d is calculated exactly, so that no digits are lost if x is close to 1, and then truncated to P
- * digits, where P is `Ctor.precision`. As all the values are positive, the relative error of the
- * argument of `arcoth` is then at most 5 units of 10^(1-P).
- * If 2 * x.e > P, then x^2 > 10^(P+1), and asinh(x) - acosh(x) < 1/x^2 < 10^-(P+1), which is
+ * d is calculated exactly, so that no digits are lost if x is close to 1, and then truncated to p
+ * digits. As all the values are positive, the relative error of the argument of `arcoth` is then at
+ * most 5 units of 10^(1-p).
+ * If 2 * x.e > p, then x^2 > 10^(p+1), and asinh(x) - acosh(x) < 1/x^2 < 10^-(p+1), which is
  * negligible as acosh(x) > 1, so use `arsinh`, which does not square x.
  */
-function arcosh(Ctor, x) {
-  var d,
-    pr = Ctor.precision;
+function arcosh(x, p) {
+  var d;
 
-  if (2 * x.e > pr) return arsinh(Ctor, x);
+  if (2 * x.e > p) return arsinh(x, p);
 
-  external = false;
-  d = x.minus(1);
-  external = true;
-  d = finalise(d, pr, 1);
+  d = minus(x, 1, p, 1);
+  d = plus(d, root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1), p, 1);
 
-  return arcoth(Ctor, new Ctor(2).div(d.plus(d.times(d.plus(2)).sqrt()))).times(2);
+  return times(arcoth(divide(toF(2), d, p, 1), p), 2, p, 1);
 }
 
 
 /*
  * Return the value a > 0 whose hyperbolic cotangent is 1 + d, where d > 0.
- * `Ctor.rounding` must be 1, and `Ctor.minE` and `Ctor.maxE` must be at their limits.
+ * Calculated using `p` significant digits.
  *
  * coth(a/2) - 1 = d + sqrt(d(d + 2))    where d = coth(a) - 1
  * atanh(t) = t + t^3/3 + t^5/5 + ...    where t = tanh(a) = 1 / (1 + d)
@@ -2559,11 +2417,11 @@ function arcosh(Ctor, x) {
  * As `arccotangent`, but for the hyperbolic cotangent. Using coth(a) - 1 rather than coth(a) means
  * that no digits are lost when a is large, and all the values are positive.
  *
- * Error bound, for use by `correctlyRound`, where P is `Ctor.precision`:
+ * Error bound, for use by `correctlyRound`:
  * The relative error, including that of `d` and of the doubling or quadrupling in `arcosh` and
- * `arsinh`, is less than (3k + 7m + 20) * 10^(1-P), where k is the number of halvings and m is the
+ * `arsinh`, is less than (3k + 7m + 20) * 10^(1-p), where k is the number of halvings and m is the
  * number of terms.
- * In units of 10^(1-P): d has an error of at most 9, and each halving adds at most 3, as all its
+ * In units of 10^(1-p): d has an error of at most 9, and each halving adds at most 3, as all its
  * values are positive. Neither the halvings nor the series magnify the error of d, as the relative
  * condition number of a halving is between 1/2 and 1, and that of a with respect to d is
  * 1/((d + 2)a), which is less than 1. 1 + d and t add at most 2, which the series magnifies by less
@@ -2572,36 +2430,33 @@ function arcosh(Ctor, x) {
  * positive, the sum, unlike that in `arccotangent`, cannot lose a digit. The final multiplications
  * add at most 3.
  */
-function arcoth(Ctor, d) {
-  var c, i, k, p, r, t, t2,
-    n = 1,
-    pr = Ctor.precision;
+function arcoth(d, p) {
+  var c, i, k, r, sd, t, t2,
+    n = 1;
 
   // Estimate the optimum number of halvings, as in `arccotangent`. If d < 1, a < 1.16m + 1, where
   // m = -d.e, which may be large, so first halve it about log2(1.16m + 1) more times to make it less
-  // than 1. As pr >= 10 there are at least two other halvings if d < 10, so t < tanh(0.25) < 0.25,
+  // than 1. As p >= 10 there are at least two other halvings if d < 10, so t < tanh(0.25) < 0.25,
   // and if d >= 10 then t < 1/11. So there are fewer terms than in `arccotangent`.
-  k = Math.sqrt(pr) / 2 + 1 - 3.4 * Math.max(d.e, 0);
+  k = Math.sqrt(p) / 2 + 1 - 3.4 * Math.max(d.e, 0);
   k = k < 0 ? 0 : Math.min(k, MAX_HALVINGS) | 0;
   if (d.e < 0) k += Math.log(1.16 * -d.e + 1) / Math.LN2 + 1 | 0;
 
-  for (i = k; i--;) d = d.plus(d.times(d.plus(2)).sqrt());
+  for (i = k; i--;) d = plus(d, root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1), p, 1);
 
-  r = t = new Ctor(1).div(d.plus(1));
-  t2 = t.times(t);
+  r = t = divide(ONE, plus(d, 1, p, 1), p, 1);
+  t2 = times(t, t, p, 1);
 
-  // p is the number of digits of the next power of t that can affect r.
-  while ((p = pr + t.e + t2.e + 1 - r.e) > 0) {
-    Ctor.precision = p;
-    t = t.times(finalise(new Ctor(t2), p, 1));
+  // sd is the number of digits of the next power of t that can affect r.
+  while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
+    t = times(t, roundTo(toF(t2), sd, 1), sd, 1);
     n += 2;
-    c = t.div(n);
-    Ctor.precision = pr;
-    r = r.plus(c);
+    c = divide(t, toF(n), sd, 1);
+    r = plus(r, c, p, 1);
   }
 
   // Multiply by 2^k in parts of at most 2^53, as k may be more than 53 (see `MAX_HALVINGS`).
-  for (; k > 0; k -= 53) r = r.times(mathpow(2, Math.min(k, 53)));
+  for (; k > 0; k -= 53) r = times(r, mathpow(2, Math.min(k, 53)), p, 1);
 
   return r;
 }
@@ -2609,16 +2464,16 @@ function arcoth(Ctor, d) {
 
 // Return asin(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
 // cot(asin(x)) = sqrt(1 - x^2) / x
-function arcsine(Ctor, x) {
-  var one = new Ctor(1);
-  return arccotangent(Ctor, one.minus(x).times(one.plus(x)).sqrt().div(x.abs()));
+function arcsine(x, p) {
+  var c = root(times(minus(ONE, x, p, 1), plus(x, 1, p, 1), p, 1), 2, p, 1);
+  return arccotangent(divide(c, toPositive(x), p, 1), p);
 }
 
 
 // Return atan(abs(x)), where x is non-zero. For use by `correctlyRound`.
 // cot(atan(x)) = 1 / x
-function arctangent(Ctor, x) {
-  return arccotangent(Ctor, new Ctor(1).div(x.abs()));
+function arctangent(x, p) {
+  return arccotangent(divide(ONE, toPositive(x), p, 1), p);
 }
 
 
@@ -2631,26 +2486,29 @@ function arctangent(Ctor, x) {
  *
  * If x < 0, subtract a from pi if the precision of pi is sufficient, as that is faster than
  * calculating (pi - a)/2, which is at least pi/4. As pi - a > pi/2 > a, the relative error is then at
- * most 3 units of 10^(1-P) more than that of a, where P is `Ctor.precision`, which with the smaller
- * error of c is within the error bound in `arccotangent`. If abs(x/y) > 10^(P+1), a < 10^-(P+1) is
- * negligible, and it is not calculated, as arccotangent(c) would not end if 1/c^2 underflowed.
+ * most 3 units of 10^(1-p) more than that of a, which with the smaller error of c is within the error
+ * bound in `arccotangent`. If abs(x/y) > 10^(p+1), a < 10^-(p+1) is negligible, so it is not
+ * calculated.
  *
- * Otherwise, if abs(x/y) or its square overflows, the cotangent of (pi - a)/2 becomes zero, and if
- * abs(x/y) underflows, cot(a) becomes zero, but the angle then differs by less than
- * 10^-(EXP_LIMIT/2), far beyond any working precision. `atan2` does not use this if x > 0 and abs(x/y)
- * is large enough to overflow.
+ * The exponent of abs(x/y), and of its square, may be too large in magnitude to be exact, i.e. more
+ * than 2^53. If so, abs(x/y) is either so small or so large that the angle differs from pi/2 or pi, or
+ * from zero, by far less than any working precision could show, so an inexact exponent does not
+ * matter. `atan2` does not use this if x > 0 and abs(x/y) is that large.
  */
-function arctangent2(Ctor, x, y) {
-  var pr = Ctor.precision,
-    c = x.abs().div(y.abs());
+function arctangent2(x, p, y) {
+  var pi,
+    c = divide(toPositive(x), toPositive(y), p, 1);
 
-  if (x.s > 0) return arccotangent(Ctor, c);
+  if (x.s > 0) return arccotangent(c, p);
 
-  if (pr <= PI_PRECISION) {
-    return !c.d || c.e > pr ? getPi(Ctor, pr, 1) : getPi(Ctor, pr, 1).minus(arccotangent(Ctor, c));
+  if (p <= PI_PRECISION) {
+    pi = getPi(p, 1);
+    return c.e > p ? pi : minus(pi, arccotangent(c, p), p, 1);
   }
 
-  return arccotangent(Ctor, new Ctor(1).div(c.times(c).plus(1).sqrt().plus(c))).times(2);
+  c = plus(root(plus(times(c, c, p, 1), 1, p, 1), 2, p, 1), c, p, 1);
+
+  return times(arccotangent(divide(ONE, c, p, 1), p), 2, p, 1);
 }
 
 
@@ -2659,39 +2517,36 @@ function arctangent2(Ctor, x, y) {
  *
  * coth(asinh(x)/2) - 1 = (1 + sqrt(1 + x^2))/x - 1 = (1 + 1/(x + sqrt(x^2 + 1)))/x
  *
- * x is truncated to P digits, where P is `Ctor.precision`. As all the values are positive, the
- * relative error of the argument of `arcoth` is then at most 8 units of 10^(1-P).
- * If 2 * x.e > P, then x^2 > 10^(P+1), so sqrt(x^2 + 1) is x to within a relative 10^-(P+1)/2.
- * If x.e > 2P, then x > 10^(2P+1), and coth(asinh(x)/4) - 1 is 1/sqrt(x/2) to within a relative
- * 10^-P, so use that, as 1/x may underflow.
+ * x is truncated to p digits. As all the values are positive, the relative error of the argument of
+ * `arcoth` is then at most 8 units of 10^(1-p).
+ * If 2 * x.e > p, then x^2 > 10^(p+1), so sqrt(x^2 + 1) is x to within a relative 10^-(p+1)/2.
+ * If x.e > 2p, then x > 10^(2p+1), and coth(asinh(x)/4) - 1 is 1/sqrt(x/2) to within a relative
+ * 10^-p, so use that.
  */
-function arsinh(Ctor, x) {
-  var y,
-    pr = Ctor.precision;
+function arsinh(x, p) {
+  var y;
 
-  x = finalise(x.abs(), pr, 1);
+  x = roundTo(toPositive(x), p, 1);
 
-  if (x.e > 2 * pr) return arcoth(Ctor, new Ctor(1).div(x.times(0.5).sqrt())).times(4);
+  if (x.e > 2 * p) {
+    y = divide(ONE, root(times(x, 0.5, p, 1), 2, p, 1), p, 1);
+    return times(arcoth(y, p), 4, p, 1);
+  }
 
-  y = 2 * x.e > pr ? x : x.times(x).plus(1).sqrt();
+  y = 2 * x.e > p ? x : root(plus(times(x, x, p, 1), 1, p, 1), 2, p, 1);
+  y = plus(divide(ONE, plus(x, y, p, 1), p, 1), 1, p, 1);
 
-  return arcoth(Ctor, new Ctor(1).div(x.plus(y)).plus(1).div(x)).times(2);
+  return times(arcoth(divide(y, x, p, 1), p), 2, p, 1);
 }
 
 
 // Return atanh(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
 // coth(atanh(x)) - 1 = (1 - x)/x
 // 1 - x is calculated exactly, so that no digits are lost if x is close to 1, so the relative error
-// of the argument of `arcoth` is at most 1 unit of 10^(1-P), where P is `Ctor.precision`.
-function artanh(Ctor, x) {
-  var u;
-
-  x = x.abs();
-  external = false;
-  u = new Ctor(1).minus(x);
-  external = true;
-
-  return arcoth(Ctor, u.div(x));
+// of the argument of `arcoth` is at most 1 unit of 10^(1-p).
+function artanh(x, p) {
+  x = toPositive(x);
+  return arcoth(divide(minus(ONE, x, p), x, p, 1), p);
 }
 
 
@@ -2743,19 +2598,20 @@ function compareWithin(x, y, tolerance) {
   if (tolerance.lt(0)) throw Error(invalidArgument + 'tolerance: ' + tolerance);
   if (tolerance.isNaN()) return NaN;
 
-  k = x.cmp(y);
+  k = compareTo(x, y);
 
   // Equal or NaN?
   if (!k) return k;
 
   // Calculate the difference minus the tolerance. The sign of the result of `addAll` is always
   // exact, and here it must not be affected by the exponent limits.
-  external = false;
-  excess = addAll(Ctor, [k > 0 ? x : y, (k > 0 ? y : x).neg(), tolerance.neg()]);
-  external = true;
+  excess = toF(k > 0 ? y : x);
+  excess.s = -excess.s;
+  tolerance.s = -tolerance.s;
+  excess = addAll([k > 0 ? x : y, excess, tolerance], Ctor.precision, 1);
 
   // `excess` is NaN if the difference and the tolerance are both infinite.
-  return excess.lte(0) ? 0 : k;
+  return excess.s < 0 || excess.d && !excess.d[0] ? 0 : k;
 }
 
 
@@ -2769,7 +2625,7 @@ function isArray(obj) {
  * in `base` if it is undefined in `obj`. Throw if `obj`, or any of the values in it, is invalid.
  */
 function getFormat(base, obj) {
-  var p, v,
+  var k, v,
     defaults = DEFAULTS.format,
     fmt = {};
 
@@ -2777,16 +2633,16 @@ function getFormat(base, obj) {
     throw Error(invalidArgument + 'format: ' + obj);
   }
 
-  for (p in defaults) {
-    if (defaults.hasOwnProperty(p)) {
-      v = obj[p];
+  for (k in defaults) {
+    if (defaults.hasOwnProperty(k)) {
+      v = obj[k];
       if (v === void 0) {
-        v = base[p];
-      } else if (typeof v != typeof defaults[p] ||
+        v = base[k];
+      } else if (typeof v != typeof defaults[k] ||
         typeof v == 'number' && (mathfloor(v) !== v || v < 0 || v > MAX_DIGITS)) {
-        throw Error(invalidArgument + p + ': ' + v);
+        throw Error(invalidArgument + k + ': ' + v);
       }
-      fmt[p] = v;
+      fmt[k] = v;
     }
   }
 
@@ -2859,6 +2715,41 @@ function checkRoundingDigits(d, i, rm, repeating) {
 }
 
 
+// Return the same as `x.cmp(y)`, where `y` is a Decimal or an F.
+function compareTo(x, y) {
+  var i, j, xdL, ydL,
+    xd = x.d,
+    yd = y.d,
+    xs = x.s,
+    ys = y.s;
+
+  // Either NaN or ±Infinity?
+  if (!xd || !yd) {
+    return !xs || !ys ? NaN : xs !== ys ? xs : xd === yd ? 0 : !xd ^ xs < 0 ? 1 : -1;
+  }
+
+  // Either zero?
+  if (!xd[0] || !yd[0]) return xd[0] ? xs : yd[0] ? -ys : 0;
+
+  // Signs differ?
+  if (xs !== ys) return xs;
+
+  // Compare exponents.
+  if (x.e !== y.e) return x.e > y.e ^ xs < 0 ? 1 : -1;
+
+  xdL = xd.length;
+  ydL = yd.length;
+
+  // Compare digit by digit.
+  for (i = 0, j = xdL < ydL ? xdL : ydL; i < j; ++i) {
+    if (xd[i] !== yd[i]) return xd[i] > yd[i] ^ xs < 0 ? 1 : -1;
+  }
+
+  // Compare lengths.
+  return xdL === ydL ? 0 : xdL > ydL ^ xs < 0 ? 1 : -1;
+}
+
+
 // Convert string of `baseIn` to an array of numbers of `baseOut`.
 // Eg. convertBase('255', 10, 16) returns [15, 15].
 // Eg. convertBase('ff', 16, 10) returns [2, 5, 5].
@@ -2886,33 +2777,30 @@ function convertBase(str, baseIn, baseOut) {
 
 
 /*
- * Return a new Decimal whose value is fn(Ctor, x, y, sd) with the sign `s`, correctly rounded to
+ * Return a new Decimal whose value is fn(x, wp, y, sd) with the sign `s`, correctly rounded to
  * `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
  * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh`, `artanh`,
  * `hyperbolicCosine`, `hyperbolicSine` or `hyperbolicTangent`, and returns the absolute value of
  * acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x), atanh(x), cosh(x), sinh(x) or tanh(x),
- * or `fn` is the kernel of `P.pow` or `P.log`, which ignores the working precision set here and
- * calculates its result from `sd` instead, and returns undefined if the precision of `LN10` is
- * insufficient, in which case the global state is restored and an error is thrown.
- * `x`, and `y` if given, are finite and non-zero, and in the domain of the function. `fn` may
- * increase `Ctor.precision` and `Ctor.maxE`, which are set again or restored here, and must leave
- * `external` true.
+ * calculated using a working precision of wp significant digits, or `fn` is the kernel of `P.pow` or
+ * `P.log`, which uses `sd` instead of `wp`, and throws if the precision of `LN10` is insufficient.
+ * `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
  *
  * `isExact`, if given, is called when the result may be at or near a rounding boundary, with the
  * result rounded to sd + 1 significant digits, and returns true if that is the exact value. It is
  * used by `P.pow` and `P.log`, whose results, unlike those of the other functions, can be exact.
  * As the error is less than one unit in the 5th digit after sd, rounding to sd + 1 digits gives the
  * exact value if it has at most sd + 1 significant digits, including if it is on a rounding boundary,
- * which has at most pr + 1. Without the test, an exact value would make the check below repeat
+ * which has at most p + 1. Without the test, an exact value would make the check below repeat
  * forever: one on a boundary, and any other with up to sd digits, as its rounding digits are zeros.
  *
- * Calculate the result to pr + n significant digits plus guard digits, starting with n = 0, and check
- * the 5 digits from pr + n + 1, as `trig` does. See `trig` for why that is sufficient.
- * The error must be less than one unit in the last of those 5 digits. With sd = pr + n, and P the
- * working precision, that requires 3k + 7m + 75 < 10^(P-sd-6), from the error bounds in
- * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(P-sd-6), from those in `hyperbolicCosine`,
- * `hyperbolicSine` and `hyperbolicTangent`. P - sd - 6 is 2 plus the number of digits of sd, so the
- * right side is more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31P + 2 in the
+ * Calculate the result to p + n significant digits plus guard digits, starting with n = 0, and check
+ * the 5 digits from p + n + 1, as `trig` does. See `trig` for why that is sufficient.
+ * The error must be less than one unit in the last of those 5 digits. With sd = p + n, that
+ * requires 3k + 7m + 75 < 10^(wp-sd-6), from the error bounds in
+ * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(wp-sd-6), from those in `hyperbolicCosine`,
+ * `hyperbolicSine` and `hyperbolicTangent`. wp - sd - 6 is 2 plus the number of digits of sd, so the
+ * right side is more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31wp + 2 in the
  * first case, and k <= 39 in the second, that is true for any sd. For `P.pow` and `P.log`, see the
  * error bounds there.
  *
@@ -2924,30 +2812,21 @@ function convertBase(str, baseIn, baseOut) {
  * precision is sufficient. For `P.pow` and `P.log`, see `isExactPower`.
  */
 function correctlyRound(Ctor, x, fn, s, y, isExact) {
-  var r, range, sd, t,
+  var r, sd, t,
     isInexact = true,
     n = 0,
-    pr = Ctor.precision,
+    p = Ctor.precision,
     rm = Ctor.rounding;
 
-  // Intermediate values must not underflow or overflow.
-  Ctor.rounding = 1;
-  range = setRange(Ctor);
-
   for (;;) {
-    sd = pr + n;
-    Ctor.precision = sd + 8 + (sd + '').length;
-    r = fn(Ctor, x, y, sd);
+    sd = p + n;
+    r = fn(x, sd + 8 + (sd + '').length, y, sd);
 
     // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
-    if (!r || !checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
+    if (!checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
 
     if (isExact) {
-
-      // Round without applying the exponent range, which the result may be just beyond.
-      external = false;
-      t = finalise(new Ctor(r), sd + 1, 4);
-      external = true;
+      t = roundTo(toF(r), sd + 1, 4);
 
       if (isExact(t)) {
         r = t;
@@ -2958,19 +2837,13 @@ function correctlyRound(Ctor, x, fn, s, y, isExact) {
 
     // Usually a few more digits are enough. If not, the argument is close to one that has a short
     // result, and the run of zeros or nines is not usually longer than the number of digits of x and y.
-    n += n ? x.sd() + (y ? y.sd() : 0) + 10 : 10;
+    n += n ? getPrecision(x.d) + (y ? getPrecision(y.d) : 0) + 10 : 10;
   }
-
-  Ctor.precision = pr;
-  Ctor.rounding = rm;
-  setRange(Ctor, range);
-
-  if (!r) throw Error(precisionLimitExceeded);
 
   // Set the sign before rounding.
   r.s = s;
 
-  return finalise(r, pr, rm, isInexact);
+  return new Ctor(roundTo(r, p, rm, isInexact));
 }
 
 
@@ -2978,20 +2851,20 @@ function correctlyRound(Ctor, x, fn, s, y, isExact) {
  * cos(x) = 1 - x^2/2! + x^4/4! - ...
  * |x| < pi/2
  *
- * Error bound, for use by `trig`, where P is `Ctor.precision` on entry:
- * The absolute error is less than (1.8 * 1.6^k + 28 * 10^-k) * 10^-P, which is at most
- * 3321 * 10^-P as k <= 16.
+ * Error bound, for use by `trig`, where p is its value on entry:
+ * The absolute error is less than (1.8 * 1.6^k + 28 * 10^-k) * 10^-p, which is at most
+ * 3321 * 10^-p as k <= 16.
  * The scale factor 1/4^k is exact, and the scaling and the Taylor series contribute less than
- * 28 * 10^-k * 10^-P to the final error, as |x| < pi/2.
+ * 28 * 10^-k * 10^-p to the final error, as |x| < pi/2.
  * Each reverse step f(c) = 8(c^4 - c^2) + 1 multiplies the existing error by up to
- * f'(c) = 32c^3 - 16c <= 16, and adds truncation errors totalling less than 26 * 10^-(P+k), as each
+ * f'(c) = 32c^3 - 16c <= 16, and adds truncation errors totalling less than 26 * 10^-(p+k), as each
  * truncated value is less than 1 in magnitude and is used with a factor of at most 8.
- * Over k steps that totals less than 26/15 * 16^k * 10^-(P+k).
+ * Over k steps that totals less than 26/15 * 16^k * 10^-(p+k).
  */
-function cosine(Ctor, x) {
-  var k, len, y;
+function cosine(x, p) {
+  var i, k, len, x2, y;
 
-  if (x.isZero()) return x;
+  if (!x.d[0]) return x;
 
   // Argument reduction: cos(4x) = 8*(cos^4(x) - cos^2(x)) + 1
   // i.e. cos(x) = 8*(cos^4(x/4) - cos^2(x/4)) + 1
@@ -3000,30 +2873,31 @@ function cosine(Ctor, x) {
   len = x.d.length;
   if (len < 32) {
     k = Math.ceil(len / 3);
-    y = (1 / tinyPow(4, k)).toString();
+    y = 1 / tinyPow(4, k);
   } else {
     k = 16;
     y = '2.3283064365386962890625e-10';
   }
 
-  Ctor.precision += k;
+  p += k;
 
-  x = taylorSeries(Ctor, 1, x.times(y), new Ctor(1));
+  x = taylorSeries(1, times(x, y, p, 1), ONE, p);
 
   // Reverse argument reduction
-  for (var i = k; i--;) {
-    var cos2x = x.times(x);
-    x = cos2x.times(cos2x).minus(cos2x).times(8).plus(1);
+  for (i = k; i--;) {
+    x2 = times(x, x, p, 1);
+    x = minus(times(x2, x2, p, 1), x2, p, 1);
+    x = plus(times(x, 8, p, 1), 1, p, 1);
   }
-
-  Ctor.precision -= k;
 
   return x;
 }
 
 
 /*
- * Perform division in the specified base.
+ * Return an F whose value is x / y rounded to `p` significant digits, or if `dp` is truthy to `p`
+ * decimal places, using rounding mode `rm`. `x` and `y` are Decimals or Fs, and are not changed.
+ * If `base` is given, perform the division in that base, without rounding, and set `inexact`.
  */
 var divide = (function () {
 
@@ -3075,10 +2949,9 @@ var divide = (function () {
     for (; !a[0] && a.length > 1;) a.shift();
   }
 
-  return function (x, y, pr, rm, dp, base) {
+  return function (x, y, p, rm, dp, base) {
     var cmp, e, i, k, logBase, more, prod, prodL, q, qd, rem, remL, rem0, sd, t, xi, xL, yd0,
       yL, yz,
-      Ctor = x.constructor,
       sign = x.s == y.s ? 1 : -1,
       xd = x.d,
       yd = y.d;
@@ -3086,11 +2959,11 @@ var divide = (function () {
     // Either NaN, Infinity or 0?
     if (!xd || !xd[0] || !yd || !yd[0]) {
 
-      return new Ctor(// Return NaN if either NaN, or both Infinity or 0.
-        !x.s || !y.s || (xd ? yd && xd[0] == yd[0] : !yd) ? NaN :
+      // Return NaN if either NaN, or both Infinity or 0.
+      return !x.s || !y.s || (xd ? yd && xd[0] == yd[0] : !yd) ? new F(NaN, NaN, null)
 
         // Return ±0 if x is 0 or y is ±Infinity, or return ±Infinity as y is 0.
-        xd && xd[0] == 0 || !yd ? sign * 0 : sign / 0);
+        : xd && xd[0] == 0 || !yd ? new F(sign, 0, [0]) : new F(sign, NaN, null);
     }
 
     if (base) {
@@ -3104,8 +2977,7 @@ var divide = (function () {
 
     yL = yd.length;
     xL = xd.length;
-    q = new Ctor(sign);
-    qd = q.d = [];
+    q = new F(sign, 0, qd = []);
 
     // Result exponent may be one less than e.
     // The digit array of a Decimal from toStringBinary may have trailing zeros.
@@ -3113,14 +2985,7 @@ var divide = (function () {
 
     if (yd[i] > (xd[i] || 0)) e--;
 
-    if (pr == null) {
-      sd = pr = Ctor.precision;
-      rm = Ctor.rounding;
-    } else if (dp) {
-      sd = pr + (x.e - y.e) + 1;
-    } else {
-      sd = pr;
-    }
+    sd = dp ? p + (x.e - y.e) + 1 : p;
 
     if (sd < 0) {
       qd.push(1);
@@ -3281,7 +3146,7 @@ var divide = (function () {
       for (i = 1, k = qd[0]; k >= 10; k /= 10) i++;
       q.e = i + e * logBase - 1;
 
-      finalise(q, dp ? pr + q.e + 1 : pr, rm, more);
+      roundTo(q, dp ? p + q.e + 1 : p, rm, more);
     }
 
     return q;
@@ -3291,8 +3156,8 @@ var divide = (function () {
 
 /*
  * Return [c, u, v], where `c` is a string of the digits of a positive integer not divisible by 2
- * or 5, and `u` and `v` are integers of type number, such that the finite, non-zero Decimal `x` is
- * +-c * 2^u * 5^v. `external` must be false.
+ * or 5, and `u` and `v` are integers of type number, such that the finite, non-zero `x` is
+ * +-c * 2^u * 5^v.
  *
  * Read as an integer, the digits of x without trailing zeros, D, give x = D * 10^(e + 1 - len(D)).
  * As D does not end in zero, it has no factors of 2 if it ends in 5, and no factors of 5 if it
@@ -3303,7 +3168,6 @@ var divide = (function () {
  */
 function factorTwosAndFives(x) {
   var d, f, k, m, n,
-    Ctor = x.constructor,
     str = digitsToString(x.d),
     u = x.e + 1 - str.length,
     v = u;
@@ -3311,14 +3175,14 @@ function factorTwosAndFives(x) {
   n = str.charAt(str.length - 1);
   if (n == 5 || n % 2 == 0) {
     f = n == 5 ? 5 : 2;
-    x = new Ctor(str);
+    x = toF(str);
 
     do {
       d = x.d;
       k = d.length;
       n = d[k - 1] + (k > 1 ? d[k - 2] * BASE : 0) + (k > 2 ? d[k - 3] % 10 * BASE * BASE : 0);
       for (m = 0; m < 15 && n % f == 0; m++) n /= f;
-      x = x.times(new Ctor(mathpow(10 / f, m) + 'e-' + m));
+      x = times(x, mathpow(10 / f, m) + 'e-' + m);
       if (f == 2) u += m;
       else v += m;
     } while (m == 15);
@@ -3331,171 +3195,29 @@ function factorTwosAndFives(x) {
 
 
 /*
- * Round `x` to `sd` significant digits using rounding mode `rm`.
- * Check for over/under-flow.
+ * Round `x`, a new Decimal, as `roundTo` does if `sd` is given, then check for over/under-flow, and
+ * return it.
  */
- function finalise(x, sd, rm, isTruncated) {
-  var digits, i, j, k, rd, roundUp, w, xd, xdi,
-    Ctor = x.constructor;
+function finalise(x, sd, rm, isTruncated) {
+  var Ctor = x.constructor;
 
-  // Don't round if sd is null or undefined.
-  out: if (sd != null) {
-    xd = x.d;
+  if (sd != null) roundTo(x, sd, rm, isTruncated);
 
-    // Infinity/NaN.
-    if (!xd) return x;
+  // Overflow?
+  if (x.e > Ctor.maxE) {
 
-    // rd: the rounding digit, i.e. the digit after the digit that may be rounded up.
-    // w: the word of xd containing rd, a base 1e7 number.
-    // xdi: the index of w within xd.
-    // digits: the number of digits of w.
-    // i: what would be the index of rd within w if all the numbers were 7 digits long (i.e. if
-    // they had leading zeros)
-    // j: if > 0, the actual index of rd within w (if < 0, rd is a leading zero).
+    // Infinity.
+    x.d = null;
+    x.e = NaN;
 
-    // Get the length of the first word of the digits array xd.
-    for (digits = 1, k = xd[0]; k >= 10; k /= 10) digits++;
-    i = sd - digits;
+  // Underflow?
+  } else if (x.e < Ctor.minE) {
 
-    // Is the rounding digit in the first word of xd?
-    if (i < 0) {
-      i += LOG_BASE;
-      j = sd;
-      w = xd[xdi = 0];
-
-      // Get the rounding digit at index j of w.
-      rd = w / mathpow(10, digits - j - 1) % 10 | 0;
-    } else {
-      xdi = Math.ceil((i + 1) / LOG_BASE);
-      k = xd.length;
-      if (xdi >= k) {
-        if (isTruncated) {
-
-          // Needed by `naturalExponential`, `naturalLogarithm` and `squareRoot`.
-          for (; k++ <= xdi;) xd.push(0);
-          w = rd = 0;
-          digits = 1;
-          i %= LOG_BASE;
-          j = i - LOG_BASE + 1;
-        } else {
-          break out;
-        }
-      } else {
-        w = k = xd[xdi];
-
-        // Get the number of digits of w.
-        for (digits = 1; k >= 10; k /= 10) digits++;
-
-        // Get the index of rd within w.
-        i %= LOG_BASE;
-
-        // Get the index of rd within w, adjusted for leading zeros.
-        // The number of leading zeros of w is given by LOG_BASE - digits.
-        j = i - LOG_BASE + digits;
-
-        // Get the rounding digit at index j of w.
-        rd = j < 0 ? 0 : w / mathpow(10, digits - j - 1) % 10 | 0;
-      }
-    }
-
-    // Are there any non-zero digits after the rounding digit?
-    isTruncated = isTruncated || xd[xdi + 1] !== void 0 ||
-      (j < 0 ? w : w % mathpow(10, digits - j - 1));
-
-    // The expression `w % mathpow(10, digits - j - 1)` returns all the digits of w to the right
-    // of the digit at (left-to-right) index j, e.g. if w is 908714 and j is 2, the expression
-    // will give 714.
-
-    roundUp = rm < 4
-      ? (rd || isTruncated) && (rm == 0 || rm == (x.s < 0 ? 3 : 2))
-      : rd > 5 || rd == 5 && (rm == 4 || isTruncated || rm == 6 &&
-
-        // Check whether the digit to the left of the rounding digit is odd.
-        ((i > 0 ? j > 0 ? w / mathpow(10, digits - j) : 0 : xd[xdi - 1]) % 10) & 1 ||
-          rm == (x.s < 0 ? 8 : 7));
-
-    if (sd < 1 || !xd[0]) {
-      xd.length = 0;
-      if (roundUp) {
-
-        // Convert sd to decimal places.
-        sd -= x.e + 1;
-
-        // 1, 0.1, 0.01, 0.001, 0.0001 etc.
-        xd[0] = mathpow(10, (LOG_BASE - sd % LOG_BASE) % LOG_BASE);
-        x.e = -sd || 0;
-      } else {
-
-        // Zero.
-        xd[0] = x.e = 0;
-      }
-
-      return x;
-    }
-
-    // Remove excess digits.
-    if (i == 0) {
-      xd.length = xdi;
-      k = 1;
-      xdi--;
-    } else {
-      xd.length = xdi + 1;
-      k = mathpow(10, LOG_BASE - i);
-
-      // E.g. 56700 becomes 56000 if 7 is the rounding digit.
-      // j > 0 means i > number of leading zeros of w.
-      xd[xdi] = j > 0 ? (w / mathpow(10, digits - j) % mathpow(10, j) | 0) * k : 0;
-    }
-
-    if (roundUp) {
-      for (;;) {
-
-        // Is the digit to be rounded up in the first word of xd?
-        if (xdi == 0) {
-
-          // i will be the length of xd[0] before k is added.
-          for (i = 1, j = xd[0]; j >= 10; j /= 10) i++;
-          j = xd[0] += k;
-          for (k = 1; j >= 10; j /= 10) k++;
-
-          // if i != k the length has increased.
-          if (i != k) {
-            x.e++;
-            if (xd[0] == BASE) xd[0] = 1;
-          }
-
-          break;
-        } else {
-          xd[xdi] += k;
-          if (xd[xdi] != BASE) break;
-          xd[xdi--] = 0;
-          k = 1;
-        }
-      }
-    }
-
-    // Remove trailing zeros.
-    for (i = xd.length; xd[--i] === 0;) xd.pop();
-  }
-
-  if (external) {
-
-    // Overflow?
-    if (x.e > Ctor.maxE) {
-
-      // Infinity.
-      x.d = null;
-      x.e = NaN;
-
-    // Underflow?
-    } else if (x.e < Ctor.minE) {
-
-      // Zero.
-      x.e = 0;
-      x.d = [0];
-      // Ctor.underflow = true;
-    } // else Ctor.underflow = false;
-  }
+    // Zero.
+    x.e = 0;
+    x.d = [0];
+    // Ctor.underflow = true;
+  } // else Ctor.underflow = false;
 
   return x;
 }
@@ -3552,17 +3274,15 @@ function toStringFixed(x, sd) {
 // k is 0.25, 0.5, 0.75 or 1.
 function getAngle(Ctor, k, s) {
   var r,
-    pr = Ctor.precision;
+    p = Ctor.precision;
 
-  if ((k == 1 ? pr : pr + 4) > PI_PRECISION) throw Error(precisionLimitExceeded);
+  if ((k == 1 ? p : p + 4) > PI_PRECISION) throw Error(precisionLimitExceeded);
 
   // Multiply exactly, so that the result is only rounded once, after its sign has been set.
-  external = false;
-  r = new Ctor(PI).times(k);
-  external = true;
+  r = times(PI, k);
   r.s = s;
 
-  return finalise(r, pr, Ctor.rounding, true);
+  return new Ctor(roundTo(r, p, Ctor.rounding, true));
 }
 
 
@@ -3578,22 +3298,10 @@ function getBase10Exponent(digits, e) {
 
 // Return ln(10) truncated to `sd` significant digits, or throw if `sd` exceeds its precision.
 // Copy only the words of `LN10` needed for the sd digits and the rounding digit (its first word,
-// the units, is one digit). As it is between 1 and 10, its exponent is 0, as is that of 1.
-function getLn10(Ctor, sd, pr) {
-  var x;
-
-  if (sd > LN10_PRECISION) {
-
-    // Reset global state in case the exception is caught.
-    external = true;
-    if (pr) Ctor.precision = pr;
-    throw Error(precisionLimitExceeded);
-  }
-
-  x = new Ctor(1);
-  x.d = LN10.d.slice(0, Math.ceil(sd / LOG_BASE) + 1);
-
-  return finalise(x, sd, 1, true);
+// the units, is one digit).
+function getLn10(sd) {
+  if (sd > LN10_PRECISION) throw Error(precisionLimitExceeded);
+  return roundTo(new F(1, 0, LN10.d.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
 }
 
 
@@ -3604,21 +3312,15 @@ function getLn10(Ctor, sd, pr) {
 // `sd` is the working precision set by `toLessThanHalfPi` for the last calculation. The number is
 // limited so that the recalculation does not exceed the precision of pi.
 function getExtraDigits(x, sd) {
-  return Math.min(x.sd() + 10, PI_PRECISION - Math.max(x.e, 0) - sd);
+  return Math.min(getPrecision(x.d) + 10, PI_PRECISION - Math.max(x.e, 0) - sd);
 }
 
 
 // Return pi rounded to `sd` significant digits using rounding mode `rm`, or throw if `sd` exceeds
 // its precision. As in `getLn10`, copy only the words of `PI` that are needed.
-function getPi(Ctor, sd, rm) {
-  var x;
-
+function getPi(sd, rm) {
   if (sd > PI_PRECISION) throw Error(precisionLimitExceeded);
-
-  x = new Ctor(1);
-  x.d = PI.d.slice(0, Math.ceil(sd / LOG_BASE) + 1);
-
-  return finalise(x, sd, rm, true);
+  return roundTo(new F(1, 0, PI.d.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, rm, true);
 }
 
 
@@ -3652,38 +3354,30 @@ function getZeroString(k) {
 // Return cosh(x), where x is non-zero, not tiny and abs(x) is at most the bound in `P.cosh`. For use
 // by `correctlyRound`.
 // cosh(x) = 1 + 2s^2    where s = sinh(x/2)
-// x/2 is exact with `external` false. The relative error of cosh(x) is less than twice that of s
-// plus 3 units of 10^(1-P), as all the values are positive and the condition number 4s^2/(1 + 2s^2)
-// is less than 2. So it is less than (18.6k + 12.4) * 10^(1-P), from the error bound in
-// `hyperbolicSine`.
-function hyperbolicCosine(Ctor, x) {
-  var s;
-
-  external = false;
-  x = x.times(0.5);
-  external = true;
-  s = hyperbolicSine(Ctor, x);
-
-  return s.times(s).times(2).plus(1);
+// x/2 is exact. The relative error of cosh(x) is less than twice that of s plus 3 units of 10^(1-p),
+// as all the values are positive and the condition number 4s^2/(1 + 2s^2) is less than 2. So it is
+// less than (18.6k + 12.4) * 10^(1-p), from the error bound in `hyperbolicSine`.
+function hyperbolicCosine(x, p) {
+  var s = hyperbolicSine(times(x, 0.5), p);
+  return plus(times(times(s, s, p, 1), 2, p, 1), 1, p, 1);
 }
 
 
 /*
  * Return sinh(abs(x)), where x is non-zero and abs(x) is at most the bound in `P.sinh`. For use by
  * `correctlyRound`, `hyperbolicCosine` and `hyperbolicTangent`.
- * `Ctor.rounding` must be 1, and `Ctor.minE` and `Ctor.maxE` must be at their limits. Increases
- * `Ctor.precision` by max(0, x.e + 1). Sets `Ctor.maxE` to EXP_LIMIT + 6, as abs(x) is less than
- * (maxE + 4) * ln(10) + 6, so sinh(x) and cosh(x) are less than 10^(maxE + 7). Exponent arithmetic is
- * still exact, as EXP_LIMIT + 6 is far below 2^53.
+ * Calculated using W = p + max(0, x.e + 1) significant digits. As abs(x) is less than
+ * (maxE + 4) * ln(10) + 6, sinh(x) and cosh(x) are less than 10^(maxE + 7), so exponent arithmetic is
+ * exact, as EXP_LIMIT + 6 is far below 2^53.
  *
  * sinh(x) = x + x^3/3! + x^5/5! + x^7/7! + ...
  * sinh(5a) = sinh(a)(5 + sinh^2(a)(20 + 16sinh^2(a)))
  *
- * x is truncated to W digits, the new precision, and divided exactly by 5^k. k is at least
- * log5(x) - 1, so the reduced argument a is at most about 5.
+ * x is truncated to W digits, and divided exactly by 5^k. k is at least log5(x) - 1, so the reduced
+ * argument a is at most about 5.
  *
- * Error bound, for use by `correctlyRound`, where P is `Ctor.precision` on entry:
- * The relative error is less than (9.3k + 4.7) * 10^(1-P), and less than (7k + 3.5) * 10^(1-P)
+ * Error bound, for use by `correctlyRound`, where p is its value on entry:
+ * The relative error is less than (9.3k + 4.7) * 10^(1-p), and less than (7k + 3.5) * 10^(1-p)
  * after it is divided by cosh^2(x), as in `hyperbolicTangent`.
  * In units of 10^(1-W): truncating x adds 1. The Taylor series adds less than 2.5, as its terms are
  * all positive, the term in a^(2j+1) is truncated j times, and the mean of j weighted by the terms
@@ -3691,35 +3385,30 @@ function hyperbolicCosine(Ctor, x) {
  * A reverse step multiplies the relative error by 5tanh(a)/tanh(5a), and the last j steps together
  * by 5^j * tanh(x/5^j)/tanh(x), which is less than x/tanh(x), the condition number of sinh. So the
  * relative error is less than (7k + 3.5) * x/tanh(x) * 10^(1-W).
- * If x < 1, then W = P and x/tanh(x) < 1.32, and otherwise x/tanh(x) < x + 1 < 1.1 * 10^(W-P).
- * x/(tanh(x)cosh^2(x)) = 2x/sinh(2x) < 1. Products of errors are negligible, as 10^(1-P) <= 10^-9.
+ * If x < 1, then W = p and x/tanh(x) < 1.32, and otherwise x/tanh(x) < x + 1 < 1.1 * 10^(W-p).
+ * x/(tanh(x)cosh^2(x)) = 2x/sinh(2x) < 1. Products of errors are negligible, as 10^(1-p) <= 10^-9.
  * k <= 39, as the estimate is at most 16, and x < 2.1e16 < 5^24.
  */
-function hyperbolicSine(Ctor, x) {
-  var k, s2, w;
+function hyperbolicSine(x, p) {
+  var k, x2;
 
-  Ctor.precision = w = Ctor.precision + Math.max(0, x.e + 1);
-  Ctor.maxE = EXP_LIMIT + 6;
-  x = finalise(x.abs(), w, 1);
+  p += Math.max(0, x.e + 1);
+  x = roundTo(toPositive(x), p, 1);
 
   // Estimate the optimum number of times to use the argument reduction, as in `sine`, and if x > 5
   // add ceil(log5(x)) - 1, to reduce it to at most about 5, above which the Taylor series is slower.
   k = x.d.length < 3 ? 0 : Math.min(16, 1.4 * Math.sqrt(x.d.length)) | 0;
-  if (x.e >= 0) k += Math.max(0, Math.ceil(Math.log(x.toNumber()) / Math.log(5)) - 1);
+  if (x.e >= 0) k += Math.max(0, Math.ceil(Math.log(toNumber(x)) / Math.log(5)) - 1);
 
-  // x/5^k = x * 2^k * 10^-k, which is exact with `external` false, as 2^k <= 2^39.
-  if (k) {
-    external = false;
-    x = x.times(mathpow(2, k)).times('1e-' + k);
-    external = true;
-  }
+  // x/5^k = x * 2^k * 10^-k, which is exact, as 2^k <= 2^39.
+  if (k) x = times(times(x, mathpow(2, k)), '1e-' + k);
 
-  x = taylorSeries(Ctor, 2, x, x, true);
+  x = taylorSeries(2, x, x, p, true);
 
   // Reverse argument reduction.
   for (; k--;) {
-    s2 = x.times(x);
-    x = x.times(s2.times(s2.times(16).plus(20)).plus(5));
+    x2 = times(x, x, p, 1);
+    x = times(x, plus(times(x2, plus(times(x2, 16, p, 1), 20, p, 1), p, 1), 5, p, 1), p, 1);
   }
 
   return x;
@@ -3730,18 +3419,18 @@ function hyperbolicSine(Ctor, x) {
 // For use by `correctlyRound`.
 // tanh(x) = s/sqrt(1 + s^2)    where s = sinh(x)
 // As tanh(x) has a condition number of 1/(1 + s^2) = 1/cosh^2(x) with respect to s, its relative error
-// is less than that of s divided by cosh^2(x), plus 3 units of 10^(1-P) for the square, the square root
-// and the division. So it is less than (7k + 6.5) * 10^(1-P), from the error bound in
+// is less than that of s divided by cosh^2(x), plus 3 units of 10^(1-p) for the square, the square root
+// and the division. So it is less than (7k + 6.5) * 10^(1-p), from the error bound in
 // `hyperbolicSine`.
-function hyperbolicTangent(Ctor, x) {
-  var s = hyperbolicSine(Ctor, x);
-  return s.div(s.times(s).plus(1).sqrt());
+function hyperbolicTangent(x, p) {
+  var s = hyperbolicSine(x, p);
+  return divide(s, root(plus(times(s, s, p, 1), 1, p, 1), 2, p, 1), p, 1);
 }
 
 
 /*
- * Return a new Decimal whose value is the value of Decimal `x` to the power `n`, where `n` is a
- * non-negative integer of type number, calculated to at least `pr` significant digits plus 21
+ * Return a new F whose value is the value of `x` to the power `n`, where `n` is a
+ * non-negative integer of type number, calculated to at least `p` significant digits plus 21
  * guard digits. Set `intPowTruncated` to true if any value was truncated, otherwise to false,
  * in which case the result is exact.
  *
@@ -3749,25 +3438,24 @@ function hyperbolicTangent(Ctor, x) {
  * `isIntPow`.
  *
  * Error bound, for use by `pow`:
- * Each value is truncated to k = ceil(pr/7 + 4) words, which is at least 7(k - 1) + 1 >= pr + 22
- * digits, so with a relative error less than t = 10^-(pr+21). Squaring doubles the relative
+ * Each value is truncated to k = ceil(p/7 + 4) words, which is at least 7(k - 1) + 1 >= p + 22
+ * digits, so with a relative error less than t = 10^-(p+21). Squaring doubles the relative
  * error, so x^(2^j) has a relative error less than (2^j - 1)t, and multiplying it into r adds
  * less than t, so the relative error of the result is less than n*t (products of errors are
- * negligible). As n <= 2^53 < 10^16, that is less than 10^-(pr+5), i.e. less than one unit in
- * the 5th digit after the first pr digits.
+ * negligible). As n <= 2^53 < 10^16, that is less than 10^-(p+5), i.e. less than one unit in
+ * the 5th digit after the first p digits.
  */
-function intPow(Ctor, x, n, pr) {
-  var r = new Ctor(1),
+function intPow(x, n, p) {
+  var r = ONE,
 
     // Max n of 9007199254740991 takes 53 loop iterations.
-    k = Math.ceil(pr / LOG_BASE + 4);
+    k = Math.ceil(p / LOG_BASE + 4);
 
-  external = false;
   intPowTruncated = false;
 
   for (;;) {
     if (n % 2) {
-      r = r.times(x);
+      r = times(r, x);
       if (truncate(r.d, k)) intPowTruncated = true;
     }
 
@@ -3781,11 +3469,9 @@ function intPow(Ctor, x, n, pr) {
     }
 
     // A truncated x makes r inexact even if r is never truncated, e.g. if n is a power of 2.
-    x = x.times(x);
+    x = times(x, x);
     if (truncate(x.d, k)) intPowTruncated = true;
   }
-
-  external = true;
 
   return r;
 }
@@ -3797,79 +3483,69 @@ function intPow(Ctor, x, n, pr) {
  *
  * Called by `pow` and `log` when a result may be at or near a rounding boundary: by `pow` with `t`
  * a candidate result, and by `log` with `y` a candidate result and `t` its argument. See
- * `correctlyRound`. Set the global state it uses, and restore it.
+ * `correctlyRound`.
  *
- * Write a and t as c * 2^u * 5^v, with c an integer not divisible by 2 or 5, and y = p/q in lowest
- * terms, so q = 2^i * 5^j. Then a^y = t if and only if q*u_t = p*u_a, q*v_t = p*v_a and
- * c_t^q = c_a^p. As gcd(p, q) = 1, the first two require q to divide u_a and v_a, so q is less than
- * 2^53 (a is not 1), and then u_t = p*(u_a/q) and v_t = p*(v_a/q). If c_a is 1, the third requires
- * c_t to be 1. Otherwise, as the prime factors of c_a are at least 3, it requires p > 0,
- * q <= log3(c_a), q*log10(c_t) = p*log10(c_a), and c_a = s^q and c_t = s^p for some integer s.
+ * Write a and t as c * 2^u * 5^v, with c an integer not divisible by 2 or 5, and y = n/q in lowest
+ * terms, so q = 2^i * 5^j. Then a^y = t if and only if q*u_t = n*u_a, q*v_t = n*v_a and
+ * c_t^q = c_a^n. As gcd(n, q) = 1, the first two require q to divide u_a and v_a, so q is less than
+ * 2^53 (a is not 1), and then u_t = n*(u_a/q) and v_t = n*(v_a/q). If c_a is 1, the third requires
+ * c_t to be 1. Otherwise, as the prime factors of c_a are at least 3, it requires n > 0,
+ * q <= log3(c_a), q*log10(c_t) = n*log10(c_a), and c_a = s^q and c_t = s^n for some integer s.
  *
- * p and q are computed as numbers: q exactly when less than 2^53, and p exactly when less than 2^53
+ * n and q are computed as numbers: q exactly when less than 2^53, and n exactly when less than 2^53
  * in magnitude, otherwise as a larger number or as Infinity. As abs(u_t) and abs(v_t) are less than
- * 2^53, a product with p in it that is not exact cannot equal them.
+ * 2^53, a product with n in it that is not exact cannot equal them.
  */
-function isExactPower(Ctor, a, y, t) {
-  var la, lt, p, q, s, w,
-    ext = external,
-    pr = Ctor.precision,
-    r = false;
+function isExactPower(a, y, t) {
+  var la, lt, n, q, s, w;
 
-  external = false;
   w = factorTwosAndFives(y);
-  p = y.s * w[0] * mathpow(2, Math.max(0, w[1])) * mathpow(5, Math.max(0, w[2]));
+  n = y.s * w[0] * mathpow(2, Math.max(0, w[1])) * mathpow(5, Math.max(0, w[2]));
   q = mathpow(2, Math.max(0, -w[1])) * mathpow(5, Math.max(0, -w[2]));
   a = factorTwosAndFives(a);
   la = a[0].length;
 
   // log10(3) > 0.477.
   if (q < MAX_SAFE_INTEGER && a[1] % q == 0 && a[2] % q == 0 &&
-    (a[0] == '1' || p > 0 && q * 0.477 < la)) {
+    (a[0] == '1' || n > 0 && q * 0.477 < la)) {
     t = factorTwosAndFives(t);
     lt = t[0].length;
     w = a[1] / q;
 
-    if ((w ? p * w === t[1] : !t[1]) && ((w = a[2] / q) ? p * w === t[2] : !t[2])) {
+    if ((w ? n * w === t[1] : !t[1]) && ((w = a[2] / q) ? n * w === t[2] : !t[2])) {
       if (a[0] == '1') {
-        r = t[0] == '1';
+        return t[0] == '1';
 
       // 10^(la - 1) <= c_a < 10^la and 10^(lt - 1) <= c_t < 10^lt, so a q*log10(c_t) equal to
-      // p*log10(c_a) requires these. If la is 1, c_a is at least 3. They also bound p.
-      } else if (q * (lt - 1) < p * la && p * Math.max(la - 1, 0.477) < q * lt) {
+      // n*log10(c_a) requires these. If la is 1, c_a is at least 3. They also bound n.
+      } else if (q * (lt - 1) < n * la && n * Math.max(la - 1, 0.477) < q * lt) {
         if (q == 1) {
-          s = new Ctor(a[0]);
+          s = toF(a[0]);
         } else {
 
           // s is c_a^(1/q) rounded to an integer, which has at most la/q + 1 digits, so 3 more
           // digits are ample. It is only a candidate, so how it is rounded does not matter.
           // `root` does not depend on the precision of `LN10`, unlike `naturalLogarithm`, so an
           // exact result is found at any precision, even if the result itself does not need `LN10`.
-          Ctor.precision = Math.ceil(la / q) + 3;
-          s = root(new Ctor(a[0]), q);
-          external = false;
-          s = finalise(s, s.e + 1, 4);
-          if (!isIntPow(s, q, a[0])) s = 0;
+          s = root(toF(a[0]), q, Math.ceil(la / q) + 3, 4);
+          roundTo(s, s.e + 1, 4);
+          if (!isIntPow(s, q, a[0])) return false;
         }
 
-        r = !!s && isIntPow(s, p, t[0]);
+        return isIntPow(s, n, t[0]);
       }
     }
   }
 
-  external = ext;
-  Ctor.precision = pr;
-
-  return r;
+  return false;
 }
 
 
-// Return true if the positive integer Decimal `x` to the power `n`, a positive integer of type
+// Return true if the positive integer `x` to the power `n`, a positive integer of type
 // number, is the integer whose digits are the string `str`, which does not end in zero, otherwise
 // return false. If x^n is truncated, it has more digits than `str`.
 function isIntPow(x, n, str) {
-  var r = intPow(x.constructor, x, n, str.length);
-  external = false;
+  var r = intPow(x, n, str.length);
   return !intPowTruncated && r.e + 1 == str.length && digitsToString(r.d) == str;
 }
 
@@ -3928,8 +3604,9 @@ function maxOrMin(Ctor, args, n) {
 
 
 /*
- * Return a new Decimal whose value is the natural exponential of `x` rounded to `sd` significant
- * digits.
+ * Return a new F whose value is the natural exponential of `x`, correctly rounded to `p`
+ * significant digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p`
+ * significant digits plus guard digits. `x` is finite and non-zero, and its exponent is at most 17.
  *
  * Taylor/Maclaurin series.
  *
@@ -3948,88 +3625,55 @@ function maxOrMin(Ctor, args, n) {
  * Min integer argument: exp('-20723265836946411') = 1.2e-9000000000000000
  * (Math object integer min/max: Math.exp(709) = 8.2e+307, Math.exp(-745) = 5e-324)
  *
- *  exp(Infinity)  = Infinity
- *  exp(-Infinity) = 0
- *  exp(NaN)       = NaN
- *  exp(±0)        = 1
- *
  *  exp(x) is non-terminating for any finite, non-zero x.
  *
- *  The result will always be correctly rounded.
- *
- * Error bound, for use by `pow`, when `sd` is given:
- * The relative error is less than 1.07 * 10^-(sd+4), and the error is less than 1.12 units in the
- * 5th digit after the first sd digits (u5).
- * With `external` false, the reduction and the additions are exact, and other values are truncated
- * to W = sd + g digits, where g = floor(0.602k + 5), each with a relative error less than
- * u = 10^(1-W).
+ * Error bound, for use by `pow`, when `rm` is omitted:
+ * The relative error is less than 1.07 * 10^-(p+4), and the error is less than 1.12 units in the
+ * 5th digit after the first p digits (u5).
+ * The reduction and the additions are exact, and other values are truncated to W = p + g digits,
+ * where g = floor(0.602k + 5), each with a relative error less than u = 10^(1-W).
  * If k = 0, abs(x) < 0.1, so S = exp(x) is in (0.905, 1.106). The truncation of the terms adds less
  * than 0.12 * 10^-W. The discarded term is less than one unit in the Wth digit of the sum, which is
  * 10^(1-W) if S >= 1 and 10^-W if S < 1, and the rest of the tail is less than 0.035 times it if
  * x > 0, and of the opposite sign if x < 0. (The first term is not discarded, as `pow` sends a tiny
- * x to `1 + r` instead.) As W = sd + 5, the error is less than 1.05 u5 if S >= 1, where the first
+ * x to `1 + r` instead.) As W = p + 5, the error is less than 1.05 u5 if S >= 1, where the first
  * digit is in the units place, and less than 1.12 u5 if S < 1, where it is in the tenths place.
  * If k > 0, each of the k squarings doubles the relative error and adds less than u, so the
- * relative error is less than 2.05 * 2^k * u, which, as k >= 5, is less than 0.066 * 10^-(sd+4),
+ * relative error is less than 2.05 * 2^k * u, which, as k >= 5, is less than 0.066 * 10^-(p+4),
  * i.e. less than 0.66 u5.
  *
  */
-function naturalExponential(x, sd) {
-  var denominator, guard, j, pow, sum, t, wpr,
+function naturalExponential(x, p, rm) {
+  var denominator, guard, pow, sum, t, wp,
     rep = 0,
     i = 0,
-    k = 0,
-    Ctor = x.constructor,
-    rm = Ctor.rounding,
-    pr = Ctor.precision;
+    k = 0;
 
-  // 0/NaN/Infinity?
-  if (!x.d || !x.d[0] || x.e > 17) {
-
-    return new Ctor(x.d
-      ? !x.d[0] ? 1 : x.s < 0 ? 0 : 1 / 0
-      : x.s ? x.s < 0 ? 0 : x : 0 / 0);
-  }
-
-  if (sd == null) {
-
-    // If |x| < 10^-(pr + 2) there is no rounding boundary between 1 + x and exp(x), so return
-    // 1 + x rounded. Otherwise, as the result for a tiny x has a long run of zeros or nines after
-    // its first digit, getting past it would need a precision of about -x.e digits.
-    // Use x itself rather than a copy, as copying an x created before minE was raised could make
-    // it zero.
-    if (x.e < -pr - 2) return x.plus(1);
-    external = false;
-    wpr = pr;
-  } else {
-    wpr = sd;
-  }
-
-  t = new Ctor(0.03125);
+  t = toF(0.03125);
 
   // while abs(x) >= 0.1
   while (x.e > -2) {
 
     // x = x / 2^5
-    x = x.times(t);
+    x = times(x, t);
     k += 5;
   }
 
   // Use 2 * log10(2^k) + 5 (empirically derived) to estimate the increase in precision
   // necessary to ensure the first 4 rounding digits are correct.
   guard = Math.log(mathpow(2, k)) * LOG10_E * 2 + 5 | 0;
-  wpr += guard;
-  denominator = pow = sum = new Ctor(1);
-  Ctor.precision = wpr;
+  wp = p + guard;
+  denominator = pow = sum = ONE;
 
   for (;;) {
-    pow = finalise(pow.times(x), wpr, 1);
-    denominator = denominator.times(++i);
-    t = sum.plus(divide(pow, denominator, wpr, 1));
+    pow = times(pow, x, wp, 1);
+    denominator = times(denominator, ++i);
+    t = plus(sum, divide(pow, denominator, wp, 1), wp);
 
-    if (digitsToString(t.d).slice(0, wpr) === digitsToString(sum.d).slice(0, wpr)) {
-      j = k;
-      while (j--) sum = finalise(sum.times(sum), wpr, 1);
+    if (digitsToString(t.d).slice(0, wp) === digitsToString(sum.d).slice(0, wp)) {
+      for (i = k; i--;) sum = times(sum, sum, wp, 1);
+
+      if (rm === void 0) return sum;
 
       // Check to see if the first 4 rounding digits are [49]999, or, after a repeat, whether the
       // rounding digits are still a run of nines or zeros.
@@ -4038,21 +3682,13 @@ function naturalExponential(x, sd) {
       // exp(18.404272462595034083567793919843761) = 98372560.1229999999 (should be 98372560.123)
       // As x is not zero the result is non-terminating, so it is never exactly at a rounding
       // boundary and the repeats will end.
-      // `wpr - guard` is the index of first rounding digit.
-      if (sd == null) {
+      // `wp - guard` is the index of the first rounding digit.
+      if (!checkRoundingDigits(sum.d, wp - guard, rm, rep)) return roundTo(sum, p, rm, true);
 
-        if (checkRoundingDigits(sum.d, wpr - guard, rm, rep)) {
-          Ctor.precision = wpr += 10;
-          denominator = pow = t = new Ctor(1);
-          i = 0;
-          rep++;
-        } else {
-          return finalise(sum, Ctor.precision = pr, rm, external = true);
-        }
-      } else {
-        Ctor.precision = pr;
-        return sum;
-      }
+      wp += 10;
+      denominator = pow = t = ONE;
+      i = 0;
+      rep++;
     }
 
     sum = t;
@@ -4061,26 +3697,17 @@ function naturalExponential(x, sd) {
 
 
 /*
- * Return a new Decimal whose value is the natural logarithm of `x` rounded to `sd` significant
- * digits.
- *
- *  ln(-n)        = NaN
- *  ln(0)         = -Infinity
- *  ln(-0)        = -Infinity
- *  ln(1)         = 0
- *  ln(Infinity)  = Infinity
- *  ln(-Infinity) = NaN
- *  ln(NaN)       = NaN
+ * Return a new F whose value is the natural logarithm of `x`, correctly rounded to `p` significant
+ * digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p` significant
+ * digits plus guard digits. `x` is finite, positive and not 1.
+ * Throw if the precision of `LN10` is insufficient.
  *
  *  ln(n) (n != 1) is non-terminating.
  *
- * If `sd` is given and `noThrow` is truthy, return undefined, rather than throw, if the precision
- * of `LN10` is insufficient.
- *
- * Error bound, for use by `pow` and `log`, when `sd` is given:
- * The result has W = sd + 10 significant digits, and a relative error less than 3.2 * 10^(1-W),
+ * Error bound, for use by `pow` and `log`, when `rm` is omitted:
+ * The result has W = p + 10 significant digits, and a relative error less than 3.2 * 10^(1-W),
  * which `pow` and `log` round up to 5 * 10^(1-W).
- * With `external` false, multiplication and addition are exact, so the argument reduction
+ * Multiplication and addition are exact, so the argument reduction
  * y^n = x * 10^e, where n <= 6 and x is in [0.7, 1.4), is exact. Other values are truncated to W
  * digits, each with a relative error less than u = 10^(1-W).
  * - z = (x - 1)/(x + 1), where abs(z) < 0.18, has a relative error less than u, which gives the sum
@@ -4095,31 +3722,15 @@ function naturalExponential(x, sd) {
  * - The division by n adds less than u.
  *
  */
-function naturalLogarithm(y, sd, noThrow) {
-  var c, c0, denominator, e, numerator, sum, t, wpr, x1, x2,
+function naturalLogarithm(y, p, rm) {
+  var c, c0, denominator, e, numerator, sum, t, x1, x2,
     rep = 0,
     n = 1,
     guard = 10,
-    x = y,
-    xd = x.d,
-    Ctor = x.constructor,
-    rm = Ctor.rounding,
-    pr = Ctor.precision;
+    wp = p + guard,
+    x = y;
 
-  // Is x negative or Infinity, NaN, 0 or 1?
-  if (x.s < 0 || !xd || !xd[0] || !x.e && xd[0] == 1 && xd.length == 1) {
-    return new Ctor(xd && !xd[0] ? -1 / 0 : x.s != 1 ? NaN : xd ? 0 : x);
-  }
-
-  if (sd == null) {
-    external = false;
-    wpr = pr;
-  } else {
-    wpr = sd;
-  }
-
-  Ctor.precision = wpr += guard;
-  c = digitsToString(xd);
+  c = digitsToString(x.d);
   c0 = c.charAt(0);
 
   if (Math.abs(e = x.e) < 1.5e15) {
@@ -4136,7 +3747,7 @@ function naturalLogarithm(y, sd, noThrow) {
     //while (c0 < 9 && c0 != 1 || c0 == 1 && c.charAt(1) > 1) {
     // max n is 6 (gives 0.7 - 1.3)
     while (c0 < 7 && c0 != 1 || c0 == 1 && c.charAt(1) > 3) {
-      x = x.times(y);
+      x = times(x, y);
       c = digitsToString(x.d);
       c0 = c.charAt(0);
       n++;
@@ -4145,38 +3756,25 @@ function naturalLogarithm(y, sd, noThrow) {
     e = x.e;
 
     if (c0 > 1) {
-      x = new Ctor('0.' + c);
+      x = toF('0.' + c);
       e++;
     } else {
-      x = new Ctor(c0 + '.' + c.slice(1));
+      x = toF(c0 + '.' + c.slice(1));
     }
   } else {
 
-    // The argument reduction method above may result in overflow if the argument y is a massive
-    // number with exponent >= 1500000000000000 (9e15 / 6 = 1.5e15), so instead recall this
+    // The exponents in the argument reduction above may be too large to be exact if the argument y is a
+    // massive number with exponent >= 1500000000000000 (9e15 / 6 = 1.5e15), so instead recall this
     // function using ln(x*10^e) = ln(x) + e*ln(10).
-    if (noThrow && wpr + 2 > LN10_PRECISION) {
-      Ctor.precision = pr;
-      return;
-    }
+    t = times(getLn10(wp + 2), e);
+    if (c != 1) t = plus(naturalLogarithm(toF(c0 + '.' + c.slice(1)), p), t, wp);
 
-    t = getLn10(Ctor, wpr + 2, pr).times(e + '');
-    x = naturalLogarithm(new Ctor(c0 + '.' + c.slice(1)), wpr - guard).plus(t);
-    Ctor.precision = pr;
-
-    return sd == null ? finalise(x, pr, rm, external = true) : x;
+    return rm === void 0 ? t : roundTo(t, p, rm, true);
   }
 
   // If ln(10) is needed below to more digits than are available, throw now rather than after
   // summing the series.
-  if (e !== 0 && wpr + 2 > LN10_PRECISION) {
-    if (noThrow) {
-      Ctor.precision = pr;
-      return;
-    }
-
-    getLn10(Ctor, wpr + 2, pr);
-  }
+  if (e !== 0) getLn10(wp + 2);
 
   // x1 is x reduced to a value near 1.
   x1 = x;
@@ -4184,46 +3782,101 @@ function naturalLogarithm(y, sd, noThrow) {
   // Taylor series.
   // ln(y) = ln((1 + x)/(1 - x)) = 2(x + x^3/3 + x^5/5 + x^7/7 + ...)
   // where x = (y - 1)/(y + 1)    (|x| < 1)
-  sum = numerator = x = divide(x.minus(1), x.plus(1), wpr, 1);
-  x2 = finalise(x.times(x), wpr, 1);
+  sum = numerator = x = divide(minus(x, 1, wp), plus(x, 1, wp), wp, 1);
+  x2 = times(x, x, wp, 1);
   denominator = 3;
 
   for (;;) {
-    numerator = finalise(numerator.times(x2), wpr, 1);
-    t = sum.plus(divide(numerator, new Ctor(denominator), wpr, 1));
+    numerator = times(numerator, x2, wp, 1);
+    t = plus(sum, divide(numerator, toF(denominator), wp, 1), wp);
 
-    if (digitsToString(t.d).slice(0, wpr) === digitsToString(sum.d).slice(0, wpr)) {
-      sum = sum.times(2);
+    if (digitsToString(t.d).slice(0, wp) === digitsToString(sum.d).slice(0, wp)) {
+      sum = times(sum, 2);
 
       // Reverse the argument reduction. Check that e is not 0 because, besides preventing an
       // unnecessary calculation, -0 + 0 = +0 and to ensure correct rounding -0 needs to stay -0.
-      if (e !== 0) sum = sum.plus(getLn10(Ctor, wpr + 2, pr).times(e + ''));
-      sum = divide(sum, new Ctor(n), wpr, 1);
+      if (e !== 0) sum = plus(sum, times(getLn10(wp + 2), e), wp);
+      sum = divide(sum, toF(n), wp, 1);
+
+      if (rm === void 0) return sum;
 
       // Is rm > 3 and the first 4 rounding digits 4999, or rm < 4 (or the summation has
       // been repeated previously) and the first 4 rounding digits 9999?
       // If so, restart the summation with a higher precision, otherwise
       // e.g. with precision: 12, rounding: 1
       // ln(135520028.6126091714265381533) = 18.7246299999 when it should be 18.72463.
-      // `wpr - guard` is the index of first rounding digit.
-      if (sd == null) {
-        if (checkRoundingDigits(sum.d, wpr - guard, rm, rep)) {
-          Ctor.precision = wpr += guard;
-          t = numerator = x = divide(x1.minus(1), x1.plus(1), wpr, 1);
-          x2 = finalise(x.times(x), wpr, 1);
-          denominator = rep = 1;
-        } else {
-          return finalise(sum, Ctor.precision = pr, rm, external = true);
-        }
-      } else {
-        Ctor.precision = pr;
-        return sum;
-      }
+      // `wp - guard` is the index of the first rounding digit.
+      if (!checkRoundingDigits(sum.d, wp - guard, rm, rep)) return roundTo(sum, p, rm, true);
+
+      wp += guard;
+      t = numerator = x = divide(minus(x1, 1, wp), plus(x1, 1, wp), wp, 1);
+      x2 = times(x, x, wp, 1);
+      denominator = rep = 1;
     }
 
     sum = t;
     denominator += 2;
   }
+}
+
+
+// Return `y` set to the exact value of `x` times `y`, which are finite.
+// `y`, a new Decimal or F, is overwritten, but the digits array it had is not, nor is `x`.
+function multiplyBy(x, y) {
+  var carry, e, i, k, r, rL, t, xdL, ydL,
+    xd = x.d,
+    yd = y.d;
+
+  y.s *= x.s;
+
+  // Return ±0 if either is ±0.
+  if (!xd[0] || !yd[0]) {
+    y.e = 0;
+    y.d = [0];
+    return y;
+  }
+
+  e = mathfloor(x.e / LOG_BASE) + mathfloor(y.e / LOG_BASE);
+  xdL = xd.length;
+  ydL = yd.length;
+
+  // Ensure xd points to the longer array.
+  if (xdL < ydL) {
+    r = xd;
+    xd = yd;
+    yd = r;
+    rL = xdL;
+    xdL = ydL;
+    ydL = rL;
+  }
+
+  // Initialise the result array with zeros.
+  r = [];
+  rL = xdL + ydL;
+  for (i = rL; i--;) r.push(0);
+
+  // Multiply!
+  for (i = ydL; --i >= 0;) {
+    carry = 0;
+    for (k = xdL + i; k > i;) {
+      t = r[k] + yd[i] * xd[k - i - 1] + carry;
+      r[k--] = t % BASE | 0;
+      carry = t / BASE | 0;
+    }
+
+    r[k] = (r[k] + carry) % BASE | 0;
+  }
+
+  // Remove trailing zeros.
+  for (; !r[--rL];) r.pop();
+
+  if (carry) ++e;
+  else r.shift();
+
+  y.d = r;
+  y.e = getBase10Exponent(r, e);
+
+  return y;
 }
 
 
@@ -4235,7 +3888,7 @@ function nonFiniteToString(x) {
 
 
 /*
- * Parse the value of a new Decimal `x` from string `str`.
+ * Parse the value of `x`, a new Decimal or F, from string `str`, without applying the exponent range.
  */
 function parseDecimal(x, str) {
   var e, i;
@@ -4264,9 +3917,9 @@ function parseDecimal(x, str) {
 
 
 /*
- * Set the digits and exponent of a new Decimal `x` from `str`, a string of decimal digits with no
- * sign, decimal point or exponent, whose value is 0.`str` * 10^`e`. `i` is the number of leading
- * zeros of `str`.
+ * Set the digits and exponent of `x`, a new Decimal or F, from `str`, a string of decimal digits
+ * with no sign, decimal point or exponent, whose value is 0.`str` * 10^`e`. `i` is the number of
+ * leading zeros of `str`.
  */
 function parseDigits(x, str, e, i) {
   var len;
@@ -4298,25 +3951,6 @@ function parseDigits(x, str, e, i) {
 
     for (; i--;) str += '0';
     x.d.push(+str);
-
-    if (external) {
-
-      // Overflow?
-      if (x.e > x.constructor.maxE) {
-
-        // Infinity.
-        x.d = null;
-        x.e = NaN;
-
-      // Underflow?
-      } else if (x.e < x.constructor.minE) {
-
-        // Zero.
-        x.e = 0;
-        x.d = [0];
-        // x.constructor.underflow = true;
-      } // else x.constructor.underflow = false;
-    }
   } else {
 
     // Zero.
@@ -4336,12 +3970,10 @@ function parseDigits(x, str, e, i) {
  * `v` includes the base prefix, e.g. '0b1.1p-4', '0o7.4' or '0xff.8p+12'.
  */
 function parseNonDecimal(x, v) {
-  var base, bits, d, ext, five, i, k, maxExact, nd,
-    p, pow, prod, pr, s, t, truncated, xd, xe,
+  var base, bits, d, e, i, k, maxExact, n, nd, t, truncated, wp, xd, xe,
     fractionLength = 0,
-    sign = x.s,
     Ctor = x.constructor,
-    sd = Ctor.precision,
+    p = Ctor.precision,
     rm = Ctor.rounding;
 
   if (isHex.test(v)) {
@@ -4361,13 +3993,13 @@ function parseNonDecimal(x, v) {
   i = v.search(/p/i);
 
   if (i > 0) {
-    p = +v.slice(i + 1);
+    e = +v.slice(i + 1);
     v = v.slice(2, i);
-    if (p < -MAX_SAFE_INTEGER || p > MAX_SAFE_INTEGER) {
+    if (e < -MAX_SAFE_INTEGER || e > MAX_SAFE_INTEGER) {
       return;
     }
   } else {
-    p = 0;
+    e = 0;
     v = v.slice(2);
   }
 
@@ -4385,7 +4017,7 @@ function parseNonDecimal(x, v) {
 
   while (t > 0 && v.charCodeAt(t - 1) == 48) --t;
 
-  d = p + (v.length - t - fractionLength) * bits;
+  d = e + (v.length - t - fractionLength) * bits;
   v = v.slice(0, t);
 
   if (!v) {
@@ -4406,69 +4038,59 @@ function parseNonDecimal(x, v) {
   // Remove trailing zero words.
   for (; xd[xe] === 0; --xe) xd.pop();
 
-  x.e = getBase10Exponent(xd, xe);
-  x.d = xd;
+  n = new F(1, getBase10Exponent(xd, xe), xd);
   truncated = false;
-  ext = external;
 
-  // The value is now `x` multiplied by a power of two. If the exact result would have no more
-  // than `sd` significant digits, compute it exactly, otherwise compute the first `sd + 1` digits
+  // The value is now `n` multiplied by a power of two. If the exact result would have no more
+  // than `p` significant digits, compute it exactly, otherwise compute the first `p + 1` digits
   // (and sufficient guard digits) and round once.
   if (d) {
-    external = false;
     nd = getPrecision(xd);
 
     if (d > 0) {
 
       // The exact result is an integer.
-      // The number of trailing zeros of `x * 2^d` is at most the number of factors of 5 of `x`.
-      // If `d` is large enough, the exact result has more than `sd + 1` digits.
-      maxExact = mathfloor((sd + 2 + 3.34 * nd) / LOG10_2);
+      // The number of trailing zeros of `n * 2^d` is at most the number of factors of 5 of `n`.
+      // If `d` is large enough, the exact result has more than `p + 1` digits.
+      maxExact = mathfloor((p + 2 + 3.34 * nd) / LOG10_2);
 
       if (d > maxExact) {
-        pr = sd + 4 * nd + 40;
+        wp = p + 4 * nd + 40;
         truncated = true;
       } else {
-        pr = mathfloor(d * LOG10_2) + 3;
+        wp = mathfloor(d * LOG10_2) + 3;
       }
 
-      pow = intPow(Ctor, new Ctor(2), d, pr);
-      external = false;
-      x = x.times(pow);
+      n = times(n, intPow(toF(2), d, wp));
     } else {
 
-      // x * 2^-k = x * 5^k * 10^-k, which is exact when computed with enough digits.
-      // The number of trailing zeros of `x * 5^k` is at most the number of factors of 2 of `x`.
+      // n * 2^-k = n * 5^k * 10^-k, which is exact when computed with enough digits.
+      // The number of trailing zeros of `n * 5^k` is at most the number of factors of 2 of `n`.
       k = -d;
-      maxExact = mathfloor((sd + 2 + 3.34 * nd) / LOG10_5);
+      maxExact = mathfloor((p + 2 + 3.34 * nd) / LOG10_5);
 
       if (k > maxExact) {
-        pr = sd + 4 * nd + 40;
+        wp = p + 4 * nd + 40;
         truncated = true;
       } else {
-        pr = mathfloor(k * LOG10_5) + 3;
+        wp = mathfloor(k * LOG10_5) + 3;
       }
 
-      five = intPow(Ctor, new Ctor(5), k, pr);
-      external = false;
-      prod = x.times(five);
-      s = digitsToString(prod.d);
-      x = new Ctor(s + 'e' + (prod.e + 1 - s.length - k));
-      x.s = sign;
+      n = times(n, intPow(toF(5), k, wp));
+      n = toF(digitsToString(n.d) + 'e' + (n.e + 1 - digitsToString(n.d).length - k));
     }
   }
 
-  external = true;
-  x = finalise(x, sd, rm, truncated);
-  external = ext;
+  x.e = n.e;
+  x.d = n.d;
 
-  return x;
+  return finalise(x, p, rm, truncated);
 }
 
 
 /*
- * Return a new Decimal whose value is the nth root of `x`, rounded to `precision` significant
- * digits using rounding mode `rounding`.
+ * Return an F whose value is the nth root of `x`, rounded to `p` significant digits using rounding
+ * mode `rm`.
  *
  * `x` must be finite and non-zero, and must be positive if `n` is even.
  * `n` is an integer of type number, 2 to MAX_ROOT_DEGREE.
@@ -4479,20 +4101,14 @@ function parseNonDecimal(x, v) {
  * iteration doubles the number of correct digits, less at most the number of digits of n. Each is
  * therefore performed using only the number of digits that it can make correct.
  */
-function root(x, n) {
+function root(x, n, p, rm) {
   var c, e, i, isInexact, k, r, t,
-    Ctor = x.constructor,
-    pr = Ctor.precision,
-    rm = Ctor.rounding,
     s = x.s,
     d = x.d,
     guard = (n + '').length + 1,
     sds = [];
 
-  external = false;
-
-  x = new Ctor(x);
-  x.s = 1;
+  x = toPositive(x);
 
   // Initial estimate, correct to at least 14 significant digits.
   // It is found from the exponent and leading digits of x, so it can't overflow or underflow.
@@ -4500,70 +4116,210 @@ function root(x, n) {
   k = Math.log(d[0] + (d[1] || 0) / BASE + (d[2] || 0) / BASE / BASE) * LOG10_E -
     (d[0] + '').length + 1;
   e = mathfloor(x.e / n);
-  r = new Ctor(mathpow(10, (x.e - e * n + k) / n) + 'e' + e);
+  r = toF(mathpow(10, (x.e - e * n + k) / n) + 'e' + e);
 
   // Work back from the number of digits required to the number of digits of the estimate.
-  for (k = pr + 5; k > 14; k = Math.ceil((k + guard) / 2)) sds.push(k);
+  for (k = p + 5; k > 14; k = Math.ceil((k + guard) / 2)) sds.push(k);
 
   for (k = 14, i = sds.length; i--;) {
 
     // Remove the incorrect digits of r, as fewer digits make the division faster.
-    t = finalise(r, k + 2, 1);
+    t = roundTo(r, k + 2, 1);
     k = sds[i];
-    r = n == 2 ? t : n == 3 ? t.times(t) : intPow(Ctor, t, n - 1, k + guard);
-
-    // intPow leaves external true.
-    external = false;
+    r = n == 2 ? t : n == 3 ? times(t, t) : intPow(t, n - 1, k + guard);
     r = divide(x, r, k + guard + 2, 1);
     r = n == 2
-      ? t.plus(r).times(0.5)
-      : divide(t.times(n - 1).plus(r), new Ctor(n), k + 3, 1);
+      ? times(plus(t, r, p), 0.5)
+      : divide(plus(times(t, n - 1), r, p), toF(n), k + 3, 1);
   }
 
   // Get the first four rounding digits. The fourth may be in error by 1.
-  k = digitsToString(r.d).slice(pr, pr + 4);
+  k = digitsToString(r.d).slice(p, p + 4);
   k += getZeroString(4 - k.length);
   isInexact = true;
 
   // If they are within 1 of 0000 or 5000 the root is at or near a rounding boundary, c.
   // Find which side of the boundary it is on, if either, by comparing c^n with x.
   if ((+k + 1) % 5000 < 3) {
-    c = finalise(r, pr + 1, 4);
+    c = roundTo(r, p + 1, 4);
 
     // The maximum number of digits of c^n, which may be far too many to calculate if n is large.
     // Fewer are usually enough, so start with k digits and double k until the difference between
     // c^n and x is greater than the possible error in c^n, or until c^n is exact.
     i = n * getPrecision(c.d);
 
-    for (k = pr + 10;; k *= 2) {
+    for (k = p + 10;; k *= 2) {
       if (k > i) k = i;
-      t = intPow(Ctor, c, n, k);
-      external = false;
-      t = t.minus(x);
+      t = minus(intPow(c, n, k), x, p);
       if (k == i || t.d[0] && t.e > x.e - k) break;
     }
 
     // Is the root equal to c, just below c, or just above c?
     isInexact = !!t.d[0];
-    r = isInexact && t.s > 0 ? c.minus(new Ctor('1e' + (c.e - pr - 3))) : c;
+    r = isInexact && t.s > 0 ? minus(c, '1e' + (c.e - p - 3), p) : c;
   }
 
-  external = true;
   r.s = s;
 
-  return finalise(r, pr, rm, isInexact);
+  return roundTo(r, p, rm, isInexact);
 }
 
 
-// Set the exponent range of `Ctor`, [minE, maxE], to `range`, or if `range` is undefined to the
-// widest range, so that intermediate values do not overflow or underflow.
-// Return the previous range.
-function setRange(Ctor, range) {
-  var previous = [Ctor.minE, Ctor.maxE];
-  range = range || [-EXP_LIMIT, EXP_LIMIT];
-  Ctor.minE = range[0];
-  Ctor.maxE = range[1];
-  return previous;
+/*
+ * Round `x`, a new Decimal or an F, to `sd` significant digits using rounding mode `rm`, and return it.
+ * `isTruncated` is truthy if the value is known to have further non-zero digits.
+ */
+function roundTo(x, sd, rm, isTruncated) {
+  var digits, i, j, k, rd, roundUp, w, xdi,
+    xd = x.d;
+
+  // Infinity/NaN.
+  if (!xd) return x;
+
+  // rd: the rounding digit, i.e. the digit after the digit that may be rounded up.
+  // w: the word of xd containing rd, a base 1e7 number.
+  // xdi: the index of w within xd.
+  // digits: the number of digits of w.
+  // i: what would be the index of rd within w if all the numbers were 7 digits long (i.e. if
+  // they had leading zeros)
+  // j: if > 0, the actual index of rd within w (if < 0, rd is a leading zero).
+
+  // Get the length of the first word of the digits array xd.
+  for (digits = 1, k = xd[0]; k >= 10; k /= 10) digits++;
+  i = sd - digits;
+
+  // Is the rounding digit in the first word of xd?
+  if (i < 0) {
+    i += LOG_BASE;
+    j = sd;
+    w = xd[xdi = 0];
+
+    // Get the rounding digit at index j of w.
+    rd = w / mathpow(10, digits - j - 1) % 10 | 0;
+  } else {
+    xdi = Math.ceil((i + 1) / LOG_BASE);
+    k = xd.length;
+    if (xdi >= k) {
+      if (isTruncated) {
+
+        // Needed by `naturalExponential`, `naturalLogarithm` and `root`.
+        for (; k++ <= xdi;) xd.push(0);
+        w = rd = 0;
+        digits = 1;
+        i %= LOG_BASE;
+        j = i - LOG_BASE + 1;
+      } else {
+        return x;
+      }
+    } else {
+      w = k = xd[xdi];
+
+      // Get the number of digits of w.
+      for (digits = 1; k >= 10; k /= 10) digits++;
+
+      // Get the index of rd within w.
+      i %= LOG_BASE;
+
+      // Get the index of rd within w, adjusted for leading zeros.
+      // The number of leading zeros of w is given by LOG_BASE - digits.
+      j = i - LOG_BASE + digits;
+
+      // Get the rounding digit at index j of w.
+      rd = j < 0 ? 0 : w / mathpow(10, digits - j - 1) % 10 | 0;
+    }
+  }
+
+  // Are there any non-zero digits after the rounding digit?
+  // When sd < 1, j < 0, so the last condition here will be truthy for non-zero values.
+  isTruncated = isTruncated || xd[xdi + 1] !== void 0 ||
+    (j < 0 ? w : w % mathpow(10, digits - j - 1));
+
+  // The expression `w % mathpow(10, digits - j - 1)` returns all the digits of w to the right
+  // of the digit at (left-to-right) index j, e.g. if w is 908714 and j is 2, the expression
+  // will give 714.
+
+  roundUp = rm < 4
+    ? (rd || isTruncated) && (rm == 0 || rm == (x.s < 0 ? 3 : 2))
+    : rd > 5 || rd == 5 && (rm == 4 || isTruncated || rm == 6 &&
+
+      // Check whether the digit to the left of the rounding digit is odd.
+      ((i > 0 ? j > 0 ? w / mathpow(10, digits - j) : 0 : xd[xdi - 1]) % 10) & 1 ||
+        rm == (x.s < 0 ? 8 : 7));
+
+  if (sd < 1 || !xd[0]) {
+    xd.length = 0;
+    if (roundUp) {
+
+      // Convert sd to decimal places.
+      sd -= x.e + 1;
+
+      // 1, 0.1, 0.01, 0.001, 0.0001 etc.
+      xd[0] = mathpow(10, (LOG_BASE - sd % LOG_BASE) % LOG_BASE);
+      x.e = -sd || 0;
+    } else {
+
+      // Zero.
+      xd[0] = x.e = 0;
+    }
+
+    return x;
+  }
+
+  // Remove excess digits.
+  if (i == 0) {
+    xd.length = xdi;
+    k = 1;
+    xdi--;
+  } else {
+    xd.length = xdi + 1;
+    k = mathpow(10, LOG_BASE - i);
+
+    // E.g. 56700 becomes 56000 if 7 is the rounding digit.
+    // j > 0 means i > number of leading zeros of w.
+    xd[xdi] = j > 0 ? (w / mathpow(10, digits - j) % mathpow(10, j) | 0) * k : 0;
+  }
+
+  if (roundUp) {
+    for (;;) {
+
+      // Is the digit to be rounded up in the first word of xd?
+      if (xdi == 0) {
+
+        // i will be the length of xd[0] before k is added.
+        for (i = 1, j = xd[0]; j >= 10; j /= 10) i++;
+        j = xd[0] += k;
+        for (k = 1; j >= 10; j /= 10) k++;
+
+        // if i != k the length has increased.
+        if (i != k) {
+          x.e++;
+          if (xd[0] == BASE) xd[0] = 1;
+        }
+
+        break;
+      } else {
+        xd[xdi] += k;
+        if (xd[xdi] != BASE) break;
+        xd[xdi--] = 0;
+        k = 1;
+      }
+    }
+  }
+
+  // Remove trailing zeros.
+  for (i = xd.length; xd[--i] === 0;) xd.pop();
+
+  return x;
+}
+
+
+// Set `x`, a new Decimal or F, to the result of an exact subtraction whose operands are equal.
+// From IEEE 754 (2008) 6.3: 0 - 0 = -0 - -0 = -0 when rounding to -Infinity.
+function setToZero(x, rm) {
+  x.s = rm === 3 ? -1 : 1;
+  x.e = 0;
+  x.d = [0];
+  return x;
 }
 
 
@@ -4571,21 +4327,21 @@ function setRange(Ctor, range) {
  * sin(x) = x - x^3/3! + x^5/5! - ...
  * |x| < pi/2
  *
- * Error bound, for use by `trig`, where P is `Ctor.precision`:
- * The relative error is less than (3.7k + 1.3) * 10^(1-P), which is at most 605 * 10^-P as
+ * Error bound, for use by `trig`:
+ * The relative error is less than (3.7k + 1.3) * 10^(1-p), which is at most 605 * 10^-p as
  * k <= 16.
  * The scale factor 1/5^k is exact, and the scaling and the Taylor series add less than
- * 1.3 * 10^(1-P).
+ * 1.3 * 10^(1-p).
  * The reverse steps do not amplify the relative error, as s * g'(s) / g(s) = 5 tan(a) / tan(5a) <= 1
  * where s = sin(a), g(s) = sin(5a) and 5a <= pi/2, and each step adds truncation errors totalling
- * less than 3.7 * 10^(1-P).
+ * less than 3.7 * 10^(1-p).
  */
-function sine(Ctor, x) {
-  var k,
+function sine(x, p) {
+  var k, x2,
     len = x.d.length;
 
   if (len < 3) {
-    return x.isZero() ? x : taylorSeries(Ctor, 2, x, x);
+    return x.d[0] ? taylorSeries(2, x, x, p) : x;
   }
 
   // Argument reduction: sin(5x) = 16*sin^5(x) - 20*sin^3(x) + 5*sin(x)
@@ -4596,17 +4352,13 @@ function sine(Ctor, x) {
   k = 1.4 * Math.sqrt(len);
   k = k > 16 ? 16 : k | 0;
 
-  x = x.times(1 / tinyPow(5, k));
-  x = taylorSeries(Ctor, 2, x, x);
+  x = times(x, 1 / tinyPow(5, k), p, 1);
+  x = taylorSeries(2, x, x, p);
 
   // Reverse argument reduction
-  var sin2_x,
-    d5 = new Ctor(5),
-    d16 = new Ctor(16),
-    d20 = new Ctor(20);
   for (; k--;) {
-    sin2_x = x.times(x);
-    x = x.times(d5.plus(sin2_x.times(d16.times(sin2_x).minus(d20))));
+    x2 = times(x, x, p, 1);
+    x = times(x, plus(times(x2, minus(times(x2, 16, p, 1), 20, p, 1), p, 1), 5, p, 1), p, 1);
   }
 
   return x;
@@ -4614,50 +4366,177 @@ function sine(Ctor, x) {
 
 
 /*
- * Return tan(x) to `wpr` significant digits, where 0 < x <= pi/2, and `x` and `Ctor.precision` are as
- * set by `toLessThanHalfPi` for `wpr`.
+ * Return `y` set to `x` minus `y`, exactly unless their exponents are so far apart that this could
+ * not affect the result when it is rounded to `p` significant digits.
+ * `x` and `y` are finite. `rm` is the rounding mode, which determines the sign of an exact zero.
+ * `y`, a new Decimal or F, is overwritten. `x` is not changed.
+ */
+function subtractFrom(x, y, p, rm) {
+  var d, e, i, j, k, len, xd, xe, xLTy, yd;
+
+  // If signs differ...
+  if (x.s != y.s) {
+    y.s = -y.s;
+    return addTo(x, y, p, rm);
+  }
+
+  xd = x.d;
+  yd = y.d;
+
+  // If either is zero...
+  if (!xd[0] || !yd[0]) {
+
+    // Return zero if both are zero.
+    if (xd[0] == yd[0]) return setToZero(y, rm);
+
+    // Return y negated if x is zero and y is non-zero.
+    if (yd[0]) {
+      y.s = -y.s;
+
+    // Return x if y is zero and x is non-zero.
+    } else {
+      y.e = x.e;
+      y.d = xd.slice();
+    }
+
+    return y;
+  }
+
+  // x and y are finite, non-zero numbers with the same sign.
+
+  // Calculate base 1e7 exponents.
+  e = mathfloor(y.e / LOG_BASE);
+  xe = mathfloor(x.e / LOG_BASE);
+
+  xd = xd.slice();
+  k = xe - e;
+
+  // If base 1e7 exponents differ...
+  if (k) {
+    xLTy = k < 0;
+
+    if (xLTy) {
+      d = xd;
+      k = -k;
+      len = yd.length;
+    } else {
+      d = yd;
+      e = xe;
+      len = xd.length;
+    }
+
+    // Numbers with massively different exponents would result in a very high number of
+    // zeros needing to be prepended, but this can be avoided while still ensuring correct
+    // rounding by limiting the number of zeros to `Math.ceil(p / LOG_BASE) + 2`.
+    i = Math.max(Math.ceil(p / LOG_BASE), len) + 2;
+
+    if (k > i) {
+      k = i;
+      d.length = 1;
+    }
+
+    // Prepend zeros to equalise exponents.
+    d.reverse();
+    for (i = k; i--;) d.push(0);
+    d.reverse();
+
+  // Base 1e7 exponents equal.
+  } else {
+
+    // Check digits to determine which is the bigger number.
+
+    i = xd.length;
+    len = yd.length;
+    xLTy = i < len;
+    if (xLTy) len = i;
+
+    for (i = 0; i < len; i++) {
+      if (xd[i] != yd[i]) {
+        xLTy = xd[i] < yd[i];
+        break;
+      }
+    }
+
+    k = 0;
+  }
+
+  if (xLTy) {
+    d = xd;
+    xd = yd;
+    yd = d;
+    y.s = -y.s;
+  }
+
+  len = xd.length;
+
+  // Append zeros to `xd` if shorter.
+  // Don't add zeros to `yd` if shorter as subtraction only needs to start at `yd` length.
+  for (i = yd.length - len; i > 0; --i) xd[len++] = 0;
+
+  // Subtract yd from xd.
+  for (i = yd.length; i > k;) {
+
+    if (xd[--i] < yd[i]) {
+      for (j = i; j && xd[--j] === 0;) xd[j] = BASE - 1;
+      --xd[j];
+      xd[i] += BASE;
+    }
+
+    xd[i] -= yd[i];
+  }
+
+  // Remove trailing zeros.
+  for (; xd[--len] === 0;) xd.pop();
+
+  // Remove leading zeros and adjust exponent accordingly.
+  for (; xd[0] === 0; xd.shift()) --e;
+
+  // Zero?
+  if (!xd[0]) return setToZero(y, rm);
+
+  y.d = xd;
+  y.e = getBase10Exponent(xd, e);
+
+  return y;
+}
+
+
+/*
+ * Return tan(x) to `wp` significant digits, where 0 < x <= pi/2, and `x` and `p`, its precision, are
+ * as returned by `toLessThanHalfPi` for `wp`.
  *
  * Error bound, for use by `trig`:
- * The relative error is less than 40 * 10^-wpr.
+ * The relative error is less than 40 * 10^-wp.
  * If x > pi/4 use tan(x) = cot(pi/2 - x), as 1 - sin(x)^2 loses digits when x is near pi/2.
  * So the sine is of at most pi/4, i.e. at most 0.7072, and 1 - sin^2 >= 0.5. The relative errors are
- * then less than 10^(1-wpr) for the sine after it is truncated, 1.8 * 10^(1-wpr) for the square root,
- * and 10^(1-wpr) for the division. The errors of `x`, of pi/2 - x and of `sine` are relatively at
+ * then less than 10^(1-wp) for the sine after it is truncated, 1.8 * 10^(1-wp) for the square root,
+ * and 10^(1-wp) for the division. The errors of `x`, of pi/2 - x and of `sine` are relatively at
  * least 10 digits smaller.
  */
-function tangent(Ctor, x, wpr) {
+function tangent(x, p, wp) {
   var cos, isCot, sin,
+    y = minus(times(getPi(p, 1), 0.5, p, 1), x, p, 1);
 
-    // getPi cannot throw here as toLessThanHalfPi never sets Ctor.precision above the limit.
-    y = getPi(Ctor, Ctor.precision, 1).times(0.5).minus(x);
+  isCot = compareTo(y, x) < 0;
+  sin = roundTo(sine(isCot ? y : x, p), wp, 1, true);
+  cos = root(minus(ONE, times(sin, sin, wp, 1), wp, 1), 2, wp, 1);
 
-  isCot = y.lt(x);
-  sin = sine(Ctor, isCot ? y : x);
-
-  Ctor.precision = wpr;
-  sin = finalise(sin, wpr, 1, true);
-  cos = new Ctor(1).minus(sin.times(sin)).sqrt();
-
-  return isCot ? divide(cos, sin, wpr, 0) : divide(sin, cos, wpr, 0);
+  return isCot ? divide(cos, sin, wp, 0) : divide(sin, cos, wp, 0);
 }
 
 
 // Calculate Taylor series for `cos`, `sin` and `sinh`.
-function taylorSeries(Ctor, n, x, y, isHyperbolic) {
-  var j, t, u, x2,
-    i = 1,
-    pr = Ctor.precision,
-    k = Math.ceil(pr / LOG_BASE);
-
-  external = false;
-  x2 = x.times(x);
-  u = new Ctor(y);
+function taylorSeries(n, x, y, p, isHyperbolic) {
+  var j, t,
+    k = Math.ceil(p / LOG_BASE),
+    u = y,
+    x2 = times(x, x);
 
   for (;;) {
-    t = divide(u.times(x2), new Ctor(n++ * n++), pr, 1);
-    u = isHyperbolic ? y.plus(t) : y.minus(t);
-    y = divide(t.times(x2), new Ctor(n++ * n++), pr, 1);
-    t = u.plus(y);
+    t = divide(times(u, x2), toF(n++ * n++), p, 1);
+    u = isHyperbolic ? plus(y, t, p) : minus(y, t, p);
+    y = divide(times(t, x2), toF(n++ * n++), p, 1);
+    t = plus(u, y, p);
 
     if (t.d[k] !== void 0) {
       for (j = k; t.d[j] === u.d[j] && j--;);
@@ -4668,10 +4547,8 @@ function taylorSeries(Ctor, n, x, y, isHyperbolic) {
     u = y;
     y = t;
     t = j;
-    i++;
   }
 
-  external = true;
   t.d.length = k + 1;
 
   return t;
@@ -4686,33 +4563,59 @@ function tinyPow(b, e) {
 }
 
 
-// Return the absolute value of `x` reduced to less than or equal to half pi, with enough digits for
-// a trigonometric function of it to be calculated to `pr` significant digits plus 10 guard digits.
-// Return undefined if the precision of pi is insufficient.
-// Sets `quadrant`, and `Ctor.precision` to the working precision required by the returned value.
-// `trig` must first set `Ctor.rounding` to 1 and `Ctor.minE` and `Ctor.maxE` to their limits, and
-// must restore them all afterwards.
+/*
+ * Return a new F with the value of `v`, which is a Decimal, an F, a finite number, or a string in
+ * decimal notation, optionally with a minus sign. It is not validated, so must not be user input.
+ */
+function toF(v) {
+  var i, x;
+
+  if (typeof v == 'object') return new F(v.s, v.e, v.d && v.d.slice());
+
+  x = new F(1, 0, [v]);
+
+  // Fast path for small non-negative integers.
+  if (v === ~~v && v >= 0 && v < BASE) {
+    for (i = v; i >= 10; i /= 10) x.e++;
+    return x;
+  }
+
+  v += '';
+
+  if (v.charAt(0) == '-') {
+    x.s = -1;
+    v = v.slice(1);
+  }
+
+  return parseDecimal(x, v);
+}
+
+
+// Return [r, sd, quadrant], where r is the absolute value of `x` reduced to less than or equal to half
+// pi, with enough digits for a trigonometric function of it to be calculated to `p` significant digits
+// plus 10 guard digits, sd is the working precision required by r, and quadrant, 1 to 4, is that of `x`.
+// Throw if the precision of pi is insufficient.
 //
 // Error bound, for use by `trig`:
-// The working precision is pr + 10 + d, and the absolute error of the returned value is less than
-// 80 * 10^-(pr + 10 + d).
+// The working precision is p + 10 + d, and the absolute error of the returned value is less than
+// 80 * 10^-(p + 10 + d).
 // pi is truncated to sd digits, so it is low by less than 10^(1-sd), and the quotient t is less than
 // 10^(e+1)/pi, so the error in t * pi is less than 3.2 * 10^(e+1-sd). Truncating t * pi adds less than
 // 10^(e+1-sd), and the subtractions and half pi less than 3 * 10^(1-sd). That totals less than
-// 80 * 10^(e-sd), and sd >= pr + 10 + e + d. The final truncation adds less than 10^(1-pr-10-d).
-function toLessThanHalfPi(Ctor, x, pr) {
+// 80 * 10^(e-sd), and sd >= p + 10 + e + d. The final truncation adds less than 10^(1-p-10-d).
+function toLessThanHalfPi(x, p) {
   var e, halfPi, isOddT, isOver, pi, r, sd, t, y,
     d = 0,
     isNeg = x.s < 0;
 
-  pr += 10;
+  x = toPositive(x);
+
+  p += 10;
 
   // If abs(x) < 1 no reduction is needed, so x is exact and d = 0.
   if (x.e < 0) {
-    if (pr > PI_PRECISION) return;
-    Ctor.precision = pr;
-    quadrant = isNeg ? 4 : 1;
-    return x.abs();
+    if (p > PI_PRECISION) throw Error(precisionLimitExceeded);
+    return [x, p, isNeg ? 4 : 1];
   }
 
   // The reduction loses about e + d digits, where e is the exponent of x, as the error in pi is
@@ -4720,52 +4623,59 @@ function toLessThanHalfPi(Ctor, x, pr) {
   // nearest multiple of half pi. As d is not known until x has been reduced, start with some spare
   // digits and only repeat the reduction if there were not enough.
   e = x.e;
-  x = x.abs();
 
   for (;;) {
-    sd = pr + e + d;
+    sd = p + e + d;
 
     // The spare digits must not cause the precision limit to be exceeded.
     if (sd < PI_PRECISION) sd = Math.min(sd + 20, PI_PRECISION);
 
-    // Return here so that getPi cannot throw before the global state is restored.
-    if (sd > PI_PRECISION) return;
-
-    Ctor.precision = sd;
-    pi = getPi(Ctor, sd, 1);
-    halfPi = pi.times(0.5);
+    pi = getPi(sd, 1);
+    halfPi = times(pi, 0.5, sd, 1);
     isOddT = false;
     r = x;
 
-    if (x.gt(halfPi)) {
-      t = x.divToInt(pi);
+    if (compareTo(x, halfPi) > 0) {
+      t = roundTo(divide(x, pi, 0, 1, 1), sd, 1);
 
-      if (!t.isZero()) {
-        r = x.minus(t.times(pi));
+      if (t.d[0]) {
+        r = minus(x, times(t, pi, sd, 1), sd, 1);
         isOddT = isOdd(t);
       }
     }
 
     // 0 <= r < pi
-    y = halfPi.minus(r);
+    y = minus(halfPi, r, sd, 1);
     isOver = y.s < 0;
-    if (isOver) r = pi.minus(r);
+    if (isOver) r = minus(pi, r, sd, 1);
 
     // r and abs(y) are now the distances from x to the nearest even and odd multiples of half pi.
-    d = r.isZero() || y.isZero() ? sd - e : -Math.min(r.e, y.e);
+    d = r.d[0] && y.d[0] ? -Math.min(r.e, y.e) : sd - e;
 
-    if (sd >= pr + e + d) break;
+    if (sd >= p + e + d) break;
   }
 
-  quadrant = isOver
-    ? isOddT ? (isNeg ? 1 : 4) : (isNeg ? 3 : 2)
-    : isOddT ? (isNeg ? 2 : 3) : (isNeg ? 4 : 1);
-
   // Keep only the digits that are needed, as any more would slow down the caller's calculation.
-  // sd - e >= pr + d, as otherwise the loop would not have ended.
-  Ctor.precision = sd = pr + d;
+  // sd - e >= p + d, as otherwise the loop would not have ended.
+  sd = p + d;
 
-  return finalise(r, sd, 1);
+  return [roundTo(r, sd, 1), sd, isOver
+    ? isOddT ? (isNeg ? 1 : 4) : (isNeg ? 3 : 2)
+    : isOddT ? (isNeg ? 2 : 3) : (isNeg ? 4 : 1)];
+}
+
+
+// Return the value of the finite, non-zero F `x` as a number.
+function toNumber(x) {
+  return x.s * toStringExponential(x);
+}
+
+
+// Return a new F with the absolute value of `x`.
+function toPositive(x) {
+  x = toF(x);
+  x.s = 1;
+  return x;
 }
 
 
@@ -4788,7 +4698,7 @@ function toStringBinary(x, baseOut, sd, rm) {
     rm = Ctor.rounding;
   }
 
-  if (!x.isFinite()) {
+  if (!x.d) {
     str = nonFiniteToString(x);
   } else {
     str = toStringFixed(x);
@@ -4816,8 +4726,7 @@ function toStringBinary(x, baseOut, sd, rm) {
     // Non-integer.
     if (i >= 0) {
       str = str.replace('.', '');
-      y = new Ctor(1);
-      y.e = str.length - i;
+      y = new F(1, str.length - i, [1]);
       y.d = convertBase(toStringFixed(y), 10, base);
       y.e = y.d.length;
     }
@@ -4834,10 +4743,7 @@ function toStringBinary(x, baseOut, sd, rm) {
       if (i < 0) {
         e--;
       } else {
-        x = new Ctor(x);
-        x.d = xd;
-        x.e = e;
-        x = divide(x, y, sd, rm, 0, base);
+        x = divide(new F(x.s, e, xd), y, sd, rm, 0, base);
         xd = x.d;
         e = x.e;
         roundUp = inexact;
@@ -4910,18 +4816,18 @@ function toStringBinary(x, baseOut, sd, rm) {
  * Return a new Decimal whose value is the cosine, sine or tangent of `x`, as given by `fn`, correctly
  * rounded to `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
  * `x` is finite and non-zero.
- * Throw if the precision of pi is insufficient, with the global state restored.
+ * Throw if the precision of pi is insufficient.
  *
- * Calculate the result to pr + n significant digits plus 10 guard digits, starting with n = 0.
+ * Calculate the result to p + n significant digits plus 10 guard digits, starting with n = 0.
  * From the error bounds in `toLessThanHalfPi`, `cosine`, `sine` and `tangent`, the error is then
  * less than 0.04 of a unit in the 5th guard digit. With d as in `toLessThanHalfPi`, the result is at
  * least 2/pi * 10^-d, and the error is less than:
- *   cos: (80 + 10 + 3321) * 10^-(pr+n+10+d), absolute
- *   sin: (80 + 10) * 10^-(pr+n+10+d), absolute, plus 605 * 10^-(pr+n+10+d), relative
- *   tan: 40 * 10^-(pr+n+10), relative
+ *   cos: (80 + 10 + 3321) * 10^-(p+n+10+d), absolute
+ *   sin: (80 + 10) * 10^-(p+n+10+d), absolute, plus 605 * 10^-(p+n+10+d), relative
+ *   tan: 40 * 10^-(p+n+10), relative
  * If abs(x) < 1 then d = 0, the reduction error is zero, and cos is greater than 0.54.
  *
- * Check the 5 guard digits from pr + n + 1. If n = 0 they are the rounding digits, and unless they are
+ * Check the 5 guard digits from p + n + 1. If n = 0 they are the rounding digits, and unless they are
  * 00000 or 99999 (for rounding modes 0 to 3), or 50000 or 49999 (for modes 4 to 8), the exact value is
  * on the same side of every rounding boundary as the calculated value, so the result is correctly
  * rounded. Otherwise, recalculate it with more digits.
@@ -4933,85 +4839,59 @@ function toStringBinary(x, baseOut, sd, rm) {
  * insufficient.
  */
 function trig(Ctor, x, fn) {
-  var isNeg, k, range, r, sd, wpr,
+  var isNeg, k, quadrant, r, wp,
     n = 0,
     e = x.e,
-    pr = Ctor.precision,
+    p = Ctor.precision,
     rm = Ctor.rounding;
 
   // If x is tiny, the difference between the result and x (sin and tan) or 1 (cos) is too small to
   // reach a rounding boundary, so use x nudged down (sin) or up (tan), or 1 nudged down (cos).
   // x is a multiple of 10^(e+1-k), and every rounding boundary is a multiple of 5 * 10^(e-k), as
-  // k > pr. If k <= -2e - 3, then the difference is less than abs(x)^3/2 < 10^(e-k)/2 for sin and
-  // tan, or x^2/2 < 10^(-pr-2) for cos, and a nudge of 10^-(k+2) relative is less than 10^(e-k-1).
-  // The nudged x is exact, and with `external` false it does not underflow before it is rounded,
-  // e.g. if x is 1e-9e15.
-  k = fn === cosine ? pr + 1 : Math.max(pr + 1, x.sd());
-
-  // Nothing below may throw until these and Ctor.precision are restored.
-  // Intermediate values must not underflow or overflow.
-  Ctor.rounding = 1;
-  range = setRange(Ctor);
+  // k > p. If k <= -2e - 3, then the difference is less than abs(x)^3/2 < 10^(e-k)/2 for sin and
+  // tan, or x^2/2 < 10^(-p-2) for cos, and a nudge of 10^-(k+2) relative is less than 10^(e-k-1).
+  // The nudged x is exact.
+  k = fn === cosine ? p + 1 : Math.max(p + 1, getPrecision(x.d));
 
   if (k <= -2 * e - 3) {
-    Ctor.precision = k + 5;
-    r = new Ctor(1)[fn === tangent ? 'plus' : 'minus']('1e-' + (k + 2));
-    if (fn !== cosine) {
-      external = false;
-      r = x.abs().times(r);
-      external = true;
-    }
+    r = (fn === tangent ? plus : minus)(ONE, '1e-' + (k + 2), k + 5);
+    if (fn !== cosine) r = times(toPositive(x), r);
     quadrant = x.s < 0 ? 4 : 1;
   } else {
     for (;;) {
-      wpr = pr + n;
-      if (fn === tangent) wpr += 10;
+      wp = p + n;
+      if (fn === tangent) wp += 10;
 
-      // Changes Ctor.precision. Returns undefined if the precision of pi is insufficient.
-      r = toLessThanHalfPi(Ctor, x, wpr);
-      if (!r) break;
-      sd = Ctor.precision;
-      r = fn(Ctor, r, wpr);
+      // Throws if the precision of pi is insufficient.
+      k = toLessThanHalfPi(x, wp);
+      quadrant = k[2];
+      r = fn(k[0], k[1], wp);
 
       // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
-      if (!checkRoundingDigits(r.d, pr + n, n ? 1 : rm)) break;
+      if (!checkRoundingDigits(r.d, p + n, n ? 1 : rm)) break;
 
-      // abs(cos) and abs(sin) are less than 1, so if the result is within 10^-(pr+1) of 1, the exact
-      // value is above the highest rounding boundary below 1, which is 1 - 5 * 10^-(pr+1).
+      // abs(cos) and abs(sin) are less than 1, so if the result is within 10^-(p+1) of 1, the exact
+      // value is above the highest rounding boundary below 1, which is 1 - 5 * 10^-(p+1).
       if (fn !== tangent) {
-        Ctor.precision = pr + 2;
-
-        if (r.gte(new Ctor(1).minus('1e-' + (pr + 1)))) {
-          r = new Ctor(1).minus('1e-' + (pr + 2));
+        if (compareTo(r, minus(ONE, '1e-' + (p + 1), p + 2)) >= 0) {
+          r = minus(ONE, '1e-' + (p + 2), p + 2);
           break;
         }
       }
 
-      k = getExtraDigits(x, sd);
-
-      if (k < 1) {
-        r = null;
-        break;
-      }
-
+      k = getExtraDigits(x, k[1]);
+      if (k < 1) throw Error(precisionLimitExceeded);
       n += k;
     }
   }
-
-  Ctor.precision = pr;
-  Ctor.rounding = rm;
-  setRange(Ctor, range);
-
-  if (!r) throw Error(precisionLimitExceeded);
 
   isNeg = fn === sine ? quadrant > 2
     : fn === cosine ? quadrant == 2 || quadrant == 3
     : quadrant == 2 || quadrant == 4;
 
-  // Negate r itself, as r.neg() would apply minE and maxE to it before it is rounded.
   if (isNeg) r.s = -r.s;
 
-  return finalise(r, pr, rm, true);
+  return new Ctor(roundTo(r, p, rm, true));
 }
 
 
@@ -5197,7 +5077,7 @@ function atan2(y, x) {
   y = new this(y);
   x = new this(x);
   var k, r,
-    pr = this.precision;
+    p = this.precision;
 
   // Either NaN
   if (!y.s || !x.s) {
@@ -5217,7 +5097,7 @@ function atan2(y, x) {
 
   // Both non-zero and finite
   } else {
-    k = pr + 1 + y.sd() + x.sd();
+    k = p + 1 + y.sd() + x.sd();
 
     // If x > 0 and y/x is tiny, atan(y/x) is nearer to zero than y/x by less than abs(y/x)^3/3, which
     // is too little to reach a rounding boundary, so use y/x truncated to k digits and nudged towards
@@ -5228,15 +5108,10 @@ function atan2(y, x) {
     // nudged value. Then its digits after the (precision + 1)th would be a run of y.sd() + x.sd() zeros,
     // which in long division is never followed by a non-zero digit, so y/x would be exact and the result
     // and the nudged value both just nearer to zero than it.
-    // With `external` false nothing overflows or underflows before the result is rounded, and the
-    // product is exact. `precision` must still be k + 2 for 1 - 10^-(k+2) to be exact.
+    // The product is exact.
     if (x.s > 0 && k <= -2 * (y.e - x.e) - 2) {
-      external = false;
-      this.precision = k + 2;
-      r = divide(y, x, k, 1).times(new this(1).minus('1e-' + (k + 2)));
-      this.precision = pr;
-      external = true;
-      r = finalise(r, pr, this.rounding, true);
+      r = times(divide(y, x, k, 1), minus(ONE, '1e-' + (k + 2), k + 2));
+      r = new this(roundTo(r, p, this.rounding, true));
     } else {
       r = correctlyRound(this, x, arctangent2, y.s, y);
     }
@@ -5307,10 +5182,10 @@ function clamp(x, min, max) {
  */
 function config(obj) {
   if (!obj || typeof obj !== 'object') throw Error(decimalError + 'Object expected');
-  var i, p, v,
+  var i, k, v,
     cfg = {},
     useDefaults = obj.defaults === true,
-    ps = [
+    ks = [
       'precision', 1, MAX_DIGITS,
       'rounding', 0, 8,
       'toExpNeg', -EXP_LIMIT, 0,
@@ -5320,42 +5195,39 @@ function config(obj) {
       'modulo', 0, 9
     ];
 
-  for (i = 0; i < ps.length; i += 3) {
-    p = ps[i];
-    if (useDefaults) cfg[p] = DEFAULTS[p];
-    if ((v = obj[p]) !== void 0) {
-      if (mathfloor(v) === v && v >= ps[i + 1] && v <= ps[i + 2]) cfg[p] = v;
-      else throw Error(invalidArgument + p + ': ' + v);
+  for (i = 0; i < ks.length; i += 3) {
+    k = ks[i];
+    if (useDefaults) cfg[k] = DEFAULTS[k];
+    if ((v = obj[k]) !== void 0) {
+      if (mathfloor(v) === v && v >= ks[i + 1] && v <= ks[i + 2]) cfg[k] = v;
+      else throw Error(invalidArgument + k + ': ' + v);
     }
   }
 
-  if (p = 'crypto', useDefaults) cfg[p] = DEFAULTS[p];
-  if ((v = obj[p]) !== void 0) {
+  if (k = 'crypto', useDefaults) cfg[k] = DEFAULTS[k];
+  if ((v = obj[k]) !== void 0) {
     if (v === true || v === false || v === 0 || v === 1) {
       if (v) {
         if (typeof crypto != 'undefined' && crypto &&
           (crypto.getRandomValues || crypto.randomBytes)) {
-          cfg[p] = true;
+          cfg[k] = true;
         } else {
           throw Error(cryptoUnavailable);
         }
       } else {
-        cfg[p] = false;
+        cfg[k] = false;
       }
     } else {
-      throw Error(invalidArgument + p + ': ' + v);
+      throw Error(invalidArgument + k + ': ' + v);
     }
   }
 
   // Always use a new object, so that `format` is never shared between constructors.
-  if (p = 'format', useDefaults) cfg[p] = getFormat(DEFAULTS[p], {});
-  if ((v = obj[p]) !== void 0) cfg[p] = getFormat(cfg[p] || this[p] || DEFAULTS[p], v);
-
-  // Restore the internal state, in case an unexpected error, e.g. a stack overflow, left it changed.
-  external = true;
+  if (k = 'format', useDefaults) cfg[k] = getFormat(DEFAULTS[k], {});
+  if ((v = obj[k]) !== void 0) cfg[k] = getFormat(cfg[k] || this[k] || DEFAULTS[k], v);
 
   // All the values are valid.
-  for (p in cfg) if (cfg.hasOwnProperty(p)) this[p] = cfg[p];
+  for (k in cfg) if (cfg.hasOwnProperty(k)) this[k] = cfg[k];
 
   return this;
 }
@@ -5391,7 +5263,7 @@ function cosh(x) {
  *
  */
 function clone(obj) {
-  var i, p, ps, cfg;
+  var cfg, i, k, ks;
 
   /*
    * The Decimal constructor and exported function.
@@ -5411,27 +5283,23 @@ function clone(obj) {
     // which points to Object.
     x.constructor = Decimal;
 
+    // An F also passes this test.
     if (isDecimalInstance(v)) {
       x.s = v.s;
 
-      if (external) {
-        if (!v.d || v.e > Decimal.maxE) {
+      if (!v.d || v.e > Decimal.maxE) {
 
-          // Infinity.
-          x.e = NaN;
-          x.d = null;
-        } else if (v.e < Decimal.minE) {
+        // Infinity.
+        x.e = NaN;
+        x.d = null;
+      } else if (v.e < Decimal.minE) {
 
-          // Zero.
-          x.e = 0;
-          x.d = [0];
-        } else {
-          x.e = v.e;
-          x.d = v.d.slice();
-        }
+        // Zero.
+        x.e = 0;
+        x.d = [0];
       } else {
         x.e = v.e;
-        x.d = v.d ? v.d.slice() : v.d;
+        x.d = v.d.slice();
       }
 
       return;
@@ -5458,17 +5326,12 @@ function clone(obj) {
       if (v === ~~v && v < 1e7) {
         for (e = 0, i = v; i >= 10; i /= 10) e++;
 
-        if (external) {
-          if (e > Decimal.maxE) {
-            x.e = NaN;
-            x.d = null;
-          } else if (e < Decimal.minE) {
-            x.e = 0;
-            x.d = [0];
-          } else {
-            x.e = e;
-            x.d = [v];
-          }
+        if (e > Decimal.maxE) {
+          x.e = NaN;
+          x.d = null;
+        } else if (e < Decimal.minE) {
+          x.e = 0;
+          x.d = [0];
         } else {
           x.e = e;
           x.d = [v];
@@ -5485,7 +5348,7 @@ function clone(obj) {
         return;
       }
 
-      return parseDecimal(x, v.toString());
+      return finalise(parseDecimal(x, v.toString()));
     }
 
     if (t === 'string') {
@@ -5499,7 +5362,7 @@ function clone(obj) {
         x.s = 1;
       }
 
-      if (isDecimal.test(t)) return parseDecimal(x, t);
+      if (isDecimal.test(t)) return finalise(parseDecimal(x, t));
 
       if (t === 'Infinity' || t === 'NaN') {
         if (!+t) x.s = NaN;
@@ -5518,7 +5381,7 @@ function clone(obj) {
       if (i == 98 || i == 111 || i == 120) {
         if (x = parseNonDecimal(x, t)) return x;
       } else if (isDecimal.test(t)) {
-        return parseDecimal(x, t);
+        return finalise(parseDecimal(x, t));
       }
     } else if (t === 'bigint') {
       if (v < 0) {
@@ -5530,7 +5393,7 @@ function clone(obj) {
 
       // The absolute BigInt has no decimal point, exponent or leading zeros.
       t = v.toString();
-      return parseDigits(x, t, t.length, 0);
+      return finalise(parseDigits(x, t, t.length, 0));
     }
 
     throw Error(invalidArgument + v);
@@ -5602,13 +5465,13 @@ function clone(obj) {
     // `this` is undefined when the initial constructor is created.
     Decimal.format = (this || DEFAULTS).format;
 
-    ps = [
+    ks = [
       'precision', 'rounding', 'toExpNeg', 'toExpPos', 'maxE', 'minE', 'modulo', 'crypto',
       'format'
     ];
-    for (i = 0; i < ps.length;) {
-      p = ps[i++];
-      cfg[p] = obj[p] === void 0 ? this[p] : obj[p];
+    for (i = 0; i < ks.length;) {
+      k = ks[i++];
+      cfg[k] = obj[k] === void 0 ? this[k] : obj[k];
     }
     obj = cfg;
   }
@@ -5667,28 +5530,26 @@ function floor(x) {
 function hypot() {
   var n,
     args = argumentList(arguments),
-    t = new this(0),
+    Ctor = this,
+    p = Ctor.precision,
+    t = toF(0),
     i = 0,
     inf = 0,
     len = args.length;
 
   for (; i < len;) {
-
-    // This may throw so `external` must be true here.
-    n = new this(args[i++]);
+    n = new Ctor(args[i++]);
 
     if (!n.d) {
       if (n.s) inf = 1;
       else t = n;
     } else if (!inf && t.d) {
-      external = false;
-      t = t.plus(n.times(n));
-      external = true;
+      t = plus(t, times(n, n), p);
     }
   }
 
   // An infinite argument takes precedence over a NaN, same as Math.hypot.
-  return inf ? new this(1 / 0) : t.sqrt();
+  return new Ctor(inf ? 1 / 0 : t.d && t.d[0] ? root(t, 2, p, Ctor.rounding) : t);
 }
 
 
@@ -5749,7 +5610,7 @@ function log2(x) {
  *
  */
 function log10(x) {
-  return new this(x).log(10);
+  return new this(x).log();
 }
 
 
@@ -6037,7 +5898,7 @@ function normalizeSparseSum(entries) {
     i = 0,
     len = entries.length,
     out = [],
-    p, val;
+    pos, val;
 
   if (!len) return out;
 
@@ -6047,15 +5908,15 @@ function normalizeSparseSum(entries) {
 
   while (i < len || carry) {
     if (carry && (i >= len || entries[i][0] > carryPos)) {
-      p = carryPos;
+      pos = carryPos;
       val = carry;
     } else {
-      p = entries[i][0];
-      val = carry && p === carryPos ? carry : 0;
+      pos = entries[i][0];
+      val = carry && pos === carryPos ? carry : 0;
     }
 
     carry = 0;
-    while (i < len && entries[i][0] === p) {
+    while (i < len && entries[i][0] === pos) {
       val += entries[i++][1];
       if (val >= 1e15) {
         carry += mathfloor(val / BASE);
@@ -6065,37 +5926,20 @@ function normalizeSparseSum(entries) {
 
     carry += mathfloor(val / BASE);
     val %= BASE;
-    if (val) out.push([p, val]);
-    carryPos = p + 1;
+    if (val) out.push([pos, val]);
+    carryPos = pos + 1;
   }
 
   return out;
 }
 
 
-/*
- * Return a new Decimal whose value is the sum of the values in `args`, rounded to `precision`
- * significant digits using rounding mode `rounding`.
- *
- * Only the result is rounded, not the intermediate calculations.
- *
- * args {Array|Object} An array, or the arguments of a variadic method.
- *
- */
-function addAll(Ctor, args) {
+// Return an F whose value is the sum of the Decimals or Fs in the array `args`, rounded to `p`
+// significant digits using rounding mode `rm`. The intermediate calculations are exact.
+function addAll(args, p, rm) {
   var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, i, isTruncated, j, k, len,
-    minPos, neg, negEntries, nonFinSign, p, pLo, pTop, pos, posEntries, sign, tailCmp,
-    target, topBorrow, v, val, vd, x, xi, xp, xv, y, yi, yp, yv,
-    pr = Ctor.precision,
-    rm = Ctor.rounding;
-
-  if (args.length < 3) {
-    switch (args.length) {
-      case 0: return new Ctor(0);
-      case 1: return finalise(new Ctor(args[0]), pr, rm);
-      case 2: return new Ctor(args[0]).plus(args[1]);
-    }
-  }
+    lowPos, minPos, neg, negEntries, nonFinSign, pos, posEntries, sign, tailCmp, target,
+    topBorrow, topPos, v, val, vd, x, xi, xp, xv, y, yi, yp, yv;
 
   posEntries = [];
   negEntries = [];
@@ -6104,7 +5948,7 @@ function addAll(Ctor, args) {
   hasPosZero = 0;
 
   for (i = 0; i < args.length; i++) {
-    v = new Ctor(args[i]);
+    v = args[i];
 
     if (!v.d) {
       if (nonFinSign == 0) nonFinSign = v.s;
@@ -6124,10 +5968,10 @@ function addAll(Ctor, args) {
     }
   }
 
-  if (nonFinSign != 0) return new Ctor(nonFinSign * Infinity);
+  if (nonFinSign != 0) return new F(nonFinSign, NaN, null);
 
   if (!posEntries.length && !negEntries.length) {
-    return new Ctor(hasNegZero && (!hasPosZero || rm === 3) ? -0 : 0);
+    return new F(hasNegZero && (!hasPosZero || rm === 3) ? -1 : 1, 0, [0]);
   }
 
   pos = normalizeSparseSum(posEntries);
@@ -6149,22 +5993,22 @@ function addAll(Ctor, args) {
     }
   }
 
-  if (!sign) return new Ctor(rm === 3 ? -0 : 0);
+  if (!sign) return new F(rm === 3 ? -1 : 1, 0, [0]);
 
   if (sign < 0) {
     x = neg;
     y = pos;
-    p = xi;
+    i = xi;
     xi = yi;
-    yi = p;
+    yi = i;
   } else {
     x = pos;
     y = neg;
   }
 
-  pTop = x[xi][0];
+  topPos = x[xi][0];
   xv = x[xi][1];
-  hasY = yi >= 0 && y[yi][0] === pTop;
+  hasY = yi >= 0 && y[yi][0] === topPos;
   yv = hasY ? y[yi][1] : 0;
   topBorrow = 0;
 
@@ -6174,30 +6018,30 @@ function addAll(Ctor, args) {
     topBorrow = 1;
     xi--;
     if (hasY) yi--;
-    pTop--;
+    topPos--;
     while (
-      !(xi >= 0 && x[xi][0] === pTop) &&
-      yi >= 0 && y[yi][0] === pTop && y[yi][1] === BASE - 1
+      !(xi >= 0 && x[xi][0] === topPos) &&
+      yi >= 0 && y[yi][0] === topPos && y[yi][1] === BASE - 1
     ) {
       yi--;
-      pTop--;
+      topPos--;
     }
     if (compareSparseSum(x, xi, y, yi) >= 0) {
       yi++;
-      pTop++;
+      topPos++;
     }
   }
 
-  k = Math.ceil(pr / LOG_BASE);
-  minPos = xi >= 0 ? x[0][0] : pTop;
+  k = Math.ceil(p / LOG_BASE);
+  minPos = xi >= 0 ? x[0][0] : topPos;
   if (yi >= 0 && y[0][0] < minPos) minPos = y[0][0];
-  pLo = pTop - k > minPos ? pTop - k : minPos;
-  len = pTop - pLo + 1;
+  lowPos = topPos - k > minPos ? topPos - k : minPos;
+  len = topPos - lowPos + 1;
   d = new Array(len);
 
-  for (j = 0, p = pTop; j < len; j++, p--) {
-    xv = xi >= 0 && x[xi][0] === p ? x[xi--][1] : 0;
-    yv = yi >= 0 && y[yi][0] === p ? y[yi--][1] : 0;
+  for (i = topPos, j = 0; j < len; i--, j++) {
+    xv = xi >= 0 && x[xi][0] === i ? x[xi--][1] : 0;
+    yv = yi >= 0 && y[yi][0] === i ? y[yi--][1] : 0;
     d[j] = xv - yv;
   }
 
@@ -6220,12 +6064,7 @@ function addAll(Ctor, args) {
 
   while (d.length > 1 && d[d.length - 1] === 0) d.pop();
 
-  v = new Ctor(0);
-  v.s = sign;
-  v.d = d;
-  v.e = getBase10Exponent(d, pTop);
-
-  return finalise(v, pr, rm, isTruncated);
+  return roundTo(new F(sign, getBase10Exponent(d, topPos), d), p, rm, isTruncated);
 }
 
 
@@ -6239,7 +6078,17 @@ function addAll(Ctor, args) {
  *
  */
 function sum() {
-  return addAll(this, argumentList(arguments));
+  var i,
+    args = argumentList(arguments),
+    Ctor = this,
+    len = args.length,
+    values = [];
+
+  if (len == 2) return new Ctor(args[0]).plus(args[1]);
+
+  for (i = 0; i < len; i++) values.push(new Ctor(args[i]));
+
+  return new Ctor(addAll(values, Ctor.precision, Ctor.rounding));
 }
 
 
@@ -6285,7 +6134,11 @@ P[Symbol.toStringTag] = 'Decimal';
 export var Decimal = P.constructor = clone(DEFAULTS);
 
 // Create the internal constants from their string values.
-LN10 = new Decimal(LN10);
-PI = new Decimal(PI);
+LN10 = toF(LN10);
+PI = toF(PI);
+ONE = toF(1);
+
+// Allow an F to be passed to the Decimal constructor.
+F.prototype.toStringTag = tag;
 
 export default Decimal;
