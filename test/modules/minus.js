@@ -15,6 +15,11 @@ T('minus', function () {
     maxE: 9e15
   });
 
+  // Long cancellation after borrowing across the entire coefficient.
+  var nines = new Array(140001).join('9');
+  t('1e140000', nines, '1');
+  t(nines, '1e140000', '-1');
+
   t(1, 0, '1');
   t(1, -0, '1');
   t(-1, 0, '-1');

@@ -1122,7 +1122,8 @@
     for (; xd[--len] === 0;) xd.pop();
 
     // Remove leading zeros and adjust exponent accordingly.
-    for (; xd[0] === 0; xd.shift()) --e;
+    for (i = 0; xd[i] === 0; ++i) --e;
+    if (i) xd = xd.slice(i);
 
     // Zero?
     if (!xd[0]) return new Ctor(rm === 3 ? -0 : 0);
