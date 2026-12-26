@@ -2128,7 +2128,7 @@
    *                           P.inverseHyperbolicTangent, P.inverseSine, P.inverseTangent,
    *                           P.logarithm, P.toPower, atan2
    *  cosine                   P.cosine, trig
-   *  digitsToString           P.times, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
+   *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
    *                           naturalExponential, naturalLogarithm, parseNonDecimal, root,
    *                           toStringExponential, toStringFixed
    *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
@@ -2150,7 +2150,7 @@
    *  getPi                    arctangent2, tangent, toLessThanHalfPi
    *  getPrecision             P.precision, P.toFraction, correctlyRound, getExtraDigits,
    *                           parseNonDecimal, root, trig
-   *  getZeroString            P.times, digitsToString, root, toStringExponential, toStringFixed
+   *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
    *  hyperbolicCosine         P.hyperbolicCosine
    *  hyperbolicSine           P.hyperbolicSine, hyperbolicCosine, hyperbolicTangent
    *  hyperbolicTangent        P.hyperbolicTangent
@@ -3774,10 +3774,13 @@
       // The exponents in the argument reduction above may be too large to be exact if the argument y is a
       // massive number with exponent >= 1500000000000000 (9e15 / 6 = 1.5e15), so instead recall this
       // function using ln(x*10^e) = ln(x) + e*ln(10).
-      t = times(getLn10(wp + 2), e);
-      if (c != 1) t = plus(naturalLogarithm(toF(c0 + '.' + c.slice(1)), p), t, wp);
-
-      return rm === void 0 ? t : roundTo(t, p, rm, true);
+      // Repeat with a higher precision if the rounding digits are a run of nines or zeros, etc., as below.
+      for (;; wp += guard, rep = 1) {
+        t = times(getLn10(wp + 2), e);
+        if (c != 1) t = plus(naturalLogarithm(toF(c0 + '.' + c.slice(1)), wp - guard), t, wp);
+        if (rm === void 0) return t;
+        if (!checkRoundingDigits(t.d, wp - guard, rm, rep)) return roundTo(t, p, rm, true);
+      }
     }
 
     // If ln(10) is needed below to more digits than are available, throw now rather than after
@@ -3831,7 +3834,7 @@
   // Return `y` set to the exact value of `x` times `y`, which are finite.
   // `y`, a new Decimal or F, is overwritten, but the digits array it had is not, nor is `x`.
   function multiplyBy(x, y) {
-    var carry, e, i, k, r, rL, t, xdL, ydL,
+    var carry, e, q, r, ri, rL, t, xdL, xi, ydL, yi,
       xd = x.d,
       yd = y.d;
 
@@ -3861,19 +3864,31 @@
     // Initialise the result array with zeros.
     r = [];
     rL = xdL + ydL;
-    for (i = rL; i--;) r.push(0);
+    for (ri = rL; ri--;) r.push(0);
 
     // Multiply!
-    for (i = ydL; --i >= 0;) {
+    // Sum the products that contribute to each word of the result, so there is only one division per
+    // word. Each product is below 1e14, so t remains below 9e15, i.e. below 2^53, and so is exact.
+    carry = 0;
+    for (ri = rL; --ri;) {
+      t = carry;
       carry = 0;
-      for (k = xdL + i; k > i;) {
-        t = r[k] + yd[i] * xd[k - i - 1] + carry;
-        r[k--] = t % BASE | 0;
-        carry = t / BASE | 0;
+      yi = ri > xdL ? ri - xdL : 0;
+      xi = ri - yi - 1;
+      for (; yi < ydL && xi >= 0;) {
+        t += yd[yi++] * xd[xi--];
+        if (t > 8.9e15) {
+          t -= 8e15;
+          carry += 8e8;
+        }
       }
 
-      r[k] = (r[k] + carry) % BASE | 0;
+      q = t / BASE | 0;
+      r[ri] = t - q * BASE | 0;
+      carry += q;
     }
+
+    r[0] = carry;
 
     // Remove trailing zeros.
     for (; !r[--rL];) r.pop();
@@ -5359,8 +5374,9 @@
 
       // An object may be a number of another type, or a Decimal from another copy of this library, so
       // use its string value. Unlike `toString`, the `valueOf` of a Decimal includes the sign of -0.
-      if (t === 'string' || t === 'object' &&
-        n && !isArray(n) && (n = String(n.toStringTag === tag ? n.valueOf() : n))) {
+      if (t === 'string' || t === 'object' && n && !isArray(n) && typeof (n = n.toStringTag === tag
+        ? typeof n.valueOf === 'function' && n.valueOf()
+        : typeof n.toString === 'function' && n.toString()) === 'string') {
 
         if ((c = n.charCodeAt(0)) === 45) {  // -
           n = n.slice(1);
@@ -5405,8 +5421,12 @@
         return finalise(parseDigits(x, n, n.length, 0));
       }
 
-      // Use v for the error message, as it is unchanged.
-      n = new Error(invalidArgument + String(v));
+      // Use v for the error message, as it is unchanged, or its class if it has no string value.
+      n = new Error(invalidArgument + (
+        t === 'string' || v == null ? v
+          : isArray(v) || typeof v.toString !== 'function' || typeof (n = v.toString()) !== 'string' || !n
+            ? Object.prototype.toString.call(v) : n
+      ));
       n.value = v;
       throw n;
     }

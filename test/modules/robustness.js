@@ -215,7 +215,7 @@ T('robustness', function () {
   testError('null', null);
   testError('undefined', void 0);
   testError('true', true);
-  testError('1', [1]);
+  testError('[object Array]', [1]);
   testError('[object Object]', {});
 
   // The message shows the string value that was parsed, not the result of `valueOf`.
@@ -226,8 +226,43 @@ T('robustness', function () {
 
   if (typeof Symbol == 'function') testError('Symbol(1)', Symbol('1'));
 
+  // Objects with no string value, which can be parsed from JSON. `String` throws a TypeError for them.
+  testError('[object Object]', { toString: 1, valueOf: 1 });
+  testError('[object Object]', JSON.parse('{"toString":1}'));
+  testError('[object Object]', JSON.parse('{"toString":null,"valueOf":null}'));
+  testError('[object Object]', JSON.parse('{"toStringTag":"[object Decimal]","valueOf":5}'));
+  testError('[object Object]', JSON.parse('{"toStringTag":"[object Decimal]","toString":5}'));
+  testError('[object Object]', Object.create(null));
+  testError('[object Array]', JSON.parse('[{"toString":1}]'));
+  testError('[object Array]', [1, null, new Decimal(2)]);
+
+  // Arrays may be nested too deeply for `String`, or contain themselves.
+  one = [];
+  for (i = 0; i < 1e5; i++) one = [one];
+  testError('[object Array]', one);
+  one = [];
+  one.push(one);
+  testError('[object Array]', one);
+
+  // An error thrown by an object's own method is not replaced.
+  one = new TypeError('x');
+  try {
+    new Decimal({ toString: function () { throw one; } });
+    T.assert(false);
+  } catch (e) {
+    T.assert(e === one);
+  }
+
   // An invalid argument of a method.
   one = [1];
+  try {
+    new Decimal(1).plus(one);
+    T.assert(false);
+  } catch (e) {
+    T.assert(e.value === one);
+  }
+
+  one = JSON.parse('{"toString":1}');
   try {
     new Decimal(1).plus(one);
     T.assert(false);
