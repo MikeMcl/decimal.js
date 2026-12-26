@@ -214,6 +214,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
     <a href="#Errors">Errors</a>
     <a href="#Pi">Pi</a>
     <a href="#Degrees">Degrees</a>
+    <a href="#Security">Security</a>
     <a class='end' href="#faq">FAQ</a>
 
   </div>
@@ -295,6 +296,11 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
         <a href='#rounding'><code>rounding</code></a>. Conversion from another base may be inexact,
         and the result is subject to the range defined by <a href='#maxE'><code>maxE</code></a> and
         <a href='#minE'><code>minE</code></a>.
+      </dd>
+      <dd>
+        The string value of any other object is used, unless it is an array. So <code>value</code> can
+        be a number created by another library, such as <i>bignumber.js</i>, or a Decimal created by
+        another copy of this library.
       </dd>
     </dl>
     <p>Returns a new Decimal object instance.</p>
@@ -3121,6 +3127,21 @@ try {
   }
 }</pre>
     <p>
+      If the error was thrown because an argument could not be converted to a Decimal, whether by the
+      constructor or by a method such as <a href='#add'><code>plus</code></a>, it also has a
+      <code>value</code> property, which is the invalid argument itself. This can be used to tell
+      apart arguments that look the same in the message, such as <code>null</code> and
+      <code>'null'</code>:
+    </p>
+    <pre>
+try {
+  new Decimal(null)
+} catch (e) {
+  e.message                    // '[DecimalError] Invalid argument: null'
+  e.value                      // null
+  'value' in e                 // true
+}</pre>
+    <p>
       It is safe to catch an error and continue. An error thrown during a calculation, whether by this
       library or by the JavaScript runtime (a stack overflow, for example), does not affect any later
       calculation. No calculation changes the settings of a Decimal constructor, even temporarily, and
@@ -3246,6 +3267,192 @@ toRadians(180).sin().toDecimalPlaces(20)                  // '0'</pre>
       The precision limit described in <a href='#Pi'><code>Pi</code></a> applies. For angles such as
       these, where the result is close to zero or is very large, it is reached at a
       <code>precision</code> of about <code>500</code>.
+    </p>
+
+
+
+    <h4 id='Security'>Security</h4>
+    <p>
+      This section describes how untrusted input, or other code running in the same program, could
+      cause problems for an application that uses this library, and how to prevent it.
+    </p>
+
+    <h6>Untrusted input</h6>
+    <p>
+      A short string can represent a number with a vast number of digits, and the constructor also
+      accepts <code>NaN</code>, <code>Infinity</code>, and exponential, binary, hexadecimal and octal
+      notation. So check a value from an untrusted source before using it. If only normal notation is
+      needed, a regular expression is enough:
+    </p>
+    <pre>
+function parse(str) {
+
+  // At most 20 digits before the decimal point and 20 after it
+  if (typeof str != 'string' || !/^-?\d{1,20}(\.\d{1,20})?$/.test(str)) {
+    throw new Error('Invalid number')
+  }
+  return new Decimal(str)
+}
+
+parse('-123.45')               // '-123.45'
+parse('1e1000000000')          // throws
+parse('0xff')                  // throws
+parse('NaN')                   // throws</pre>
+    <p>Otherwise, check the length of the string, and then the exponent of the Decimal:</p>
+    <pre>
+function parse(str) {
+  if (typeof str != 'string' || str.length &gt; 50) {
+    throw new Error('Invalid number')
+  }
+  const x = new Decimal(str)
+  if (!x.isFinite() || Math.abs(x.e) &gt; 100) {
+    throw new Error('Number out of range')
+  }
+  return x
+}
+
+parse('1.5e+20')               // '150000000000000000000'
+parse('1e1000000000')          // throws
+parse('Infinity')              // throws</pre>
+    <p>
+      The type of the value is checked first as, for example, <code>JSON.parse</code> may return a
+      value of any type.
+    </p>
+    <p>
+      The error thrown for an invalid value includes the value, in both its <code>message</code> and
+      its <code>value</code> property, so escape it before adding it to a web page.
+    </p>
+
+    <h6>Denial of service</h6>
+    <p>
+      JavaScript is single-threaded, so nothing else can run until a calculation has finished.
+      These are examples of what can take many seconds, or use all the available memory, if the
+      values involved are not limited:
+    </p>
+    <ul style='list-style-type:disc'>
+      <li>
+        Converting a value with a large exponent to normal notation, or to an integer, as with
+        <code>new Decimal('1e1000000000').toFixed()</code>. This applies to
+        <a href='#toFixed'><code>toFixed</code></a>, <a href='#toFormat'><code>toFormat</code></a>,
+        <a href='#toBigInt'><code>toBigInt</code></a>,
+        <a href='#divToInt'><code>dividedToIntegerBy</code></a>,
+        <a href='#toFraction'><code>toFraction</code></a>,
+        <a href='#toBinary'><code>toBinary</code></a>,
+        <a href='#toHex'><code>toHexadecimal</code></a> and
+        <a href='#toOctal'><code>toOctal</code></a>. It does not apply to
+        <a href='#toString'><code>toString</code></a>, which uses exponential notation for such a
+        value by default.
+      </li>
+      <li>
+        Multiplying values that have hundreds of thousands of digits, or creating a Decimal from a
+        binary, hexadecimal or octal string of that length. The arguments of a calculation are not
+        rounded to <a href='#precision'><code>precision</code></a> first.
+      </li>
+      <li>
+        Using a <code>precision</code> of thousands of digits with methods such as
+        <a href='#exp'><code>exp</code></a>, <a href='#ln'><code>ln</code></a>,
+        <a href='#pow'><code>pow</code></a> and <a href='#sin'><code>sin</code></a>.
+      </li>
+      <li>
+        Passing a very large number of decimal places or significant digits to a method such as
+        <code>toFixed</code>.
+      </li>
+    </ul>
+    <p>
+      So, as well as checking the values themselves, do not let a user choose the
+      <code>precision</code>, or the number of digits of a result, without limiting it.
+    </p>
+    <p>
+      Setting <a href='#maxE'><code>maxE</code></a> and <a href='#minE'><code>minE</code></a>
+      limits the exponent of every value, including the results of calculations. It does not limit
+      the number of digits of a value passed to the constructor.
+    </p>
+    <pre>
+const D = Decimal.clone({ maxE: 100, minE: -100 })
+
+new D('1e1000000000').toFixed()          // 'Infinity'
+new D('1e90').times('1e90').toFixed()    // 'Infinity'
+new D('1e-1000000000').toFixed()         // '0'</pre>
+
+    <h6>Changes made by other code</h6>
+    <p>
+      All the modules of a program that import the same copy of this library share the same Decimal
+      constructor, so a change made to its settings by one of them, or by a package they use,
+      affects the results of the others:
+    </p>
+    <pre>
+// a.js
+import Decimal from 'decimal.js'
+Decimal.set({ precision: 20 })
+export const third = () =&gt; new Decimal(1).div(3)
+
+// b.js
+import Decimal from 'decimal.js'
+Decimal.set({ precision: 10 })
+
+// main.js
+import { third } from './a.js'
+import './b.js'
+third()                        // '0.3333333333', not '0.33333333333333333333'</pre>
+    <p>
+      To avoid this, use <a href='#Dclone'><code>clone</code></a> to create a constructor whose
+      settings are independent. Include <code>defaults: true</code>, as otherwise the settings not
+      specified are copied from the original constructor, which may already have been changed. A
+      package intended for use by others should always do this, rather than change the settings of
+      the shared constructor.
+    </p>
+    <pre>
+// a.js
+import DefaultDecimal from 'decimal.js'
+const Decimal = DefaultDecimal.clone({ defaults: true, precision: 20 })
+export const third = () =&gt; new Decimal(1).div(3)</pre>
+    <p>
+      If a constructor is exported or shared, prevent its settings and methods from being changed
+      by freezing it. As <code>Object.freeze</code> does not freeze the objects that an object
+      contains, freeze <a href='#format'><code>format</code></a> separately:
+    </p>
+    <pre>
+const Decimal = DefaultDecimal.clone({ defaults: true, precision: 20 })
+Object.freeze(Decimal.format)
+Object.freeze(Decimal)
+
+Decimal.set({ precision: 5 })    // throws a TypeError
+Decimal.precision = 5            // throws in strict mode, else ignored
+new Decimal(1).div(3)            // '0.33333333333333333333'
+
+// A frozen constructor can be cloned. The new constructor is not frozen.
+Decimal.clone({ precision: 5 })</pre>
+    <p>
+      All constructors, including those created by <code>clone</code>, share the same prototype, so
+      replacing one of its methods affects every Decimal. Freeze it to prevent that:
+    </p>
+    <pre>
+Object.freeze(Decimal.prototype)
+
+Decimal.prototype.plus = () =&gt; 0 // throws in strict mode, else ignored</pre>
+    <p>
+      The methods of this library do not change a Decimal after it has been created, but other code
+      could change its properties. To prevent that, freeze it and its digits, which are
+      <code>null</code> if it is <code>NaN</code> or infinite:
+    </p>
+    <pre>
+x = new Decimal('123.45')
+Object.freeze(x.d)
+Object.freeze(x)
+
+x.plus(1)                      // '124.45'</pre>
+    <p>
+      Freezing cannot be undone, and it does not reverse any changes that have already been made,
+      so do it when the program starts, before running any code that is not trusted. This library
+      does not freeze anything itself. If the built-in prototypes, such as
+      <code>Object.prototype</code>, are to be frozen, load this library first.
+    </p>
+
+    <h6>Random numbers</h6>
+    <p>
+      By default, <a href='#Drandom'><code>random</code></a> uses <code>Math.random</code>, whose
+      values can be predicted. Set <a href='#crypto'><code>crypto</code></a> to <code>true</code>
+      if they must not be, for example if they are used to create a password or a token.
     </p>
 
 

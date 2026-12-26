@@ -146,7 +146,11 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
   PI_PRECISION = PI.length - 1,
 
   // Decimal.prototype object
-  P = { toStringTag: tag };
+  // Each instance shadows its `constructor` property by assignment, which would throw if it were
+  // read-only, so it is inherited, not its own property, to allow Decimal.prototype to be frozen.
+  P = new function () {};
+
+P.toStringTag = tag;
 
 
 // Decimal prototype methods
@@ -2147,7 +2151,7 @@ P.valueOf = P.toJSON = function () {
  *  hyperbolicSine           P.hyperbolicSine, hyperbolicCosine, hyperbolicTangent
  *  hyperbolicTangent        P.hyperbolicTangent
  *  intPow                   P.toPower, isIntPow, parseNonDecimal, root
- *  isArray                  P.toFormat, argumentList, getFormat
+ *  isArray                  P.toFormat, argumentList, getFormat, Decimal
  *  isExactPower             P.logarithm, P.toPower
  *  isIntPow                 isExactPower
  *  isOdd                    P.toPower, toLessThanHalfPi
@@ -5273,130 +5277,134 @@ function clone(obj) {
    *
    */
   function Decimal(v) {
-    var e, i, t,
+    var c, t,
+      n = v,
       x = this;
 
     // Decimal called without new.
-    if (!(x instanceof Decimal)) return new Decimal(v);
+    if (!(x instanceof Decimal)) return new Decimal(n);
 
     // Retain a reference to this Decimal constructor, and shadow Decimal.prototype.constructor
-    // which points to Object.
+    // which points to the initial Decimal constructor.
     x.constructor = Decimal;
 
-    // An F also passes this test.
-    if (isDecimalInstance(v)) {
-      x.s = v.s;
+    if (n instanceof Decimal || n instanceof F) {
+      x.s = n.s;
 
-      if (!v.d || v.e > Decimal.maxE) {
+      if (!n.d || n.e > Decimal.maxE) {
 
         // Infinity.
         x.e = NaN;
         x.d = null;
-      } else if (v.e < Decimal.minE) {
+      } else if (n.e < Decimal.minE) {
 
         // Zero.
         x.e = 0;
         x.d = [0];
       } else {
-        x.e = v.e;
-        x.d = v.d.slice();
+        x.e = n.e;
+        x.d = n.d.slice();
       }
 
       return;
     }
 
-    t = typeof v;
+    t = typeof n;
 
     if (t === 'number') {
-      if (v === 0) {
-        x.s = 1 / v < 0 ? -1 : 1;
+      if (n === 0) {
+        x.s = 1 / n < 0 ? -1 : 1;
         x.e = 0;
         x.d = [0];
         return;
       }
 
-      if (v < 0) {
-        v = -v;
+      if (n < 0) {
+        n = -n;
         x.s = -1;
       } else {
         x.s = 1;
       }
 
       // Fast path for small integers.
-      if (v === ~~v && v < 1e7) {
-        for (e = 0, i = v; i >= 10; i /= 10) e++;
+      if (n === ~~n && n < 1e7) {
 
-        if (e > Decimal.maxE) {
+        for (x.e = 0, x.d = [n]; n >= 10; n /= 10) x.e++;
+
+        if (x.e > Decimal.maxE) {
           x.e = NaN;
           x.d = null;
-        } else if (e < Decimal.minE) {
+        } else if (x.e < Decimal.minE) {
           x.e = 0;
-          x.d = [0];
-        } else {
-          x.e = e;
-          x.d = [v];
+          x.d[0] = 0;
         }
 
         return;
       }
 
       // Infinity or NaN?
-      if (v * 0 !== 0) {
-        if (!v) x.s = NaN;
+      if (n * 0 !== 0) {
+        if (!n) x.s = NaN;
         x.e = NaN;
         x.d = null;
         return;
       }
 
-      return finalise(parseDecimal(x, v.toString()));
+      return finalise(parseDecimal(x, n.toString()));
     }
 
-    if (t === 'string') {
+    // An object may be a number of another type, or a Decimal from another copy of this library, so
+    // use its string value. Unlike `toString`, the `valueOf` of a Decimal includes the sign of -0.
+    if (t === 'string' || t === 'object' &&
+      n && !isArray(n) && (n = String(n.toStringTag === tag ? n.valueOf() : n))) {
 
-      // Parse t, a copy of v without any sign, so that v is unchanged for the error message.
-      if ((i = v.charCodeAt(0)) === 45) {  // -
-        t = v.slice(1);
+      if ((c = n.charCodeAt(0)) === 45) {  // -
+        n = n.slice(1);
         x.s = -1;
       } else {
-        t = i === 43 ? v.slice(1) : v;  // +
+        if (c === 43) n = n.slice(1);  // +
         x.s = 1;
       }
 
-      if (isDecimal.test(t)) return finalise(parseDecimal(x, t));
+      if (isDecimal.test(n)) return finalise(parseDecimal(x, n));
 
-      if (t === 'Infinity' || t === 'NaN') {
-        if (!+t) x.s = NaN;
+      if (n === 'Infinity' || n === 'NaN') {
+        if (!+n) x.s = NaN;
         x.e = NaN;
         x.d = null;
         return x;
       }
 
       // Get the lowercase char code of the second character.
-      i = t.charCodeAt(1) | 32;
+      c = n.charCodeAt(1) | 32;
 
       // Remove underscores that are between digits.
-      t = t.replace(i == 120 ? /([\da-f])_(?=[\da-f])/gi : /(\d)_(?=\d)/g, '$1');
+      n = n.replace(c == 120 ? /([\da-f])_(?=[\da-f])/gi : /(\d)_(?=\d)/g, '$1');
 
       // b/B, o/O, x/X
-      if (i == 98 || i == 111 || i == 120) {
-        if (x = parseNonDecimal(x, t)) return x;
-      } else if (isDecimal.test(t)) {
-        return finalise(parseDecimal(x, t));
+      if (c == 98 || c == 111 || c == 120) {
+        if (x = parseNonDecimal(x, n)) return x;
+      } else if (isDecimal.test(n)) {
+        return finalise(parseDecimal(x, n));
       }
     } else if (t === 'bigint') {
-      if (v < 0) {
-        v = -v;
+      if (n < 0) {
+        n = -n;
         x.s = -1;
       } else {
         x.s = 1;
       }
 
+      n = n.toString();
+
       // The absolute BigInt has no decimal point, exponent or leading zeros.
-      t = v.toString();
-      return finalise(parseDigits(x, t, t.length, 0));
+      return finalise(parseDigits(x, n, n.length, 0));
     }
 
-    throw Error(invalidArgument + v);
+    // Use v for the error message, as it is unchanged.
+    n = new Error(invalidArgument + String(v));
+    n.value = v;
+    throw n;
   }
 
   Decimal.prototype = P;
@@ -5557,9 +5565,13 @@ function hypot() {
  * Return true if object is a Decimal instance (where Decimal is any Decimal constructor),
  * otherwise return false.
  *
+ * A Decimal created by another copy of the library is recognised by its `toStringTag`. The method is
+ * checked for as an object parsed from untrusted JSON can have the tag, but not a function.
+ *
  */
 function isDecimalInstance(obj) {
-  return obj instanceof Decimal || obj && obj.toStringTag === tag || false;
+  return obj instanceof Decimal ||
+    obj && obj.toStringTag === tag && typeof obj.plus == 'function' || false;
 }
 
 
@@ -6131,14 +6143,11 @@ P[Symbol.for('nodejs.util.inspect.custom')] = P.toString;
 P[Symbol.toStringTag] = 'Decimal';
 
 // Create and configure initial Decimal constructor.
-export var Decimal = P.constructor = clone(DEFAULTS);
+export var Decimal = P.constructor.prototype.constructor = clone(DEFAULTS);
 
 // Create the internal constants from their string values.
 LN10 = toF(LN10);
 PI = toF(PI);
 ONE = toF(1);
-
-// Allow an F to be passed to the Decimal constructor.
-F.prototype.toStringTag = tag;
 
 export default Decimal;

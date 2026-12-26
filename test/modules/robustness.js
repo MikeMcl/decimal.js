@@ -167,8 +167,103 @@ T('robustness', function () {
   T.assertEqual('1', String(one.tanh()));
   T.assertEqual('5', String(one.log()));
 
-  // Terminating a script does not run its `finally` blocks.
+  // Objects which are not Decimals, but could be mistaken for one.
+  function testObject(obj) {
+    T.assertEqual(false, Decimal.isDecimal(obj));
+    T.assertException(function () { new Decimal(obj); }, 'new Decimal(obj)');
+    T.assertException(function () { new Decimal(1).plus(obj); }, 'plus(obj)');
+  }
+
+  testObject({ s: 1, e: 0, d: [5] });
+  testObject({ toStringTag: '[object Decimal]', s: 1, e: 0, d: [5] });
+  testObject({ toStringTag: '[object Decimal]', s: 1, e: 3, d: ['<img src=x onerror=alert(1)>'] });
+  testObject({ toStringTag: '[object Decimal]', plus: 'x', s: 1, e: 0, d: [5] });
+
+  // The tag is inherited.
+  one = function () {};
+  one.prototype = { toStringTag: '[object Decimal]', s: 1, e: 0, d: [5] };
+  testObject(new one());
+
+  Decimal.set({ defaults: true });
+
+  // The string value of any other object, except an array, is used.
+  one = { toString: function () { return '-1.5e-7'; } };
+  T.assertEqual(false, Decimal.isDecimal(one));
+  T.assertEqual('-1.5e-7', new Decimal(one).valueOf());
+  T.assertEqual('0.85', new Decimal(1).plus({ toString: function () { return '-0.15'; } }).valueOf());
+  T.assertEqual('7', new Decimal(new Number(7)).valueOf());
+  T.assertEqual('255', new Decimal(new String('0xff')).valueOf());
+
+  // The `value` property of the error is the invalid argument itself, not its string value.
+  function testError(expected, value) {
+    var err;
+    try {
+      new Decimal(value);
+    } catch (e) {
+      err = e;
+    }
+    T.assert(err instanceof Error);
+    T.assertEqual('[DecimalError] Invalid argument: ' + expected, err.message);
+    T.assert('value' in err);
+    T.assert(err.value === value);
+  }
+
+  testError('', '');
+  testError('1x', '1x');
+  testError('-0x1_g', '-0x1_g');
+  testError('null', 'null');
+  testError('null', null);
+  testError('undefined', void 0);
+  testError('true', true);
+  testError('1', [1]);
+  testError('[object Object]', {});
+
+  // The message shows the string value that was parsed, not the result of `valueOf`.
+  testError('1x', {
+    toString: function () { return '1x'; },
+    valueOf: function () { return 5; }
+  });
+
+  if (typeof Symbol == 'function') testError('Symbol(1)', Symbol('1'));
+
+  // An invalid argument of a method.
+  one = [1];
+  try {
+    new Decimal(1).plus(one);
+    T.assert(false);
+  } catch (e) {
+    T.assert(e.value === one);
+  }
+
   if (typeof window == 'undefined') {
+
+    // Freeze everything. Use a new copy of the library, as this affects all its constructors.
+    i = require.resolve('../../decimal');
+    ref = require.cache[i];
+    delete require.cache[i];
+    D = require('../../decimal');
+    require.cache[i] = ref;
+    T.assert(D !== Decimal);
+    T.assert(Decimal.isDecimal(new D(1)));
+    T.assertEqual('-1.23e-9', new Decimal(new D('-1.23e-9')).valueOf());
+    T.assertEqual('NaN', new Decimal(new D(NaN)).valueOf());
+    T.assertEqual('-Infinity', new Decimal(new D(-1 / 0)).valueOf());
+    T.assertEqual('-0', new Decimal(new D('-0')).valueOf());
+    T.assertEqual('0', new Decimal(new D(0)).valueOf());
+    Object.freeze(D.prototype);
+    Object.freeze(D.format);
+    Object.freeze(D);
+    one = new D(1);
+    T.assert(one.constructor === D);
+    T.assert(D.prototype.constructor === D);
+    T.assertEqual('0.84147098480789650665', String(one.sin()));
+    T.assertEqual('1,234.5', new D('1234.5').toFormat());
+    D = D.clone({ precision: 5 });
+    one = new D(1);
+    T.assert(one.constructor === D);
+    T.assertEqual('0.33333', String(one.div(3)));
+
+    // Terminating a script does not run its `finally` blocks.
     D = Decimal.clone(settings);
     one = new D(1);
     manyDigits = new D('1.23456789012345678901234');

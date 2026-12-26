@@ -52,6 +52,11 @@
 * `cosh` and `sinh` now return `Infinity` or `-Infinity` at once if the absolute value of the argument is greater than `(maxE + 4) * ln(10)`, rather than calculating a result that overflows. E.g. `cosh(1e20)` previously never returned, and with `maxE` `308`, `cosh(200000)` took about half a second.
 * #193 Document how to use degrees with the trigonometric methods.
 * #97 An unexpected error during a calculation, e.g. a stack overflow, no longer affects later results. Previously, it could leave `precision`, `rounding`, `minE` or `maxE` changed, or later results unrounded. No calculation now changes the settings of a constructor, even temporarily, so a constructor can be frozen, as can a Decimal and its digits.
+* `Decimal.prototype` can now be frozen. Previously, no Decimal could be created afterwards.
+* The constructor, and so any method argument, now accepts an object of another type, except an array, if its string value is a valid number, e.g. a *bignumber.js* number, or a Decimal created by any other copy or version of this library.
+* The constructor and `isDecimal` no longer accept any object that has the `toStringTag` property of a Decimal. Previously, for example, an object parsed from untrusted JSON was accepted, and the string value of the Decimal created from it could include HTML.
+* The error thrown when the constructor, or a method such as `plus`, cannot convert an argument to a Decimal now has a `value` property, which is the argument itself.
+* Document security considerations: untrusted input, denial of service, and changes made by other code.
 * Fix `log10` returning `NaN` when `maxE` is `0`, as the base, `10`, became `Infinity`.
 * Fix `pow` and `tanh` sometimes returning an incorrect result, or throwing a `TypeError`, when `minE` or `maxE` was changed after the Decimal was created and its value is now beyond them.
 * `sqrt(-0)` now returns `0` rather than `-0`, as an even root is never negative. This differs from `Math.sqrt`, but is consistent with `pow(-0, 0.5)`.
