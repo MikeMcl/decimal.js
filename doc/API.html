@@ -3395,6 +3395,10 @@ import { third } from './a.js'
 import './b.js'
 third()                        // '0.3333333333', not '0.33333333333333333333'</pre>
     <p>
+      The same applies to scripts in a web page that use the global <code>Decimal</code>, as it is
+      shared by all of them.
+    </p>
+    <p>
       To avoid this, use <a href='#Dclone'><code>clone</code></a> to create a constructor whose
       settings are independent. Include <code>defaults: true</code>, as otherwise the settings not
       specified are copied from the original constructor, which may already have been changed. A
