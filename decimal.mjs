@@ -5556,14 +5556,15 @@ function floor(x) {
  *
  */
 function hypot() {
-  var n,
+  var e, n,
     args = argumentList(arguments),
     Ctor = this,
     p = Ctor.precision,
     t = toF(0),
     i = 0,
     inf = 0,
-    len = args.length;
+    len = args.length,
+    values = [];
 
   for (; i < len;) {
     n = new Ctor(args[i++]);
@@ -5571,13 +5572,34 @@ function hypot() {
     if (!n.d) {
       if (n.s) inf = 1;
       else t = n;
-    } else if (!inf && t.d) {
-      t = plus(t, times(n, n), p);
+    } else if (n.d[0]) {
+      values.push(n);
     }
   }
 
   // An infinite argument takes precedence over a NaN, same as Math.hypot.
-  return new Ctor(inf ? 1 / 0 : t.d && t.d[0] ? root(t, 2, p, Ctor.rounding) : t);
+  if (inf || !t.d || !values.length) return new Ctor(inf ? 1 / 0 : t);
+
+  // `plus` replaces a value that is too small to be added exactly with a larger one, which is still
+  // less than the last digit of the sum so far. For that not to affect the rounding of the root, add
+  // the squares in descending order of exponent, and to at least 2p + 2 digits, which is the most
+  // that the square of a rounding boundary can have.
+  values.sort(function (a, b) { return b.e - a.e; });
+
+  // Divide the values by a power of 10, as the exponents of their squares may be too large to be exact.
+  // It is a multiple of LOG_BASE so that their digits arrays are unchanged.
+  e = mathfloor(values[0].e / LOG_BASE) * LOG_BASE;
+
+  for (i = 0, len = values.length; i < len;) {
+    n = values[i++];
+    n.e -= e;
+    t = plus(t, times(n, n), 2 * p + 8);
+  }
+
+  t = root(t, 2, p, Ctor.rounding);
+  t.e += e;
+
+  return new Ctor(t);
 }
 
 
