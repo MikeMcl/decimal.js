@@ -239,7 +239,18 @@ node test/modules/toFraction
 
 To run the tests in a browser, open *test/test.html*.
 
-Some further test programs, which are not run by `npm test`, are in [test/extra](test/extra).
+There are also some extra tests, which are not run by `npm test` as they are slow, use random values, or
+need other software:
+
+```bash
+npm run test:slow       # Slower tests with fixed values
+npm run test:exact      # Compare with exact results calculated using BigInt
+npm run test:mpmath     # Compare with the Python library mpmath
+npm run test:mpfr       # Compare with the C library MPFR
+```
+
+The last two have to be set up first. See the [README](test/extra/README.md) in *test/extra* for how to
+do that, and for the options, such as which methods to test and how many tests to run.
 
 ## Minify
 
