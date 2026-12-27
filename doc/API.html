@@ -2648,8 +2648,8 @@ z.toFixed(-2, Decimal.ROUND_HALF_EVEN)  // '1200'</pre>
     </p>
     <p>
       If <code>dp</code> is an array, the value is rounded only if it has more than
-      <code>max</code> decimal places, and zeros are appended only if it has fewer than
-      <code>min</code>. Either can be omitted or <code>null</code>.
+      <code>max</code> decimal places, and there are trailing zeros only if they are needed to give
+      <code>min</code> decimal places. Either can be omitted or <code>null</code>.
     </p>
     <p>
       If <code>dp</code> is negative, the value is rounded to a multiple of
@@ -2680,6 +2680,7 @@ x.toFormat(-3)                           // '1,235,000'
 // At least 2, and at most 5, decimal places
 x.toFormat([2, 5])                       // '1,234,567.891'
 new Decimal(1000).toFormat([2, 5])       // '1,000.00'
+new Decimal(0.3000001).toFormat([2, 5])  // '0.30'
 
 x.toFormat({ groupSeparator: ' ' })      // '1 234 567.891'
 x.toFormat(2, { prefix: '$' })           // '$1,234,567.89'

@@ -1547,7 +1547,8 @@
    * If `dp` is omitted the value is not rounded.
    *
    * If `dp` is an array, [min, max], the value is rounded only if it has more than `max` decimal
-   * places, and zeros are appended only if it has fewer than `min`. Either can be omitted.
+   * places, and there are trailing zeros only if they are needed to give `min` decimal places.
+   * Either can be omitted.
    *
    * `dp` and `rm` can be null or undefined, or left out altogether, e.g. `x.toFormat(options)`.
    *
@@ -1596,6 +1597,13 @@
 
     if (x.d) {
       parts = str.split('.');
+
+      // Rounding to `max` places may leave trailing zeros. Remove those that `min` doesn't require.
+      if (parts[1] && min !== void 0) {
+        for (k = parts[1].length; k > min && parts[1].charAt(k - 1) == '0';) k--;
+        parts[1] = parts[1].slice(0, k);
+      }
+
       str = parts[0];
       size = fmt.groupSize;
 
@@ -2637,7 +2645,7 @@
       defaults = DEFAULTS.format,
       fmt = {};
 
-    if (!obj || typeof obj != 'object' || isArray(obj)) {
+    if (!obj || typeof obj != 'object' || isArray(obj) || obj.toStringTag === tag) {
       throw Error(invalidArgument + 'format: ' + obj);
     }
 

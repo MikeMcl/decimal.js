@@ -203,6 +203,37 @@ T('toFormat', function () {
   t('1.56', '1.555', [null, 2], 4);
   t('1.55', '1.555', [null, 2], 5);
 
+  // Zeros that are left by rounding to max are removed, down to min.
+  t('1', '1.0004', [null, 3]);
+  t('1', '1.0004', [0, 3]);
+  t('1.0', '1.0004', [1, 3]);
+  t('1.000', '1.0004', [3, 3]);
+  t('1.000', '1.0004', 3);
+  t('12.30', '12.3001', [2, 3]);
+  t('12.3', '12.3001', [null, 3]);
+  t('12.301', '12.3001', [null, 3], 0);
+  t('12.3', '12.3001', [null, 3], 1);
+  t('12.305', '12.30501', [1, 4]);
+  t('12.3000001', '12.30000009', [1, 7]);
+  t('1.00', '0.99996', [2, 4]);
+  t('1', '0.99996', [null, 4]);
+  t('0.9999', '0.99996', [2, 4], 1);
+  t('-1,000', '-999.99996', [-1, 4]);
+  t('1,000', '999.99996', [null, 4]);
+  t('100', '100.04', [null, 1]);
+  t('100', '100.4', [null, 0]);
+  t('100', '104', [null, -1]);
+  t('100', '100', [null, 5]);
+  t('0', '0.00001', [null, 3]);
+  t('0.0', '0.00001', [1, 3]);
+  t('-0', '-0.00001', [null, 3]);
+  t('-0.00', '-0.00001', [2, 3]);
+  t('0.001', '0.00001', [null, 3], 0);
+  t('1.23 4', '1.2340001', [null, 6], { fractionGroupSeparator: ' ', fractionGroupSize: 2 });
+  t('1.23', '1.2300001', [null, 6], { fractionGroupSeparator: ' ', fractionGroupSize: 2 });
+  t('1.23 00', '1.2300001', [4, 6], { fractionGroupSeparator: ' ', fractionGroupSize: 2 });
+  t('$1 USD', '1.0004', [null, 3], { prefix: '$', suffix: ' USD', decimalSeparator: ',' });
+
   // Negative decimal places: round to a multiple of 10^-dp.
 
   t('1,235,000', '1234567.891', -3);
@@ -225,6 +256,91 @@ T('toFormat', function () {
   t('1,234.5', 1234.5, [-2, null]);
   t('NaN', NaN, [-2, 3]);
   t('Infinity', 1 / 0, [-2, -1]);
+
+  // Negative decimal places: each rounding mode, for values half way between multiples of 10.
+  [
+    ['30', '40', '-30', '-40', '10', '-10'],
+    ['20', '30', '-20', '-30', '0', '-0'],
+    ['30', '40', '-20', '-30', '10', '-0'],
+    ['20', '30', '-30', '-40', '0', '-10'],
+    ['30', '40', '-30', '-40', '10', '-10'],
+    ['20', '30', '-20', '-30', '0', '-0'],
+    ['20', '40', '-20', '-40', '0', '-0'],
+    ['30', '40', '-20', '-30', '10', '-0'],
+    ['20', '30', '-30', '-40', '0', '-10']
+  ].forEach(function (expected, rm) {
+    [25, 35, -25, -35, 5, -5].forEach(function (value, i) {
+      t(expected[i], value, -1, rm);
+      t(expected[i], value, [null, -1], rm);
+      t(expected[i], value, [-1, -1], rm);
+    });
+  });
+
+  // Just above or below half way.
+  t('30', '25.00000000000000000001', -1, 5);
+  t('20', '24.99999999999999999999', -1, 4);
+  t('-30', '-25.00000000000000000001', -1, 7);
+  t('-20', '-24.99999999999999999999', -1, 8);
+
+  // The value is smaller than the multiple.
+  t('1,000', '0.001', -3, 0);
+  t('0', '0.001', -3, 1);
+  t('-0', '-0.001', -3, 2);
+  t('-1,000', '-0.001', -3, 3);
+  t('0', 499, -3);
+  t('1,000', 500, -3);
+  t('0', 500, -3, 6);
+  t('0', 50, -3);
+  t('0', 999, -4);
+  t('100,000,000,000,000,000,000', '1e-30', -20, 2);
+  t('0', 5, -1e9);
+
+  // Rounding up gives another digit, and maybe another group. The digits are stored in groups of 7.
+  t('1,000', 950, -2);
+  t('10,000', 9999, -1);
+  t('1,000,000', 999950, -2);
+  t('1,00,000', 99950, -2, { secondaryGroupSize: 2 });
+  t('10,000,000', 9999999, -7, 0);
+  t('10,000,000', 9999999, -1);
+  t('10,000,000', 1, -7, 0);
+  t('100,000,000,000,000', '50000000000000', -14);
+  t('100,000,000,000,000', '99999999999999.9', -14);
+  t('12,345,678,900,000,000,000', '12345678901234567890', -10);
+
+  // The value is already a multiple.
+  t('1,200', 1200, -2, 0);
+  t('1,000,000,000,000,000,000,000', '1e21', -21, 0);
+  t('1,000,000,000,000,000,000,000', '1e21', -3, 0);
+
+  // Zero.
+  t('0', 0, -2);
+  t('0', '-0', -2);
+  t('0', '-0', -2, 3);
+  t('0', 0, [null, -2], 2);
+
+  // An array, where only a negative maximum has an effect.
+  t('1,200', 1234.5, [undefined, -2]);
+  t('1,200', 1234.5, [-2, -2]);
+  t('1,235', 1234.5, [-2, 0]);
+  t('1,234.5', 1234.5, [-2]);
+  t('1,234', 1234, [-2, 5]);
+  t('1,200', 1250, [null, -2], 6);
+  t('1,300', 1250, [null, -2], null);
+
+  // Formatted.
+  t('123 5000', '1234567.891', -3, { groupSeparator: ' ', groupSize: 4 });
+  t('1235000', '1234567.891', -3, { groupSize: 0 });
+  t('1,235,000', '1234567.891', -3, { decimalSeparator: '!', fractionGroupSeparator: '!', fractionGroupSize: 1 });
+  t('+1,000 m', 1234, -3, { positiveSign: '+', suffix: ' m' });
+  t('+0', 4, -1, { positiveSign: '+' });
+  t('$(0)', -4, -1, null, { prefix: '$', negativeSign: '(', suffix: ')' });
+
+  // The settings that do, and do not, have an effect.
+  Decimal.config({ rounding: 3, precision: 1, maxE: 2 });
+  t('-100', '-99', -2);
+  t('900', 999, [null, -2]);
+  t('1,000', 999.5, -3, 0);
+  Decimal.config({ rounding: 4, precision: 20, maxE: 9e15 });
 
   // negativeSign and positiveSign.
 
@@ -259,6 +375,8 @@ T('toFormat', function () {
   t('$-Infinity', -1 / 0, { prefix: '$' });
   t('NaN USD', NaN, { suffix: ' USD' });
   t('NaN', NaN, { negativeSign: '(' });
+  t('NaN', NaN, { positiveSign: '+' });
+  t('+Infinity', 1 / 0, { positiveSign: '+' });
 
   // prefix and suffix with dp.
 
@@ -293,6 +411,24 @@ T('toFormat', function () {
   t('123,456,789.123456789', '123456789.123456789');
   t('123,456,789.123456789', '123456789.123456789', null);
   t('123,456,789.123456789', '123456789.123456789', undefined);
+
+  // Options that are omitted or undefined have the values of the format property of the constructor.
+
+  Decimal.config({ format: { groupSeparator: ' ', groupSize: 4, positiveSign: '+', suffix: ' m' }});
+
+  t('+12 3456.5 m', 123456.5);
+  t('+12 3456.5 cm', 123456.5, { suffix: ' cm' });
+  t('+12_3456.50 m', 123456.5, 2, { groupSeparator: '_' });
+  t('+12 3456.5 m', 123456.5, { groupSeparator: undefined, groupSize: undefined, suffix: undefined });
+  t('+12 3000 m', 123456.5, -3, 1, { suffix: undefined });
+
+  restoreDefaultFormat();
+
+  // fractionGroupSize: 0
+
+  t('1.23456789', '1.23456789', { fractionGroupSeparator: ' ' });
+  t('1.23456789', '1.23456789', { fractionGroupSeparator: ' ', fractionGroupSize: 0 });
+  t('1.234 567 89', '1.23456789', { fractionGroupSeparator: ' ', fractionGroupSize: 3 });
 
   // groupSize: 0
 
@@ -339,6 +475,21 @@ T('toFormat', function () {
   tx(function () { new Decimal('1').toFormat({ groupSize: NaN }); }, 'groupSize: NaN');
   tx(function () { new Decimal('1').toFormat({ prefix: null }); }, 'prefix: null');
   tx(function () { new Decimal('1').toFormat({ decimalSeparator: 0 }); }, 'decimalSeparator: 0');
+
+  // A Decimal is not a valid argument, as with toFixed.
+
+  tx(function () { new Decimal('1').toFormat(new Decimal(2)); }, 'toFormat(new Decimal(2))');
+  tx(function () { new Decimal('1').toFormat(new Decimal(-2)); }, 'toFormat(new Decimal(-2))');
+  tx(function () { new Decimal('1').toFormat(new Decimal(NaN)); }, 'toFormat(new Decimal(NaN))');
+  tx(function () { new Decimal('1').toFormat(new (Decimal.clone())(2)); }, 'toFormat(new (Decimal.clone())(2))');
+  tx(function () { new Decimal('1').toFormat(new Decimal(2), 4); }, 'toFormat(new Decimal(2), 4)');
+  tx(function () { new Decimal('1').toFormat(new Decimal(2), {}); }, 'toFormat(new Decimal(2), {})');
+  tx(function () { new Decimal('1').toFormat([new Decimal(2)]); }, 'toFormat([new Decimal(2)])');
+  tx(function () { new Decimal('1').toFormat([null, new Decimal(2)]); }, 'toFormat([null, new Decimal(2)])');
+  tx(function () { new Decimal('1').toFormat(2, new Decimal(4)); }, 'toFormat(2, new Decimal(4))');
+  tx(function () { new Decimal('1').toFormat(2, 4, new Decimal(2)); }, 'toFormat(2, 4, new Decimal(2))');
+  tx(function () { new Decimal(NaN).toFormat(new Decimal(2)); }, 'NaN toFormat(new Decimal(2))');
+  tx(function () { Decimal.config({ format: new Decimal(2) }); }, 'config({ format: new Decimal(2) })');
 
   // Every position of options.
 
