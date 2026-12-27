@@ -10,9 +10,10 @@
 * #300 `toExponential`, `toFixed` and `toPrecision` no longer return `'Infinity'` when rounding takes the value beyond `maxE`.
 * #285 Non-decimal string values with a `p` exponent are now correctly rounded to `precision`.
 * The constructor now accepts an object, except an array, whose string value is a valid number, e.g. a *bignumber.js* number or a Decimal from another copy of this library. It no longer accepts any object that has the `toStringTag` of a Decimal.
-* The maximum precision of `cos`, `sin`, `tan` and `pow` is up to 5 digits lower.
+* The maximum precision of `cos`, `sin` and `tan` is up to 5 digits lower.
 
 **Added**
+* `ln`, `log`, `log2`, `log10` and `pow` can now calculate more than about 1000 digits, rather than throwing. The natural logarithm of 10 is no longer a constant, but is calculated when needed.
 * #256 `toBigInt`, #156 `rootn`, and #251 `toFormat`, which was removed in v5.0.0, with a `format` configuration property.
 * `toDecimalPlaces`, `toFixed` and `toFormat` accept a negative number of decimal places.
 * `hypot`, `max`, `min` and `sum` accept an array of values.

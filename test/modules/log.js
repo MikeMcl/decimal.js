@@ -18,26 +18,6 @@ T('log', function () {
     maxE: 9e15
   });
 
-  // The configuration must be unchanged after the precision limit is exceeded, in the first
-  // calculation or when the result is recalculated. x is close to 10^1.5, so log[10](x) and
-  // log[100](x) are close to 1.5 and 0.75 and need recalculating.
-  Decimal.config({ precision: 1045, rounding: 2, minE: -500, maxE: 500 });
-  x = new Decimal(1000).sqrt();
-  Decimal.precision = 1013;
-  T.assertException(function () { x.log(); }, 'log[10](sqrt(1000)) with precision 1013');
-  T.assertEqual('1013, 2, -500, 500',
-    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
-  T.assertException(function () { x.log(100); }, 'log[100](sqrt(1000)) with precision 1013');
-  T.assertEqual('1013, 2, -500, 500',
-    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
-  Decimal.precision = 1014;
-  T.assertException(function () { new Decimal(3).log(7); }, 'log[7](3) with precision 1014');
-  T.assertEqual('1014, 2, -500, 500',
-    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
-  Decimal.precision = 10;
-  T.assertEqual('0.3333333334', new Decimal(1).div(3).valueOf());
-  Decimal.config({ rounding: 4, minE: -9e15, maxE: 9e15 });
-
   // The exact result is 2.60000000000000009610279511444746656225...
   t('4503599627370502', '1048576', '2.7', 2, 2);
   t('4503599627370502', '1048576', '2.6', 2, 1);
@@ -62,8 +42,7 @@ T('log', function () {
   t('1e-1000', '1e-10', '100', 20, 4);
   t('1.000000001', '1.000000002000000001', '0.5', 20, 4);
 
-  // An exact result whose calculation does not need LN10, but whose detection as exact needs the
-  // square root of a 2029-digit integer, which must not depend on LN10 either.
+  // An exact result whose detection as exact needs the square root of a 2029-digit integer.
   Decimal.precision = 2100;
   x = new Decimal('1e1014').plus(1).div('1e1014');
   y = x.pow(2);

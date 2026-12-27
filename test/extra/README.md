@@ -21,8 +21,8 @@ Runs the modules in `slow/`, which hold tests that are not in `test/modules` so 
 quick. As a guide, `npm test` should take less than a second on most machines, and no module in
 `test/modules` much more than 100 ms. The modules in `slow/` are in the same format, and each can also
 be run on its own. They hold most of the `acos`, `asin` and `atan` tests with a precision above 30 or
-with long runs of zeros or nines after the rounding position, and `tan` of arguments near pi/4 with 700
-or more digits. They take about half a second.
+with long runs of zeros or nines after the rounding position, `tan` of arguments near pi/4 with 700 or
+more digits, and results of `ln`, `log` and `pow` with 1000 or more digits. They take less than a second.
 
 From the root directory:
 

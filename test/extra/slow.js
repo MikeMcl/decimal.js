@@ -10,6 +10,7 @@ console.log('\n Testing decimal.js (slow tests)\n');
   'acos',
   'asin',
   'atan',
+  'ln',
   'tan'
 ]
 .forEach(function (module) {

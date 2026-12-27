@@ -2112,11 +2112,8 @@ y.log(2)                                 // '8'</pre>
       to an infinite number of correct digits before rounding.
     </p>
     <p>
-      Like <a href='#ln'><code>naturalLogarithm</code></a>, this method is dependent on the
-      <code>LN10</code> constant, so it can calculate up to just over <code>1000</code> digits. If
-      the precision of <code>LN10</code> is not sufficient for the correct rounding to be
-      determined, an error is thrown. Near that limit, this can happen for a result that is
-      extremely close to a rounding boundary, as more digits are then needed.
+      Like <a href='#ln'><code>naturalLogarithm</code></a>, this method uses the natural logarithm of
+      <code>10</code>, which is calculated when it is first needed.
     </p>
     <p>The performance of this method degrades exponentially with increasing digits.</p>
 
@@ -2212,17 +2209,17 @@ y.ln()                                   // '69.284566959205696648'</pre>
       natural logarithm function is non-terminating, unless its argument is <code>1</code>).
     </p>
     <p>
-      Internally, this method is dependent on a constant whose value is the natural logarithm of
-      <code>10</code>. This <code>LN10</code> variable in the source code currently has a precision
-      of <code>1025</code> digits, meaning that this method can accurately calculate up to
-      <code>1000</code> digits.
+      Internally, this method uses the natural logarithm of <code>10</code>. Its digits are calculated
+      when they are first needed, and then kept for use by all Decimal constructors. They are only
+      calculated again if a higher precision needs more of them.
     </p>
     <p>
-      If more than <code>1000</code> digits is required then the precision of <code>LN10</code>
-      will need to be increased to <code>25</code> digits more than is required - though, as the
-      time-taken by this method increases exponentially with increasing digits, it is unlikely to be
-      viable to calculate over <code>1000</code> digits anyway.
+      This usually takes a small fraction of the time taken by the method itself, but the digits can be
+      calculated in advance if preferred. For example, to have them ready for a
+      <a href='#precision'><code>precision</code></a> of up to <code>5000</code>:
     </p>
+    <pre>Decimal.clone({ precision: 5000 }).ln(10)</pre>
+    <p>The performance of this method degrades exponentially with increasing digits.</p>
 
 
 
@@ -2884,13 +2881,8 @@ new Decimal(1217652.23).pow('98765.489305603941')
     <p>For non-integer and larger exponents this method uses the formula</p>
     <blockquote><code>x<sup>y</sup> = exp(y*ln(x))</code></blockquote>
     <p>
-      so, like <a href='#ln'><code>naturalLogarithm</code></a>, it is dependent on the
-      <code>LN10</code> constant. For these exponents, it can calculate up to just over
-      <code>1000</code> digits, less the number of digits of the integer part of
-      <code>y*ln(x)</code>, which is at most one more than the number of digits of the exponent of
-      the result. If the precision of <code>LN10</code> is not sufficient for the correct rounding to
-      be determined, an error is thrown. Near that limit, this can happen for a result that is
-      extremely close to a rounding boundary, as more digits are then needed.
+      so, like <a href='#ln'><code>naturalLogarithm</code></a>, it uses the natural logarithm of
+      <code>10</code>, which is calculated when it is first needed.
     </p>
 
 

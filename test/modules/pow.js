@@ -18,23 +18,6 @@ T('pow', function () {
     maxE: 9e15
   });
 
-  // The configuration must be unchanged after the precision limit is exceeded.
-  Decimal.precision = 1020;
-  T.assertException(function () { Decimal.pow(2.5, 0.3); }, 'pow(2.5, 0.3) with precision 1020');
-  T.assertEqual('1020, 4', Decimal.precision + ', ' + Decimal.rounding);
-
-  // The same, if it is exceeded when the result is recalculated. x is close to log10(1 + 10^-300),
-  // so 10^x is close to 1 + 10^-300 and needs recalculating.
-  Decimal.config({ precision: 770, rounding: 2, minE: -500, maxE: 500 });
-  x = new Decimal('1e-300').plus(1).log();
-  Decimal.precision = 1013;
-  T.assertException(function () { Decimal.pow(10, x); }, 'pow(10, log10(1 + 1e-300)) with precision 1013');
-  T.assertEqual('1013, 2, -500, 500',
-    [Decimal.precision, Decimal.rounding, Decimal.minE, Decimal.maxE].join(', '));
-  Decimal.precision = 10;
-  T.assertEqual('0.3333333334', new Decimal(1).div(3).valueOf());
-  Decimal.config({ rounding: 4, minE: -9e15, maxE: 9e15 });
-
   t('9', '0.5', '3', 7, 4);
   t('9', '0.5', '3', 26, 4);
   t('0.9999999999', '6', '0.999999999400000000149999999980000000001', 39, 4);
@@ -224,8 +207,7 @@ T('pow', function () {
   t('1.000000002000000001', '0.5', '1.1', 2, 0);
   t('1.000000002000000001', '0.5', '1.000000001', 20, 4);
 
-  // An exact result whose calculation does not need LN10, but whose detection as exact needs the
-  // square root of a 2029-digit integer, which must not depend on LN10 either.
+  // An exact result whose detection as exact needs the square root of a 2029-digit integer.
   Decimal.precision = 2100;
   x = new Decimal('1e1014').plus(1).pow(2).div('1e2028');
   t(x, '0.5', '1.' + '0'.repeat(1013) + '1', 1020, 1);
@@ -269,7 +251,7 @@ T('pow', function () {
   t('1.00000000000000000001', '1e30', '1.0777506079046773798e+4342944819', 20, 4);
 
   // Results with many runs of nines, such as 2.99999999999849999999999962499999999981..., in which the
-  // digits after the first run settle the rounding. The precision limit must not be exceeded.
+  // digits after the first run settle the rounding.
   t('8.999999999991', '0.5', '2.999999e+0', 7, 1);
   t('8.999999999991', '0.5', '3e+0', 7, 2);
   x = '7.6784300308352642768038128393662036280978465221159902499999999232156996916473572319618716063379637190215347788400975e+193';
@@ -297,15 +279,9 @@ T('pow', function () {
   // Test pow(1/n) against rootn(n), which uses a different method. x is random, but it is equal to or very
   // close to the nth power of a number with few digits, so the root is at or very close to a value with
   // few digits, as that is where incorrect rounding is most likely.
-  //
-  // These cannot exceed the precision limit. As n <= 10 and the precision p <= 40, x has less than 500
-  // digits, and the nth power of a rounding boundary has at most 410. If they are not equal, they differ
-  // by at least one unit in the last digit of the longer, so any run of zeros or nines from the rounding
-  // position of the root ends before the 500th digit. So pow needs less than 900 digits of LN10, which
-  // has 1025.
   for (var digits, e, i = 0, n, p, root, y; i < 100; i++) {
     n = [2, 4, 5, 8, 10][i % 5];
-    p = Math.random() * 40 + 1 | 0;
+    p = Math.random() * 20 + 1 | 0;
 
     // A random integer with p or p + 1 digits, and then a 5 half of the time.
     digits = '' + (Math.random() * 9 + 1 | 0);

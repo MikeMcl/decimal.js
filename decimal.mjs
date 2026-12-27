@@ -21,9 +21,6 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
   // Base conversion alphabet.
   NUMERALS = '0123456789abcdef',
 
-  // The natural logarithm of 10 (1025 digits).
-  LN10 = '2.3025850929940456840179914546843642076011014886287729760333279009675726096773524802359972050895982983419677840422862486334095254650828067566662873690987816894829072083255546808437998948262331985283935053089653777326288461633662222876982198867465436674744042432743651550489343149393914796194044002221051017141748003688084012647080685567743216228355220114804663715659121373450747856947683463616792101806445070648000277502684916746550586856935673420670581136429224554405758925724208241314695689016758940256776311356919292033376587141660230105703089634572075440370847469940168269282808481184289314848524948644871927809676271275775397027668605952496716674183485704422507197965004714951050492214776567636938662976979522110718264549734772662425709429322582798502585509785265383207606726317164309505995087807523710333101197857547331541421808427543863591778117054309827482385045648019095610299291824318237525357709750539565187697510374970888692180205189339507238539205144634197265287286965110862571492198849978748873771345686209167058',
-
   // Pi (1025 digits).
   PI = '3.1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679821480865132823066470938446095505822317253594081284811174502841027019385211055596446229489549303819644288109756659334461284756482337867831652712019091456485669234603486104543266482133936072602491412737245870066063155881748815209209628292540917153643678925903600113305305488204665213841469519415116094330572703657595919530921861173819326117931051185480744623799627495673518857527248912279381830119491298336733624406566430860213949463952247371907021798609437027705392171762931767523846748184676694051320005681271452635608277857713427577896091736371787214684409012249534301465495853710507922796892589235420199561121290219608640344181598136297747713099605187072113499999983729780499510597317328160963185950244594553469083026425223082533446850352619311881710100031378387528865875332083814206171776691473035982534904287554687311595628638823537875937519577818577805321712268066130019278766111959092164201989380952572010654858632789',
 
@@ -142,7 +139,9 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
   LOG10_5 = 0.6989700043360189,  // log[10](5)
   LOG10_E = 0.4342944819032518,  // log[10](e) = 1/ln(10)
 
-  LN10_PRECISION = LN10.length - 1,
+  // The digits of ln(10), as an array of base 1e7 words. See `getLn10`.
+  LN10 = [],
+
   PI_PRECISION = PI.length - 1,
 
   // Decimal.prototype object
@@ -2118,6 +2117,7 @@ P.valueOf = P.toJSON = function () {
  *  argumentList             maxOrMin, hypot, sum
  *  arsinh                   P.inverseHyperbolicSine, arcosh
  *  artanh                   P.inverseHyperbolicTangent
+ *  calculateLn10            getLn10
  *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
@@ -2201,8 +2201,8 @@ P.valueOf = P.toJSON = function () {
  *  truncate                 intPow
  *
  *  Throws:                  P.clampedTo, P.precision, P.toFormat, P.toFraction, checkInt32,
- *                           compareWithin, getAngle, getFormat, getLn10, getPi, toLessThanHalfPi,
- *                           trig, config, Decimal, random
+ *                           compareWithin, getAngle, getFormat, getPi, toLessThanHalfPi, trig,
+ *                           config, Decimal, random
  */
 
 
@@ -2592,6 +2592,76 @@ function digitsToString(d) {
 }
 
 
+/*
+ * Return the digits of ln(10), as an array of base 1e7 words, the first of which is its integer part.
+ * They are accurate to at least `sd` significant digits. For use by `getLn10`.
+ *
+ * ln(10) = 46 * atanh(1/31) + 34 * atanh(1/49) + 20 * atanh(1/161)
+ * atanh(1/n) = 1/n + 1/(3n^3) + 1/(5n^5) + ...
+ *
+ * Each term needs only two divisions of an array by a small integer, both done in one pass, and as
+ * the terms get smaller there are fewer words to divide.
+ *
+ * Error bound:
+ * All the divisions are truncated, so each term is too small by less than 2 units of the last word.
+ * There are fewer terms than digits, and at least 14 more digits than `sd`, so for any `sd` up to 1.5e9
+ * the result is too small by less than 10^-(sd + 4).
+ */
+function calculateLn10(sd) {
+  var carry, i,
+    digits = [],
+    len = Math.ceil(sd / LOG_BASE) + 3;
+
+  // Add c * atanh(1/n) to digits.
+  function addArtanh(c, n) {
+    var q, s,
+      k = 1,
+      n2 = n * n,
+      r = c,
+      start = 0,
+      t = [];
+
+    // The first term, t = c/n.
+    for (i = 0; i < len; i++) {
+      t[i] = r / n | 0;
+      r = r % n * BASE;
+      digits[i] = (digits[i] || 0) + t[i];
+    }
+
+    // t = t/n^2, digits = digits + t/k, where r and s are the remainders of the two divisions.
+    while (start < len) {
+      k += 2;
+
+      for (i = start, r = s = 0; i < len; i++) {
+        r = r * BASE + t[i];
+        t[i] = q = r / n2 | 0;
+        r -= q * n2;
+        s = s * BASE + q;
+        q = s / k | 0;
+        s -= q * k;
+        digits[i] += q;
+      }
+
+      // Skip the leading zero words of t. This ends the loop when they are all zero.
+      while (t[start] === 0) start++;
+    }
+  }
+
+  addArtanh(46, 31);
+  addArtanh(34, 49);
+  addArtanh(20, 161);
+
+  // The words of digits may now be more than 1e7, so carry.
+  for (i = len; --i;) {
+    carry = digits[i] / BASE | 0;
+    digits[i] -= carry * BASE;
+    digits[i - 1] += carry;
+  }
+
+  return digits;
+}
+
+
 function checkInt32(i, min, max) {
   if (i !== ~~i || i < min || i > max) {
     throw Error(invalidArgument + i);
@@ -2795,7 +2865,7 @@ function convertBase(str, baseIn, baseOut) {
  * `hyperbolicCosine`, `hyperbolicSine` or `hyperbolicTangent`, and returns the absolute value of
  * acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x), atanh(x), cosh(x), sinh(x) or tanh(x),
  * calculated using a working precision of wp significant digits, or `fn` is the kernel of `P.pow` or
- * `P.log`, which uses `sd` instead of `wp`, and throws if the precision of `LN10` is insufficient.
+ * `P.log`, which uses `sd` instead of `wp`.
  * `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
  *
  * `isExact`, if given, is called when the result may be at or near a rounding boundary, with the
@@ -3318,12 +3388,15 @@ function getBase10Exponent(digits, e) {
 }
 
 
-// Return ln(10) truncated to `sd` significant digits, or throw if `sd` exceeds its precision.
+// Return ln(10) truncated to `sd` significant digits.
+// `LN10` is empty until it is first needed. If it has too few digits, replace it with one that has half
+// as many again as are needed, so that it is not often recalculated if the precision keeps increasing.
+// Its last two words are not used, as they may be inaccurate (see `calculateLn10`).
 // Copy only the words of `LN10` needed for the sd digits and the rounding digit (its first word,
 // the units, is one digit).
 function getLn10(sd) {
-  if (sd > LN10_PRECISION) throw Error(precisionLimitExceeded);
-  return roundTo(new F(1, 0, LN10.d.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
+  if (sd > (LN10.length - 3) * LOG_BASE) LN10 = calculateLn10(sd * 1.5);
+  return roundTo(new F(1, 0, LN10.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
 }
 
 
@@ -3547,8 +3620,6 @@ function isExactPower(a, y, t) {
 
           // s is c_a^(1/q) rounded to an integer, which has at most la/q + 1 digits, so 3 more
           // digits are ample. It is only a candidate, so how it is rounded does not matter.
-          // `root` does not depend on the precision of `LN10`, unlike `naturalLogarithm`, so an
-          // exact result is found at any precision, even if the result itself does not need `LN10`.
           s = root(toF(a[0]), q, Math.ceil(la / q) + 3, 4);
           roundTo(s, s.e + 1, 4);
           if (!isIntPow(s, q, a[0])) return false;
@@ -3722,7 +3793,6 @@ function naturalExponential(x, p, rm) {
  * Return a new F whose value is the natural logarithm of `x`, correctly rounded to `p` significant
  * digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p` significant
  * digits plus guard digits. `x` is finite, positive and not 1.
- * Throw if the precision of `LN10` is insufficient.
  *
  *  ln(n) (n != 1) is non-terminating.
  *
@@ -3796,10 +3866,6 @@ function naturalLogarithm(y, p, rm) {
       if (!checkRoundingDigits(t.d, wp - guard, rm, rep)) return roundTo(t, p, rm, true);
     }
   }
-
-  // If ln(10) is needed below to more digits than are available, throw now rather than after
-  // summing the series.
-  if (e !== 0) getLn10(wp + 2);
 
   // x1 is x reduced to a value near 1.
   x1 = x;
@@ -6209,8 +6275,7 @@ P[Symbol.toStringTag] = 'Decimal';
 // Create and configure initial Decimal constructor.
 export var Decimal = P.constructor.prototype.constructor = clone(DEFAULTS);
 
-// Create the internal constants from their string values.
-LN10 = toF(LN10);
+// Create the internal constants.
 PI = toF(PI);
 ONE = toF(1);
 
