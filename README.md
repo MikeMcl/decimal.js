@@ -203,10 +203,10 @@ configuration which applies to all Decimal numbers created from it.
 Decimal.set({ precision: 5, rounding: 4 })
 
 // Create another Decimal constructor, optionally passing in a configuration object
-Dec = Decimal.clone({ precision: 9, rounding: 1 })
+Decimal9 = Decimal.clone({ precision: 9, rounding: 1 })
 
 x = new Decimal(5)
-y = new Dec(5)
+y = new Decimal9(5)
 
 x.div(3)                           // '1.6667'
 y.div(3)                           // '1.66666666'

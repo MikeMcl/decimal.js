@@ -547,7 +547,7 @@ P.hyperbolicTangent = P.tanh = function () {
   // 1 - abs(tanh(x)) < 2e^(-2abs(x)), which if abs(x) > (p + 2) * ln(10) / 2 + 0.35 is less than
   // 10^-(p+2), so abs(tanh(x)) and 1 nudged down are both between 1 - 5 * 10^-(p+1), the highest
   // rounding boundary below 1, and 1. So use 1 nudged down, with the sign of x. It is exact.
-  if (compareTo(toPositive(x), toF((p + 2) / LOG10_E / 2 + 0.35)) > 0) {
+  if (compareTo(toPositive(x), toDec((p + 2) / LOG10_E / 2 + 0.35)) > 0) {
     r = minus(ONE, '1e-' + (p + 2), p);
     r.s = x.s;
     return new Ctor(roundTo(r, p, Ctor.rounding, true));
@@ -873,9 +873,9 @@ P.logarithm = P.log = function (base) {
     arg = this,
     Ctor = arg.constructor;
 
-  // Default base is 10. An F, as 10 is Infinity as a Decimal if `Ctor.maxE` is 0.
+  // Default base is 10. A Dec, as 10 is Infinity as a Decimal if `Ctor.maxE` is 0.
   if (base == null) {
-    base = toF(10);
+    base = toDec(10);
     isBase10 = true;
   } else {
     base = new Ctor(base);
@@ -1036,11 +1036,11 @@ P.modulo = P.mod = function (y) {
 
     // Reduce the dividend modulo 2|y| by repeated squaring, preserving the parity
     // of the quotient for ROUND_HALF_EVEN.
-    x = toF(x);
+    x = toDec(x);
     x.e -= xe * LOG_BASE;
     d = times(y, 2);
     d.e -= ye * LOG_BASE;
-    k = toF(BASE);
+    k = toDec(BASE);
 
     for (; shift; shift = mathfloor(shift / 2)) {
       if (shift % 2) {
@@ -1410,7 +1410,7 @@ if (typeof BigInt == 'function') {
     if (!x.d) return null;
 
     // The rounded value can exceed the exponent limits.
-    x = roundTo(toF(x), x.e + 1, Ctor.rounding);
+    x = roundTo(toDec(x), x.e + 1, Ctor.rounding);
     str = digitsToString(x.d);
 
     return BigInt((x.s < 0 ? '-' + str : str) + getZeroString(x.e + 1 - str.length));
@@ -1483,7 +1483,7 @@ P.toExponential = function (dp, rm) {
     else checkInt32(rm, 0, 8);
 
     // The rounded string can exceed the exponent limits.
-    str = toStringExponential(roundTo(toF(x), dp + 1, rm), dp + 1);
+    str = toStringExponential(roundTo(toDec(x), dp + 1, rm), dp + 1);
   }
 
   return x.isNeg() && !x.isZero() ? '-' + str : str;
@@ -1662,13 +1662,13 @@ P.toFraction = function (maxD) {
   if (!xd) return new Ctor(x);
 
   n1 = d0 = ONE;
-  d1 = n0 = toF(0);
+  d1 = n0 = toDec(0);
 
   // If |x| * maxD < 0.1 the nearest fraction is zero. This also means that the precision required
   // below is limited by the number of digits of x and maxD, however small x is.
   if (maxD != null && x.e + maxD.e < -2) return [new Ctor(x.s * 0), new Ctor(1)];
 
-  d = toF(0);
+  d = toDec(0);
   e = d.e = getPrecision(xd) - x.e - 1;
   k = e % LOG_BASE;
   d.d[0] = mathpow(10, k < 0 ? LOG_BASE + k : k);
@@ -1680,7 +1680,7 @@ P.toFraction = function (maxD) {
   e = Math.max(xd.length * LOG_BASE * 2, e + 1);
   if (e > MAX_DIGITS) throw Error(precisionLimitExceeded);
 
-  n = toF(digitsToString(xd));
+  n = toDec(digitsToString(xd));
   xn = n;
   xden = d;
 
@@ -2022,7 +2022,7 @@ P.toPrecision = function (sd, rm) {
     else checkInt32(rm, 0, 8);
 
     // The rounded string can exceed the exponent limits.
-    y = roundTo(toF(x), sd, rm);
+    y = roundTo(toDec(x), sd, rm);
 
     str = sd <= y.e || y.e <= Ctor.toExpNeg ? toStringExponential(y, sd) : toStringFixed(y, sd);
   }
@@ -2132,6 +2132,7 @@ P.valueOf = P.toJSON = function () {
  *                           P.inverseHyperbolicTangent, P.inverseSine, P.inverseTangent,
  *                           P.logarithm, P.toPower, atan2
  *  cosine                   P.cosine, trig
+ *  Dec                      most of those that calculate a value
  *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
  *                           naturalExponential, naturalLogarithm, parseNonDecimal, root,
  *                           toStringExponential, toStringFixed
@@ -2140,7 +2141,6 @@ P.valueOf = P.toJSON = function () {
  *                           arcosh, arcoth, arcsine, arctangent, arctangent2, arsinh, artanh,
  *                           hyperbolicTangent, naturalExponential, naturalLogarithm, root,
  *                           tangent, taylorSeries, toLessThanHalfPi, toStringBinary, atan2
- *  F                        most of those that calculate a value
  *  factorTwosAndFives       isExactPower
  *  finalise                 P.absoluteValue, P.ceil, P.floor, P.minus, P.modulo, P.negated,
  *                           P.plus, P.rootn, P.round, P.times, P.toDecimalPlaces, P.toPower,
@@ -2168,7 +2168,7 @@ P.valueOf = P.toJSON = function () {
  *  naturalExponential       P.naturalExponential, P.toPower
  *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower
  *  nonFiniteToString        toStringBinary, toStringExponential, toStringFixed
- *  parseDecimal             toF, Decimal
+ *  parseDecimal             toDec, Decimal
  *  parseDigits              parseDecimal, Decimal
  *  parseNonDecimal          Decimal
  *  plus                     most of those that calculate a value
@@ -2186,7 +2186,7 @@ P.valueOf = P.toJSON = function () {
  *  taylorSeries             cosine, hyperbolicSine, sine
  *  times                    most of those that calculate a value
  *  tinyPow                  cosine, sine
- *  toF                      most of those that calculate a value
+ *  toDec                    most of those that calculate a value
  *  toLessThanHalfPi         trig
  *  toNumber                 P.toPower, hyperbolicSine
  *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arcsine, arctangent,
@@ -2207,8 +2207,8 @@ P.valueOf = P.toJSON = function () {
 
 
 /*
- * F, for float: an internal number, whose properties are as those of a Decimal. It is never returned
- * to the user.
+ * Dec, a contracted Decimal: an internal number with only the essential properties of a Decimal. It is
+ * never returned to the user.
  *
  * It has no methods, settings or exponent range: internal functions are passed the precision and
  * rounding mode, so that a calculation never changes a constructor, and `minE` and `maxE` are applied
@@ -2218,7 +2218,7 @@ P.valueOf = P.toJSON = function () {
  * e {number} Exponent: integer, or NaN if `d` is null.
  * d {number[]} Digits, or null for ±Infinity and NaN.
  */
-function F(s, e, d) {
+function Dec(s, e, d) {
   this.s = s;
   this.e = e;
   this.d = d;
@@ -2227,16 +2227,16 @@ function F(s, e, d) {
 
 // Return x + y, rounded to `p` significant digits using rounding mode `rm`. If `rm` is omitted it is
 // exact, unless the exponents of `x` and `y` are too far apart for that to matter. See `subtractFrom`.
-// `x` is a finite Decimal or F. So is `y`, or it is any value accepted by `toF`.
+// `x` is a finite Decimal or Dec. So is `y`, or it is any value accepted by `toDec`.
 function plus(x, y, p, rm) {
-  y = addTo(x, toF(y), p);
+  y = addTo(x, toDec(y), p);
   return rm === void 0 ? y : roundTo(y, p, rm);
 }
 
 
 // Return x - y. As `plus`.
 function minus(x, y, p, rm) {
-  y = subtractFrom(x, toF(y), p);
+  y = subtractFrom(x, toDec(y), p);
   return rm === void 0 ? y : roundTo(y, p, rm);
 }
 
@@ -2244,7 +2244,7 @@ function minus(x, y, p, rm) {
 // Return x * y. As `plus`, but always exact if `rm` is omitted.
 // The digits of `y` do not need to be copied, as `multiplyBy` does not change them.
 function times(x, y, p, rm) {
-  y = multiplyBy(x, typeof y == 'object' ? new F(y.s, y.e, y.d) : toF(y));
+  y = multiplyBy(x, typeof y == 'object' ? new Dec(y.s, y.e, y.d) : toDec(y));
   return rm === void 0 ? y : roundTo(y, p, rm);
 }
 
@@ -2346,7 +2346,7 @@ function addTo(x, y, p, rm) {
 
 
 // Return acos(x), where -1 < x < 1. For use by `correctlyRound`. This and the functions like it below
-// return an F calculated using `p` significant digits, with each value truncated to that length.
+// return a Dec calculated using `p` significant digits, with each value truncated to that length.
 // cot(acos(x) / 2) = sqrt((1 + x) / (1 - x))
 function arccosine(x, p) {
   x = divide(plus(x, 1, p, 1), minus(ONE, x, p, 1), p, 1);
@@ -2386,9 +2386,9 @@ function arccotangent(c, p) {
 
   // sd is the number of digits of the next power of t that can affect r.
   while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
-    t = times(t, roundTo(toF(t2), sd, 1), sd, 1);
+    t = times(t, roundTo(toDec(t2), sd, 1), sd, 1);
     n += 2;
-    c = divide(t, toF(n), sd, 1);
+    c = divide(t, toDec(n), sd, 1);
     r = n & 2 ? minus(r, c, p, 1) : plus(r, c, p, 1);
   }
 
@@ -2415,7 +2415,7 @@ function arcosh(x, p) {
   d = minus(x, 1, p, 1);
   d = plus(d, root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1), p, 1);
 
-  return times(arcoth(divide(toF(2), d, p, 1), p), 2, p, 1);
+  return times(arcoth(divide(toDec(2), d, p, 1), p), 2, p, 1);
 }
 
 
@@ -2461,9 +2461,9 @@ function arcoth(d, p) {
 
   // sd is the number of digits of the next power of t that can affect r.
   while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
-    t = times(t, roundTo(toF(t2), sd, 1), sd, 1);
+    t = times(t, roundTo(toDec(t2), sd, 1), sd, 1);
     n += 2;
-    c = divide(t, toF(n), sd, 1);
+    c = divide(t, toDec(n), sd, 1);
     r = plus(r, c, p, 1);
   }
 
@@ -2609,7 +2609,7 @@ function compareWithin(x, y, tolerance) {
 
   // Calculate the difference minus the tolerance. The sign of the result of `addAll` is always
   // exact, and here it must not be affected by the exponent limits.
-  excess = toF(k > 0 ? y : x);
+  excess = toDec(k > 0 ? y : x);
   excess.s = -excess.s;
   tolerance.s = -tolerance.s;
   excess = addAll([k > 0 ? x : y, excess, tolerance], Ctor.precision, 1);
@@ -2719,7 +2719,7 @@ function checkRoundingDigits(d, i, rm, repeating) {
 }
 
 
-// Return the same as `x.cmp(y)`, where `y` is a Decimal or an F.
+// Return the same as `x.cmp(y)`, where `y` is a Decimal or a Dec.
 function compareTo(x, y) {
   var i, j, xdL, ydL,
     xd = x.d,
@@ -2839,7 +2839,7 @@ function correctlyRound(Ctor, x, fn, s, y, isExact) {
     if (i <= sd) break;
 
     if (isExact) {
-      t = roundTo(toF(r), sd + 1, 4);
+      t = roundTo(toDec(r), sd + 1, 4);
 
       if (isExact(t)) {
         r = t;
@@ -2908,8 +2908,8 @@ function cosine(x, p) {
 
 
 /*
- * Return an F whose value is x / y rounded to `p` significant digits, or if `dp` is truthy to `p`
- * decimal places, using rounding mode `rm`. `x` and `y` are Decimals or Fs, and are not changed.
+ * Return a Dec whose value is x / y rounded to `p` significant digits, or if `dp` is truthy to `p`
+ * decimal places, using rounding mode `rm`. `x` and `y` are Decimals or Decs, and are not changed.
  * If `base` is given, perform the division in that base, without rounding, and set `inexact`.
  */
 var divide = (function () {
@@ -2973,10 +2973,10 @@ var divide = (function () {
     if (!xd || !xd[0] || !yd || !yd[0]) {
 
       // Return NaN if either NaN, or both Infinity or 0.
-      return !x.s || !y.s || (xd ? yd && xd[0] == yd[0] : !yd) ? new F(NaN, NaN, null)
+      return !x.s || !y.s || (xd ? yd && xd[0] == yd[0] : !yd) ? new Dec(NaN, NaN, null)
 
         // Return ±0 if x is 0 or y is ±Infinity, or return ±Infinity as y is 0.
-        : xd && xd[0] == 0 || !yd ? new F(sign, 0, [0]) : new F(sign, NaN, null);
+        : xd && xd[0] == 0 || !yd ? new Dec(sign, 0, [0]) : new Dec(sign, NaN, null);
     }
 
     if (base) {
@@ -2990,7 +2990,7 @@ var divide = (function () {
 
     yL = yd.length;
     xL = xd.length;
-    q = new F(sign, 0, qd = []);
+    q = new Dec(sign, 0, qd = []);
 
     // Result exponent may be one less than e.
     // The digit array of a Decimal from toStringBinary may have trailing zeros.
@@ -3188,7 +3188,7 @@ function factorTwosAndFives(x) {
   n = str.charAt(str.length - 1);
   if (n == 5 || n % 2 == 0) {
     f = n == 5 ? 5 : 2;
-    x = toF(str);
+    x = toDec(str);
 
     do {
       d = x.d;
@@ -3440,7 +3440,7 @@ function hyperbolicTangent(x, p) {
 
 
 /*
- * Return a new F whose value is the value of `x` to the power `n`, where `n` is a
+ * Return a new Dec whose value is the value of `x` to the power `n`, where `n` is a
  * non-negative integer of type number, calculated to at least `p` significant digits plus 21
  * guard digits. Set `intPowTruncated` to true if any value was truncated, otherwise to false,
  * in which case the result is exact.
@@ -3531,12 +3531,12 @@ function isExactPower(a, y, t) {
       // n*log10(c_a) requires these. If la is 1, c_a is at least 3. They also bound n.
       } else if (q * (lt - 1) < n * la && n * Math.max(la - 1, 0.477) < q * lt) {
         if (q == 1) {
-          s = toF(a[0]);
+          s = toDec(a[0]);
         } else {
 
           // s is c_a^(1/q) rounded to an integer, which has at most la/q + 1 digits, so 3 more
           // digits are ample. It is only a candidate, so how it is rounded does not matter.
-          s = root(toF(a[0]), q, Math.ceil(la / q) + 3, 4);
+          s = root(toDec(a[0]), q, Math.ceil(la / q) + 3, 4);
           roundTo(s, s.e + 1, 4);
           if (!isIntPow(s, q, a[0])) return false;
         }
@@ -3613,7 +3613,7 @@ function maxOrMin(Ctor, args, n) {
 
 
 /*
- * Return a new F whose value is the natural exponential of `x`, correctly rounded to `p`
+ * Return a new Dec whose value is the natural exponential of `x`, correctly rounded to `p`
  * significant digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p`
  * significant digits plus guard digits. `x` is finite and non-zero, and its exponent is at most 17.
  *
@@ -3658,7 +3658,7 @@ function naturalExponential(x, p, rm) {
     i = 0,
     k = 0;
 
-  t = toF(0.03125);
+  t = toDec(0.03125);
 
   // while abs(x) >= 0.1
   while (x.e > -2) {
@@ -3706,7 +3706,7 @@ function naturalExponential(x, p, rm) {
 
 
 /*
- * Return a new F whose value is the natural logarithm of `x`, correctly rounded to `p` significant
+ * Return a new Dec whose value is the natural logarithm of `x`, correctly rounded to `p` significant
  * digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p` significant
  * digits plus guard digits. `x` is finite, positive and not 1.
  *
@@ -3764,10 +3764,10 @@ function naturalLogarithm(y, p, rm) {
     e = x.e;
 
     if (c0 > 1) {
-      x = toF('0.' + c);
+      x = toDec('0.' + c);
       e++;
     } else {
-      x = toF(c0 + '.' + c.slice(1));
+      x = toDec(c0 + '.' + c.slice(1));
     }
   } else {
 
@@ -3777,7 +3777,7 @@ function naturalLogarithm(y, p, rm) {
     // Repeat with a higher precision if the rounding digits are a run of nines or zeros, etc., as below.
     for (;; wp += guard, rep = 1) {
       t = times(getLn10(wp + 2), e);
-      if (c != 1) t = plus(naturalLogarithm(toF(c0 + '.' + c.slice(1)), wp - guard), t, wp);
+      if (c != 1) t = plus(naturalLogarithm(toDec(c0 + '.' + c.slice(1)), wp - guard), t, wp);
       if (rm === void 0) return t;
       if (!checkRoundingDigits(t.d, wp - guard, rm, rep)) return roundTo(t, p, rm, true);
     }
@@ -3795,7 +3795,7 @@ function naturalLogarithm(y, p, rm) {
 
   for (;;) {
     numerator = times(numerator, x2, wp, 1);
-    t = plus(sum, divide(numerator, toF(denominator), wp, 1), wp);
+    t = plus(sum, divide(numerator, toDec(denominator), wp, 1), wp);
 
     if (digitsToString(t.d).slice(0, wp) === digitsToString(sum.d).slice(0, wp)) {
       sum = times(sum, 2);
@@ -3803,7 +3803,7 @@ function naturalLogarithm(y, p, rm) {
       // Reverse the argument reduction. Check that e is not 0 because, besides preventing an
       // unnecessary calculation, -0 + 0 = +0 and to ensure correct rounding -0 needs to stay -0.
       if (e !== 0) sum = plus(sum, times(getLn10(wp + 2), e), wp);
-      sum = divide(sum, toF(n), wp, 1);
+      sum = divide(sum, toDec(n), wp, 1);
 
       if (rm === void 0) return sum;
 
@@ -3828,7 +3828,7 @@ function naturalLogarithm(y, p, rm) {
 
 
 // Return `y` set to the exact value of `x` times `y`, which are finite.
-// `y`, a new Decimal or F, is overwritten, but the digits array it had is not, nor is `x`.
+// `y`, a new Decimal or Dec, is overwritten, but the digits array it had is not, nor is `x`.
 function multiplyBy(x, y) {
   var carry, e, q, r, ri, rL, t, xdL, xi, ydL, yi,
     xd = x.d,
@@ -3907,7 +3907,7 @@ function nonFiniteToString(x) {
 
 
 /*
- * Parse the value of `x`, a new Decimal or F, from string `str`, without applying the exponent range.
+ * Parse the value of `x`, a new Decimal or Dec, from string `str`, without applying the exponent range.
  */
 function parseDecimal(x, str) {
   var e, i;
@@ -3936,7 +3936,7 @@ function parseDecimal(x, str) {
 
 
 /*
- * Set the digits and exponent of `x`, a new Decimal or F, from `str`, a string of decimal digits
+ * Set the digits and exponent of `x`, a new Decimal or Dec, from `str`, a string of decimal digits
  * with no sign, decimal point or exponent, whose value is 0.`str` * 10^`e`. `i` is the number of
  * leading zeros of `str`.
  */
@@ -4057,7 +4057,7 @@ function parseNonDecimal(x, v) {
   // Remove trailing zero words.
   for (; xd[xe] === 0; --xe) xd.pop();
 
-  n = new F(1, getBase10Exponent(xd, xe), xd);
+  n = new Dec(1, getBase10Exponent(xd, xe), xd);
   truncated = false;
 
   // The value is now `n` multiplied by a power of two. If the exact result would have no more
@@ -4080,7 +4080,7 @@ function parseNonDecimal(x, v) {
         wp = mathfloor(d * LOG10_2) + 3;
       }
 
-      n = times(n, intPow(toF(2), d, wp));
+      n = times(n, intPow(toDec(2), d, wp));
     } else {
 
       // n * 2^-k = n * 5^k * 10^-k, which is exact when computed with enough digits.
@@ -4095,8 +4095,8 @@ function parseNonDecimal(x, v) {
         wp = mathfloor(k * LOG10_5) + 3;
       }
 
-      n = times(n, intPow(toF(5), k, wp));
-      n = toF(digitsToString(n.d) + 'e' + (n.e + 1 - digitsToString(n.d).length - k));
+      n = times(n, intPow(toDec(5), k, wp));
+      n = toDec(digitsToString(n.d) + 'e' + (n.e + 1 - digitsToString(n.d).length - k));
     }
   }
 
@@ -4108,7 +4108,7 @@ function parseNonDecimal(x, v) {
 
 
 /*
- * Return an F whose value is the nth root of `x`, rounded to `p` significant digits using rounding
+ * Return a Dec whose value is the nth root of `x`, rounded to `p` significant digits using rounding
  * mode `rm`.
  *
  * `x` must be finite and non-zero, and must be positive if `n` is even.
@@ -4135,7 +4135,7 @@ function root(x, n, p, rm) {
   k = Math.log(d[0] + (d[1] || 0) / BASE + (d[2] || 0) / BASE / BASE) * LOG10_E -
     (d[0] + '').length + 1;
   e = mathfloor(x.e / n);
-  r = toF(mathpow(10, (x.e - e * n + k) / n) + 'e' + e);
+  r = toDec(mathpow(10, (x.e - e * n + k) / n) + 'e' + e);
 
   // Work back from the number of digits required to the number of digits of the estimate.
   for (k = p + 5; k > 14; k = Math.ceil((k + guard) / 2)) sds.push(k);
@@ -4149,7 +4149,7 @@ function root(x, n, p, rm) {
     r = divide(x, r, k + guard + 2, 1);
     r = n == 2
       ? times(plus(t, r, p), 0.5)
-      : divide(plus(times(t, n - 1), r, p), toF(n), k + 3, 1);
+      : divide(plus(times(t, n - 1), r, p), toDec(n), k + 3, 1);
   }
 
   // Get the first four rounding digits. The fourth may be in error by 1.
@@ -4185,7 +4185,7 @@ function root(x, n, p, rm) {
 
 
 /*
- * Round `x`, a new Decimal or an F, to `sd` significant digits using rounding mode `rm`, and return it.
+ * Round `x`, a new Decimal or Dec, to `sd` significant digits using rounding mode `rm`, and return it.
  * `isTruncated` is truthy if the value is known to have further non-zero digits.
  */
 function roundTo(x, sd, rm, isTruncated) {
@@ -4332,7 +4332,7 @@ function roundTo(x, sd, rm, isTruncated) {
 }
 
 
-// Set `x`, a new Decimal or F, to the result of an exact subtraction whose operands are equal.
+// Set `x`, a new Decimal or Dec, to the result of an exact subtraction whose operands are equal.
 // From IEEE 754 (2008) 6.3: 0 - 0 = -0 - -0 = -0 when rounding to -Infinity.
 function setToZero(x, rm) {
   x.s = rm === 3 ? -1 : 1;
@@ -4388,7 +4388,7 @@ function sine(x, p) {
  * Return `y` set to `x` minus `y`, exactly unless their exponents are so far apart that this could
  * not affect the result when it is rounded to `p` significant digits.
  * `x` and `y` are finite. `rm` is the rounding mode, which determines the sign of an exact zero.
- * `y`, a new Decimal or F, is overwritten. `x` is not changed.
+ * `y`, a new Decimal or Dec, is overwritten. `x` is not changed.
  */
 function subtractFrom(x, y, p, rm) {
   var d, e, i, j, k, len, xd, xe, xLTy, yd;
@@ -4624,9 +4624,9 @@ function taylorSeries(n, x, y, p, isHyperbolic) {
     x2 = times(x, x);
 
   for (;;) {
-    t = divide(times(u, x2), toF(n++ * n++), p, 1);
+    t = divide(times(u, x2), toDec(n++ * n++), p, 1);
     u = isHyperbolic ? plus(y, t, p) : minus(y, t, p);
-    y = divide(times(t, x2), toF(n++ * n++), p, 1);
+    y = divide(times(t, x2), toDec(n++ * n++), p, 1);
     t = plus(u, y, p);
 
     if (t.d[k] !== void 0) {
@@ -4655,15 +4655,15 @@ function tinyPow(b, e) {
 
 
 /*
- * Return a new F with the value of `v`, which is a Decimal, an F, a finite number, or a string in
+ * Return a new Dec with the value of `v`, which is a Decimal, a Dec, a finite number, or a string in
  * decimal notation, optionally with a minus sign. It is not validated, so must not be user input.
  */
-function toF(v) {
+function toDec(v) {
   var i, x;
 
-  if (typeof v == 'object') return new F(v.s, v.e, v.d && v.d.slice());
+  if (typeof v == 'object') return new Dec(v.s, v.e, v.d && v.d.slice());
 
-  x = new F(1, 0, [v]);
+  x = new Dec(1, 0, [v]);
 
   // Fast path for small non-negative integers.
   if (v === ~~v && v >= 0 && v < BASE) {
@@ -4748,15 +4748,15 @@ function toLessThanHalfPi(x, p) {
 }
 
 
-// Return the value of the finite, non-zero F `x` as a number.
+// Return the value of the finite, non-zero Dec `x` as a number.
 function toNumber(x) {
   return x.s * toStringExponential(x);
 }
 
 
-// Return a new F with the absolute value of `x`.
+// Return a new Dec with the absolute value of `x`.
 function toPositive(x) {
-  x = toF(x);
+  x = toDec(x);
   x.s = 1;
   return x;
 }
@@ -4809,7 +4809,7 @@ function toStringBinary(x, baseOut, sd, rm) {
     // Non-integer.
     if (i >= 0) {
       str = str.replace('.', '');
-      y = new F(1, str.length - i, [1]);
+      y = new Dec(1, str.length - i, [1]);
       y.d = convertBase(toStringFixed(y), 10, base);
       y.e = y.d.length;
     }
@@ -4826,7 +4826,7 @@ function toStringBinary(x, baseOut, sd, rm) {
       if (i < 0) {
         e--;
       } else {
-        x = divide(new F(x.s, e, xd), y, sd, rm, 0, base);
+        x = divide(new Dec(x.s, e, xd), y, sd, rm, 0, base);
         xd = x.d;
         e = x.e;
         roundUp = inexact;
@@ -4992,7 +4992,7 @@ function truncate(arr, len) {
 // Copy only the words needed for the sd digits and the rounding digit (the first word, the units, is
 // one digit).
 function truncateConstant(digits, sd) {
-  return roundTo(new F(1, 0, digits.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
+  return roundTo(new Dec(1, 0, digits.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
 }
 
 
@@ -5376,7 +5376,7 @@ function clone(obj) {
     // which points to the initial Decimal constructor.
     x.constructor = Decimal;
 
-    if (n instanceof Decimal || n instanceof F) {
+    if (n instanceof Decimal || n instanceof Dec) {
       x.s = n.s;
 
       if (!n.d || n.e > Decimal.maxE) {
@@ -5637,7 +5637,7 @@ function hypot() {
     args = argumentList(arguments),
     Ctor = this,
     p = Ctor.precision,
-    t = toF(0),
+    t = toDec(0),
     i = 0,
     inf = 0,
     len = args.length,
@@ -6065,7 +6065,7 @@ function normaliseSparseSum(entries) {
 }
 
 
-// Return an F whose value is the sum of the Decimals or Fs in the array `args`, rounded to `p`
+// Return a Dec whose value is the sum of the Decimals or Decs in the array `args`, rounded to `p`
 // significant digits using rounding mode `rm`. The intermediate calculations are exact.
 function addAll(args, p, rm) {
   var baseExp, borrow, d, hasNegZero, hasPosZero, hasY, i, isTruncated, j, k, len,
@@ -6099,10 +6099,10 @@ function addAll(args, p, rm) {
     }
   }
 
-  if (nonFinSign != 0) return new F(nonFinSign, NaN, null);
+  if (nonFinSign != 0) return new Dec(nonFinSign, NaN, null);
 
   if (!posEntries.length && !negEntries.length) {
-    return new F(hasNegZero && (!hasPosZero || rm === 3) ? -1 : 1, 0, [0]);
+    return new Dec(hasNegZero && (!hasPosZero || rm === 3) ? -1 : 1, 0, [0]);
   }
 
   pos = normaliseSparseSum(posEntries);
@@ -6124,7 +6124,7 @@ function addAll(args, p, rm) {
     }
   }
 
-  if (!sign) return new F(rm === 3 ? -1 : 1, 0, [0]);
+  if (!sign) return new Dec(rm === 3 ? -1 : 1, 0, [0]);
 
   if (sign < 0) {
     x = neg;
@@ -6195,7 +6195,7 @@ function addAll(args, p, rm) {
 
   while (d.length > 1 && d[d.length - 1] === 0) d.pop();
 
-  return roundTo(new F(sign, getBase10Exponent(d, topPos), d), p, rm, isTruncated);
+  return roundTo(new Dec(sign, getBase10Exponent(d, topPos), d), p, rm, isTruncated);
 }
 
 
@@ -6265,6 +6265,6 @@ P[Symbol.toStringTag] = 'Decimal';
 export var Decimal = P.constructor.prototype.constructor = clone(DEFAULTS);
 
 // Create the internal constant.
-ONE = toF(1);
+ONE = toDec(1);
 
 export default Decimal;
