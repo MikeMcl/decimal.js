@@ -13,6 +13,7 @@ An arbitrary-precision Decimal type for JavaScript.
 
   - Integers and floats
   - Simple but full-featured API
+  - Correctly rounded results, including those of the trigonometric, exponential and logarithmic functions
   - Replicates many of the methods of JavaScript's `Number.prototype` and `Math` objects
   - Also handles hexadecimal, binary and octal values
   - Faster, smaller, and perhaps easier to use than JavaScript versions of Java's BigDecimal
@@ -193,10 +194,12 @@ pi.toFraction(500)           // [ '355', '113' ]
 ```
 
 All calculations are rounded according to the number of significant digits and rounding mode specified
-by the `precision` and `rounding` properties of the Decimal constructor.
+by the `precision` and `rounding` properties of the Decimal constructor. Set `precision` once, to more
+digits than you need: see [Choosing the precision](#choosing-the-precision).
 
-For advanced usage, multiple Decimal constructors can be created, each with their own independent
-configuration which applies to all Decimal numbers created from it.
+Most applications only need one Decimal constructor. For advanced usage, multiple Decimal constructors can
+be created, each with their own independent configuration which applies to all Decimal numbers created from
+it. This is useful when, for example, a library needs its own settings without affecting other code.
 
 ```js
 // Set the precision and rounding of the default Decimal constructor
@@ -222,6 +225,45 @@ x.s                            // -1                    sign
 ```
 
 For further information see the [API reference](https://mikemcl.github.io/decimal.js/), which is also in the *doc* directory.
+
+## Accuracy
+
+From v11.0.0, every result that is rounded to `precision` is correctly rounded: it is the same as if the
+exact result, however many digits it has, had been rounded once. This applies to the trigonometric,
+hyperbolic, exponential and logarithmic functions as well as to arithmetic, at any precision and in all
+nine rounding modes.
+
+The results have been compared with those of [MPFR](https://www.mpfr.org) and [mpmath](https://mpmath.org),
+and with exact results calculated using BigInt, for tens of millions of random values, and none was wrong.
+Many of the values were chosen so that the result is extremely close to a point where the rounding changes,
+as that is where mistakes are most likely. See [Test](#test) for how to run these comparisons.
+
+### Choosing the precision
+
+The `precision` setting is not the number of digits wanted in the final result. It is the number used for
+each step of a calculation, and it should be higher. As each step is rounded, small errors can build up, and
+the extra digits keep them well away from the digits that matter.
+
+The best way is to set `precision` once, at the start, with plenty of digits to spare, and to round only the
+final result. There is no need to keep changing it, or to use `clone` just to get a different number of
+digits. Extra digits cost very little: for the vast majority of applications, the difference in speed between
+a `precision` of 20 and of 40 will not be noticeable.
+
+```js
+// Once, at the start
+Decimal.set({ precision: 40 })
+
+x = new Decimal(1).div(3).times(3)    // '0.9999999999999999999999999999999999999999'
+
+// Round the final result, if a Decimal is wanted
+x.toDecimalPlaces(2)                  // '1'
+x.toSignificantDigits(20)             // '1'
+
+// Or if a string is wanted
+x.toFixed(2)                          // '1.00'
+x.toPrecision(5)                      // '1.0000'
+x.toExponential(3)                    // '1.000e+0'
+```
 
 ## Test
 
