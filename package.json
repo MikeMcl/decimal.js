@@ -59,7 +59,11 @@
   },
   "license": "MIT",
   "scripts": {
-    "test": "node ./test/test.js"
+    "test": "node ./test/test.js",
+    "test:slow": "node ./test/extra/slow.js",
+    "test:exact": "node ./test/extra/exactTest.js",
+    "test:mpmath": "python3 ./test/extra/mpmathTest.py",
+    "test:mpfr": "node ./test/extra/mpfr/mpfrTest.js"
   },
   "types": "decimal.d.ts",
   "files": [

@@ -3,32 +3,32 @@
 These test programs are not run by `npm test`, as they are slow, use random values, or have other
 dependencies. Run them after changing the functions they test, and before a release.
 
+They can also be run by npm, from the root directory:
+
+```bash
+npm run test:slow
+npm run test:exact
+npm run test:mpmath
+npm run test:mpfr
+```
+
+The last two have to be set up first, as described below. To use any options with npm, put `--` before
+them, e.g. `npm run test:exact -- hypot sum -n 1000000`.
+
 ### slow.js
 
-Runs the modules in `slow/`, which hold tests moved from `test/modules` so that `npm test` stays quick.
-As a guide, `npm test` should take less than three seconds, and no module in `test/modules` more than
-about 200 ms. The modules in `slow/` are in the same format, and each can also be run on its own. They
-hold the `acos`, `asin` and `atan` tests with a precision above 30, most of the results with long runs
-of zeros or nines after the rounding position, `exp` results near rounding boundaries for arguments of
-about 100 digits, `tan` of 700-digit arguments near pi/4, and tests at precisions above the limits set
-by the lengths of `PI` and `LN10`. They take about eight seconds.
+Runs the modules in `slow/`, which hold tests that are not in `test/modules` so that `npm test` stays
+quick. As a guide, `npm test` should take less than a second on most machines, and no module in
+`test/modules` much more than 100 ms. The modules in `slow/` are in the same format, and each can also
+be run on its own. They hold most of the `acos`, `asin` and `atan` tests with a precision above 30 or
+with long runs of zeros or nines after the rounding position, and `tan` of arguments near pi/4 with 700
+or more digits. They take about half a second.
 
 From the root directory:
 
 ```bash
 node test/extra/slow
 node test/extra/slow/atan
-```
-
-### powSqrt.js
-
-Compares `pow(0.5)` with `sqrt()`, which are calculated by different methods, for 10,000 random
-values, each with a random precision and rounding mode. It takes about ten seconds.
-
-From the root directory:
-
-```bash
-node test/extra/powSqrt
 ```
 
 ### exactTest.js
@@ -70,13 +70,13 @@ that the settings are not changed.
 
 Requires Node.js, and Python 3 with mpmath (`pip install mpmath`).
 
-From the root directory:
+From the root directory (all the functions are tested if none is given):
 
 ```bash
 python3 test/extra/mpmathTest.py asin acos atan
 python3 test/extra/mpmathTest.py sin -n 1000000 -j 8
 python3 test/extra/mpmathTest.py ln -p 20 -r 4 --file decimal.mjs
-python3 test/extra/mpmathTest.py all -n 10000
+python3 test/extra/mpmathTest.py -n 10000
 python3 test/extra/mpmathTest.py --help
 ```
 

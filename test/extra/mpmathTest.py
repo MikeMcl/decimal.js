@@ -4,6 +4,7 @@ Compare the results of decimal.js with those of the Python library mpmath, for r
 This script starts Node.js to run decimal.js, and several processes to make use of the processor's cores.
 See README.md in this directory for what is required.
 
+    python3 mpmathTest.py
     python3 mpmathTest.py asin acos atan
     python3 mpmathTest.py sin -n 1000000 -j 6
     python3 mpmathTest.py ln -p 20 -r 4 --file ../../decimal.mjs
@@ -334,8 +335,8 @@ def main():
     parser = argparse.ArgumentParser(
         description='Compare decimal.js with mpmath. The functions are: ' + ' '.join(FUNCTIONS))
     add = parser.add_argument
-    add('functions', nargs='+', choices=list(FUNCTIONS) + ['all'], metavar='function',
-        help='the functions to test, or all')
+    add('functions', nargs='*', choices=list(FUNCTIONS) + ['all'], default='all', metavar='function',
+        help='the functions to test (all)')
     add('-n', '--number', type=int, default=100000, help='number of tests of each function (100000)')
     add('-j', '--jobs', type=int, default=4, help='number of processes (4)')
     add('-p', '--precision', type=int, help='use only this precision')

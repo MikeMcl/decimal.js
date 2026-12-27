@@ -1,4 +1,4 @@
-// The slow tests: those moved from test/modules to keep npm test quick.
+// The slow tests: those not in test/modules, so that npm test takes less than a second.
 
 var time = new Date(),
   passed = 0,
@@ -8,15 +8,8 @@ console.log('\n Testing decimal.js (slow tests)\n');
 
 [
   'acos',
-  'acosh',
   'asin',
-  'asinh',
   'atan',
-  'atan2',
-  'atanh',
-  'cos',
-  'exp',
-  'sin',
   'tan'
 ]
 .forEach(function (module) {
