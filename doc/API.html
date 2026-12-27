@@ -1628,7 +1628,7 @@ y.dp()                         // '6'</pre>
     <pre>
 x = new Decimal(355)
 y = new Decimal(113)
-x.dividedBy(y)             // '3.14159292035398230088'
+x.dividedBy(y)             // '3.1415929203539823009'
 x.div(5)                   // '71'</pre>
 
 
@@ -2005,7 +2005,7 @@ y.isNaN()                                // false</pre>
 x = new Decimal(-0)
 x.isNegative()                           // true
 y = new Decimal(2)
-y.isNeg                                  // false</pre>
+y.isNeg()                                // false</pre>
     <p>Note that zero is signed.</p>
     <pre>
 new Decimal(0).valueOf()                 // '0'
@@ -2026,7 +2026,7 @@ new Decimal(-0).isNegative()             // true
 x = new Decimal(0)
 x.isPositive()                           // true
 y = new Decimal(-2)
-y.isPos                                  // false</pre>
+y.isPos()                                // false</pre>
 
 
 
@@ -2203,9 +2203,9 @@ y.exp()                                  // '7.3890560989306502272'</pre>
     </p>
     <pre>
 x = new Decimal(10)
-x.naturalLogarithm()                     // '2.3026'
+x.naturalLogarithm()                     // '2.302585092994045684'
 y = new Decimal('1.23e+30')
-y.ln()                                   // '69.28'</pre>
+y.ln()                                   // '69.284566959205696648'</pre>
     <p>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding. (The mathematical result of the
@@ -2314,7 +2314,7 @@ y.rootn(4)                               // 'NaN'</pre>
     </p>
     <pre>
 Decimal.set({ rounding: 4 })
-x = 1234.5
+x = new Decimal(1234.5)
 x.round()                                // '1235'
 
 Decimal.rounding = Decimal.ROUND_DOWN
@@ -2367,7 +2367,7 @@ y.sin()                                  // '0.68163876002333416673'</pre>
 x = new Decimal(16)
 x.squareRoot()                           // '4'
 y = new Decimal(3)
-y.sqrt()                                 // '1.73205080756887729353'
+y.sqrt()                                 // '1.7320508075688772935'
 y.sqrt().eq(y.pow(0.5))                  // true</pre>
 
 
@@ -2812,8 +2812,7 @@ y.toNearest(0.5, Decimal.ROUND_DOWN)     // '9'</pre>
     <h5 id="toNumber">toNumber<code class='inset'>.toNumber() <i>&rArr; number</i></code></h5>
     <p>Returns the value of this Decimal converted to a primitive number.</p>
     <p>
-      Type coercion with, for example, JavaScript's unary plus operator will also work, except that
-      a Decimal with the value minus zero will convert to positive zero.
+      Type coercion with, for example, JavaScript's unary plus operator will also work.
     </p>
     <pre>
 x = new Decimal(456.789)
@@ -2824,7 +2823,7 @@ y = new Decimal('45987349857634085409857349856430985')
 y.toNumber()                   // 4.598734985763409e+34
 
 z = new Decimal(-0)
-1 / +z                         // Infinity
+1 / +z                         // -Infinity
 1 / z.toNumber()               // -Infinity</pre>
 
 

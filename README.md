@@ -20,7 +20,7 @@ An arbitrary-precision Decimal type for JavaScript.
   - Wide platform support: compatible with JavaScript 1.5 (ECMAScript 3)
   - Comprehensive [documentation](https://mikemcl.github.io/decimal.js/) and test set
   - Used under the hood by [math.js](https://github.com/josdejong/mathjs)
-  - Includes a TypeScript declaration file: *decimal.d.ts*
+  - Includes TypeScript declaration files: *decimal.d.ts* and *decimal.d.mts*
 
 ![API](https://raw.githubusercontent.com/MikeMcl/decimal.js/gh-pages/API.png)
 
@@ -69,7 +69,7 @@ import { Decimal } from 'decimal.js';
 *In all examples below, semicolons and `toString` calls are not shown.
 If a commented-out value is in quotes it means `toString` has been called on the preceding expression.*
 
-The library exports a single constructor function, `Decimal`, which expects a single argument that is a number, string or Decimal instance.
+The library exports a single constructor function, `Decimal`, which expects a single argument that is a number, string, BigInt or Decimal instance.
 
 ```js
 x = new Decimal(123.4567)
@@ -181,13 +181,15 @@ x.toFormat(2, { prefix: '$' })                        // '$1,234,567.89'
 x.toFormat({ groupSeparator: ' ' })                   // '1 234 567.891'
 ```
 
-There is also a `toFraction` method with an optional *maximum denominator* argument.
+There is also a `toFraction` method, which returns a fraction in its lowest terms and has an optional *maximum denominator* argument.
 
 ```js
-z = new Decimal(355)
-pi = z.dividedBy(113)        // '3.1415929204'
-pi.toFraction()              // [ '7853982301', '2500000000' ]
-pi.toFraction(1000)          // [ '355', '113' ]
+x = new Decimal('0.375')
+x.toFraction()               // [ '3', '8' ]
+
+pi = new Decimal('3.1416')
+pi.toFraction()              // [ '3927', '1250' ]
+pi.toFraction(500)           // [ '355', '113' ]
 ```
 
 All calculations are rounded according to the number of significant digits and rounding mode specified
@@ -213,13 +215,13 @@ y.div(3)                           // '1.66666666'
 The value of a Decimal is stored in a floating point format in terms of its digits, exponent and sign, but these properties should be considered read-only.
 
 ```js
-x = new Decimal(-12345.67);
+x = new Decimal(-12345.67)
 x.d                            // [ 12345, 6700000 ]    digits (base 10000000)
 x.e                            // 4                     exponent (base 10)
 x.s                            // -1                    sign
 ```
 
-For further information see the [API](http://mikemcl.github.io/decimal.js/) reference in the *doc* directory.
+For further information see the [API reference](https://mikemcl.github.io/decimal.js/), which is also in the *doc* directory.
 
 ## Test
 
