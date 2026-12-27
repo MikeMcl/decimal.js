@@ -144,7 +144,7 @@ const Decimal = struct {
     fn set(self: *Decimal, m: c_ulong, e: i64) void {
         c.mpz_set_ui(&self.m, m);
         self.e = e;
-        self.normalize();
+        self.normalise();
     }
 
     fn parse(self: *Decimal, text: []const u8) Error!void {
@@ -168,10 +168,10 @@ const Decimal = struct {
         }
         buffer[len] = 0;
         if (c.mpz_set_str(&self.m, buffer.ptr, 10) != 0) return error.InvalidNumber;
-        self.normalize();
+        self.normalise();
     }
 
-    fn normalize(self: *Decimal) void {
+    fn normalise(self: *Decimal) void {
         if (self.isMagnitude(0)) return;
         while (c.mpz_divisible_ui_p(&self.m, 10) != 0) {
             c.mpz_divexact_ui(&self.m, &self.m, 10);
@@ -261,7 +261,7 @@ const Checker = struct {
                 const product = &self.temp;
                 c.mpz_mul(&product.m, &r.m, &y.m);
                 product.e = r.e + y.e;
-                product.normalize();
+                product.normalise();
                 return product.e == x.e and c.mpz_cmpabs(&product.m, &x.m) == 0;
             },
             .hypot => return self.isHypotenuse(x, y, r),

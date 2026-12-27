@@ -244,6 +244,101 @@ T('robustness', function () {
   one.push(one);
   testError('[object Array]', one);
 
+  // An array, or any other object that holds a list of values or bytes, is not a valid value, even if
+  // its string value is a number. Each of these holds just 7, if anything.
+  function testList(name, value) {
+    var x = new Decimal(5);
+
+    testError('[object ' + name + ']', value);
+
+    // As an argument of a method, or as an element of an array.
+    [
+      function () { Decimal(value); },
+      function () { x.plus(value); },
+      function () { x.times(value); },
+      function () { x.pow(value); },
+      function () { x.cmp(value); },
+      function () { x.eq(5, value); },
+      function () { x.clamp(1, value); },
+      function () { x.toNearest(value); },
+      function () { x.toFraction(value); },
+      function () { x.toFixed(value); },
+      function () { new Decimal(NaN).plus(value); },
+      function () { new Decimal(0).times(value); },
+      function () { Decimal.sqrt(value); },
+      function () { Decimal.div(value, 2); },
+      function () { Decimal.atan2(1, value); },
+      function () { Decimal.sum(1, value); },
+      function () { Decimal.max(1, value); },
+      function () { Decimal.min(NaN, value); },
+      function () { Decimal.hypot(value, 1); },
+      function () { Decimal.sum([value]); },
+      function () { Decimal.max([1, value]); },
+      function () { Decimal.hypot([value]); }
+    ].forEach(function (f) {
+      T.assertException(f, f + ', where value is ' + Object.prototype.toString.call(value));
+    });
+
+    // Only an array can hold the values to use.
+    ['hypot', 'max', 'min', 'sum'].forEach(function (method) {
+      if (name == 'Array') T.assertEqual('7', Decimal[method](value).valueOf());
+      else T.assertException(function () { Decimal[method](value); }, method + '(' + name + ')');
+    });
+  }
+
+  testList('Array', [7]);
+  testList('Array', ['7']);
+  testList('Arguments', (function () { return arguments; })(7));
+
+  // An object that inherits from an array, but is not one.
+  one = Object.create([]);
+  one.push(7);
+  T.assertEqual('7', String(one));
+  testList('Object', one);
+  testList('Object', { length: 1, 0: 7 });
+
+  if (typeof ArrayBuffer == 'function' && typeof DataView == 'function') {
+    testList('ArrayBuffer', new ArrayBuffer(1));
+    testList('DataView', new DataView(new ArrayBuffer(1)));
+  }
+
+  [
+    typeof Int8Array == 'function' && Int8Array,
+    typeof Uint8Array == 'function' && Uint8Array,
+    typeof Uint8ClampedArray == 'function' && Uint8ClampedArray,
+    typeof Int16Array == 'function' && Int16Array,
+    typeof Uint16Array == 'function' && Uint16Array,
+    typeof Int32Array == 'function' && Int32Array,
+    typeof Uint32Array == 'function' && Uint32Array,
+    typeof Float32Array == 'function' && Float32Array,
+    typeof Float64Array == 'function' && Float64Array
+  ].forEach(function (TypedArray) {
+    if (TypedArray) testList(TypedArray.name, new TypedArray([7]));
+  });
+
+  if (typeof BigInt64Array == 'function') testList('BigInt64Array', new BigInt64Array([BigInt(7)]));
+  if (typeof BigUint64Array == 'function') testList('BigUint64Array', new BigUint64Array([BigInt(7)]));
+
+  // The string value of a Buffer is the text it holds.
+  if (typeof Buffer == 'function') {
+    one = Buffer.from('7');
+    T.assertEqual('7', String(one));
+    testList('Uint8Array', one);
+  }
+
+  if (typeof Set == 'function') testList('Set', new Set([7]));
+  if (typeof Map == 'function') testList('Map', new Map([[7, 7]]));
+
+  // The class of an array or a typed array can be anything.
+  if (typeof Symbol == 'function' && Symbol.toStringTag) {
+    one = new Float64Array([7]);
+    Object.defineProperty(one, Symbol.toStringTag, { value: 'Vector' });
+    testList('Vector', one);
+    one = [7];
+    one[Symbol.toStringTag] = 'Vector';
+    testList('Vector', one);
+  }
+
   // An error thrown by an object's own method is not replaced.
   one = new TypeError('x');
   try {

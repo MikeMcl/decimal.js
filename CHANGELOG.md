@@ -61,7 +61,7 @@
 #### 10.4.0
 * 14/08/2022
 * #201 Add `exports` field to *package.json*.
-* #203 Preserve license comment after bundling.
+* #203 Preserve licence comment after bundling.
 * #198 Use type predicate on `isDecimal`.
 
 #### 10.3.1
@@ -194,7 +194,7 @@
 
 #### 6.0.0
 * 30/06/2016
-* Removed base-88 serialization format
+* Removed base-88 serialisation format
 * Amended `toJSON` and removed `Decimal.fromJSON` accordingly
 
 #### 5.0.8

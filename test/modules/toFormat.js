@@ -491,6 +491,22 @@ T('toFormat', function () {
   tx(function () { new Decimal(NaN).toFormat(new Decimal(2)); }, 'NaN toFormat(new Decimal(2))');
   tx(function () { Decimal.config({ format: new Decimal(2) }); }, 'config({ format: new Decimal(2) })');
 
+  // Nor is an array valid as options, or a typed array as any argument.
+
+  tx(function () { new Decimal('1').toFormat(2, [1]); }, 'toFormat(2, [1])');
+  tx(function () { new Decimal('1').toFormat(2, 4, [1]); }, 'toFormat(2, 4, [1])');
+  tx(function () { Decimal.config({ format: [1] }); }, 'config({ format: [1] })');
+
+  if (typeof Int8Array == 'function') {
+    tx(function () { new Decimal('1').toFormat(new Int8Array([2, 5])); }, 'toFormat(Int8Array)');
+    tx(function () { new Decimal('1').toFormat(new Int8Array([2])); }, 'toFormat(Int8Array)');
+    tx(function () { new Decimal('1').toFormat([new Int8Array([2])]); }, 'toFormat([Int8Array])');
+    tx(function () { new Decimal('1').toFormat(new Int8Array([2]), 4); }, 'toFormat(Int8Array, 4)');
+    tx(function () { new Decimal('1').toFormat(2, new Int8Array([4])); }, 'toFormat(2, Int8Array)');
+    tx(function () { new Decimal('1').toFormat(2, 4, new Int8Array(1)); }, 'toFormat(2, 4, Int8Array)');
+    tx(function () { Decimal.config({ format: new Int8Array(1) }); }, 'config({ format: Int8Array })');
+  }
+
   // Every position of options.
 
   t('1_234.5', '1234.5', { groupSeparator: '_' });

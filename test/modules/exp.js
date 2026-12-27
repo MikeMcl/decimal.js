@@ -48,7 +48,7 @@ T('exp', function () {
   T.assertEqual(4, Decimal.precision);
   T.assertEqual(8, Decimal.rounding);
 
-  // Directed rounding and the exact zero argument must retain their existing behavior.
+  // Directed rounding and the exact zero argument must retain their existing behaviour.
   for (rm = 0; rm < 4; rm++) {
     t(boundaries[0][0], rm === 0 || rm === 2 ? '2' : '1', 1, rm);
     t(boundaries[1][0], rm === 0 || rm === 2 ? '2' : '1', 1, rm);

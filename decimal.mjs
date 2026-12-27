@@ -2159,7 +2159,7 @@ P.valueOf = P.toJSON = function () {
  *  hyperbolicSine           P.hyperbolicSine, hyperbolicCosine, hyperbolicTangent
  *  hyperbolicTangent        P.hyperbolicTangent
  *  intPow                   P.toPower, isIntPow, parseNonDecimal, root
- *  isArray                  P.toFormat, argumentList, getFormat, Decimal
+ *  isArray                  P.toFormat, argumentList
  *  isExactPower             P.logarithm, P.toPower
  *  isIntPow                 isExactPower
  *  isOdd                    P.toPower, toLessThanHalfPi
@@ -2641,7 +2641,7 @@ function getFormat(base, obj) {
     defaults = DEFAULTS.format,
     fmt = {};
 
-  if (!obj || typeof obj != 'object' || isArray(obj) || obj.toStringTag === tag) {
+  if (!obj || typeof obj != 'object' || typeof obj.join == 'function' || obj.toStringTag === tag) {
     throw Error(invalidArgument + 'format: ' + obj);
   }
 
@@ -3569,9 +3569,6 @@ function isOdd(n) {
 
 
 /*
- * Handle `max` (`n` is -1) and `min` (`n` is 1).
- */
-/*
  * Return the values to iterate: the sole argument if it is an array, otherwise the arguments
  * themselves.
  *
@@ -3584,6 +3581,9 @@ function argumentList(args) {
 }
 
 
+/*
+ * Handle `max` (`n` is -1) and `min` (`n` is 1).
+ */
 function maxOrMin(Ctor, args, n) {
   var i, k, len, x, y;
 
@@ -5208,7 +5208,7 @@ function clamp(x, min, max) {
  *
  */
 function config(obj) {
-  if (!obj || typeof obj !== 'object') throw Error(decimalError + 'Object expected');
+  if (!obj || typeof obj != 'object') throw Error(decimalError + 'Object expected');
   var i, k, v,
     cfg = {},
     useDefaults = obj.defaults === true,
@@ -5334,7 +5334,7 @@ function clone(obj) {
 
     t = typeof n;
 
-    if (t === 'number') {
+    if (t == 'number') {
       if (n === 0) {
         x.s = 1 / n < 0 ? -1 : 1;
         x.e = 0;
@@ -5378,9 +5378,12 @@ function clone(obj) {
 
     // An object may be a number of another type, or a Decimal from another copy of this library, so
     // use its string value. Unlike `toString`, the `valueOf` of a Decimal includes the sign of -0.
-    if (t === 'string' || t === 'object' && n && !isArray(n) && typeof (n = n.toStringTag === tag
-      ? typeof n.valueOf === 'function' && n.valueOf()
-      : typeof n.toString === 'function' && n.toString()) === 'string') {
+    // An array or typed array is invalid, though its string value may be a number, e.g. '7' for [7].
+    // Either has a `join` method, whatever its class or realm, but a String object does not.
+    if (t == 'string' || t == 'object' && n && typeof n.join != 'function' &&
+      typeof (n = n.toStringTag === tag
+        ? typeof n.valueOf == 'function' && n.valueOf()
+        : typeof n.toString == 'function' && n.toString()) == 'string') {
 
       if ((c = n.charCodeAt(0)) === 45) {  // -
         n = n.slice(1);
@@ -5411,7 +5414,7 @@ function clone(obj) {
       } else if (isDecimal.test(n)) {
         return finalise(parseDecimal(x, n));
       }
-    } else if (t === 'bigint') {
+    } else if (t == 'bigint') {
       if (n < 0) {
         n = -n;
         x.s = -1;
@@ -5425,11 +5428,12 @@ function clone(obj) {
       return finalise(parseDigits(x, n, n.length, 0));
     }
 
-    // Use v for the error message, as it is unchanged, or its class if it has no string value.
+    // Use v for the error message, as it is unchanged, or its class if it is an array or has no
+    // string value.
     n = new Error(invalidArgument + (
-      t === 'string' || v == null ? v
-        : isArray(v) || typeof v.toString !== 'function' || typeof (n = v.toString()) !== 'string' || !n
-          ? Object.prototype.toString.call(v) : n
+      t == 'string' || v == null ? v
+        : typeof v.join == 'function' || typeof v.toString != 'function' ||
+          typeof (n = v.toString()) != 'string' || !n ? Object.prototype.toString.call(v) : n
     ));
     n.value = v;
     throw n;
@@ -5494,7 +5498,7 @@ function clone(obj) {
 
   if (obj === void 0) obj = {};
 
-  if (obj && typeof obj === 'object' && obj.defaults !== true) {
+  if (obj && typeof obj == 'object' && obj.defaults !== true) {
     cfg = {};
 
     // Any properties omitted from `obj.format` are taken from the `format` of this constructor.
@@ -5954,7 +5958,7 @@ function compareSparseSum(a, ai, b, bi) {
 }
 
 
-function normalizeSparseSum(entries) {
+function normaliseSparseSum(entries) {
   var carry = 0,
     carryPos = 0,
     i = 0,
@@ -6036,8 +6040,8 @@ function addAll(args, p, rm) {
     return new F(hasNegZero && (!hasPosZero || rm === 3) ? -1 : 1, 0, [0]);
   }
 
-  pos = normalizeSparseSum(posEntries);
-  neg = normalizeSparseSum(negEntries);
+  pos = normaliseSparseSum(posEntries);
+  neg = normaliseSparseSum(negEntries);
   sign = 0;
   xi = pos.length - 1;
   yi = neg.length - 1;
