@@ -45,12 +45,12 @@ var fs = require('fs'),
   //   degree   the degree of a root, for which x is exact if it has this many times as many digits as y
   //   limit    the greatest exponent that the -e option can use, if that isn't the greatest in `extreme`
   //
-  // decimal.js can't calculate sin, cos or tan of larger values, as that needs more digits of pi than it has. With a
-  // larger argument, the result of sinh, cosh or exp is always zero or Infinity, and MPFR would be very slow for tanh.
+  // decimal.js throws for sin, cos and tan of larger values, see MAX_ANGLE_EXPONENT there. With a larger argument, the
+  // result of sinh, cosh or exp is always zero or Infinity, and MPFR would be very slow for tanh.
   FUNCTIONS = {
-    sin:   { args: [-99, 99], extreme: [-9e15, 99], limit: 900, signed: 1, results: [-1, 1], inverse: inverse('asin') },
-    cos:   { args: [-99, 99], extreme: [-9e15, 99], limit: 900, signed: 1, results: [-1, 1], inverse: inverse('acos') },
-    tan:   { args: [-99, 99], extreme: [-9e15, 99], limit: 900, signed: 1, results: [-10, 10], inverse: inverse('atan') },
+    sin:   { args: [-99, 99], extreme: [-9e15, 99], limit: 10000, signed: 1, results: [-1, 1], inverse: inverse('asin') },
+    cos:   { args: [-99, 99], extreme: [-9e15, 99], limit: 10000, signed: 1, results: [-1, 1], inverse: inverse('acos') },
+    tan:   { args: [-99, 99], extreme: [-9e15, 99], limit: 10000, signed: 1, results: [-10, 10], inverse: inverse('atan') },
     asin:  { args: [-99, -1], extreme: [-9e15, -1], signed: 1, results: [-1.57, 1.57], inverse: inverse('sin') },
     acos:  { args: [-99, -1], extreme: [-9e15, -1], signed: 1, results: [0, 3.14], inverse: inverse('cos') },
     atan:  { args: [-99, 99], extreme: [-9e15, 9e15], signed: 1, results: [-1.57, 1.57], inverse: inverse('tan') },

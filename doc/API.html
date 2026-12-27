@@ -441,7 +441,7 @@ a.equals(b)                    // true</pre>
       Range: [<code>-pi, pi</code>]
     </p>
     <p>
-      See <a href='#Pi'><code>Pi</code></a> and
+      See
       <a href='https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/atan2'><code>Math.atan2()</code>.</a>
     </p>
     <pre>r = Decimal.atan2(y, x)</pre>
@@ -1073,9 +1073,6 @@ Decimal.precision = 0
       number, BigInt or Decimal values, but non-decimal string values (binary, hexadecimal or
       octal) are rounded to <code>precision</code> significant digits using <code>rounding</code>.
     </p>
-    <p>
-      See <code><a href='#Pi'>Pi</a></code> for the precision limit of the trigonometric methods.
-    </p>
     <pre>Decimal.set({ precision: 5 })
 Decimal.precision                  // 5</pre>
 
@@ -1578,7 +1575,10 @@ a.map((n) =&gt; x.eq(n, 0.01))    // [ true, true, false ]</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      An error is thrown if the exponent of this Decimal is more than <code>10000</code>. See
+      <a href='#Pi'><code>Pi</code></a>.
+    </p>
     <pre>
 x = new Decimal(0.25)
 x.cosine()                      // '0.96891242171064478414'
@@ -1828,7 +1828,6 @@ y.tanh()                                 // '0.4621171572600097585'</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
 x = new Decimal(0)
 x.inverseCosine()                        // '1.5707963267948966192'
@@ -1923,7 +1922,6 @@ y.atanh()                                // '0.97295507452765665255'</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
 x = new Decimal(0.5)
 x.inverseSine()                          // '0.52359877559829887308'
@@ -1946,7 +1944,6 @@ y.asin()                                 // '0.84806207898148100805'</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
     <pre>
 x = new Decimal(0.5)
 x.inverseTangent()                       // '0.46364760900080611621'
@@ -2334,7 +2331,10 @@ x                                        // '1234.5'</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      An error is thrown if the exponent of this Decimal is more than <code>10000</code>. See
+      <a href='#Pi'><code>Pi</code></a>.
+    </p>
     <pre>
 x = new Decimal(0.5)
 x.sine()                                 // '0.47942553860420300027'
@@ -2383,7 +2383,10 @@ y.sqrt().eq(y.pow(0.5))                  // true</pre>
       The return value will be correctly rounded, i.e. rounded as if the result was first calculated
       to an infinite number of correct digits before rounding.
     </p>
-    <p>See <a href='#Pi'><code>Pi</code></a> for the precision limit of this method.</p>
+    <p>
+      An error is thrown if the exponent of this Decimal is more than <code>10000</code>. See
+      <a href='#Pi'><code>Pi</code></a>.
+    </p>
     <pre>
 x = new Decimal(0.5)
 x.tangent()                              // '0.54630248984379051326'
@@ -3143,75 +3146,41 @@ try {
 
 
     <h4 id='Pi'>Pi</h4>
-    <p>
-      The maximum precision of the trigonometric methods is dependent on the internal value of the
-      constant pi, which is defined as the string <code>PI</code> near the top of the source file.
-    </p>
-    <p>
-      It has a precision of <code>1025</code> digits, meaning that the <code>cosine</code>,
-      <code>sine</code> and <code>tangent</code> methods can calculate up to just over
-      <code>1000</code> digits, but the actual figure depends on the
-      number of digits that the argument passed to them has before the decimal point when it is
-      written without an exponent, which is zero if the argument is less than one. To calculate the
-      actual figure use:
-    </p>
-    <p><b>maximum_result_precision = 1000 - argument_integer_digits</b></p>
-    <p>For example, the following both work fine:</p>
-    <pre>
-Decimal.set({ precision: 991 }).tan(123456789)
-Decimal.set({ precision: 9 }).tan(991_digit_integer)</pre>
-    <p>
-      as, for each, the result precision plus the number of integer digits of the argument, i.e.
-      <code>991 + 9</code> and <code>9 + 991</code>, is less than or equal to <code>1000</code>.
-      The precision of the argument does not matter, so <code>1e500</code>, which has only one
-      significant digit but <code>501</code> integer digits, has a maximum result precision of
-      <code>499</code>.
-    </p>
-    <p>
-      The exception is an argument that is extremely close to a multiple of pi/2, as more digits of
-      pi are then needed to calculate its distance from that multiple. For example,
-      <code>122925461</code> differs from <code>78256779 * pi/2</code> by only about
-      <code>3e-9</code>, so, unlike <code>tan(123456789)</code> above,
-      <code>Decimal.set({ precision: 991 }).tan(122925461)</code> throws an error. For such an
-      argument, also subtract up to its precision, i.e. its number of significant digits, so up to
-      twice its number of digits for an integer.
-    </p>
-    <p>
-      The results of the <code>cosine</code>, <code>sine</code> and <code>tangent</code> methods are
-      always correctly rounded. If the precision of <code>PI</code> is not sufficient for the correct
-      rounding to be determined, an error is thrown.
-    </p>
-    <p>
-      The results of the <code>inverseCosine</code>, <code>inverseSine</code> and
-      <code>inverseTangent</code> methods, and of <code>atan2</code>, are also always correctly
-      rounded. The formula above does not apply to them, as they only need <code>PI</code> when the
-      result is an exact multiple of pi/4, e.g. <code>asin(1)</code>, <code>acos(0)</code>,
-      <code>atan(Infinity)</code> or <code>atan2(0, -1)</code>. An error is then thrown if the
-      precision of <code>PI</code> is not sufficient, except for <code>atan(1)</code> and
-      <code>atan(-1)</code>, which are then calculated without it.
-    </p>
-    <p>
-      If greater precision is required then the value of <code>PI</code> will need to be extended to
-      about <code>25</code> digits more than the precision required. The time taken by the methods
-      will then be the limiting factor.
-    </p>
-    <p>
-      The value can also be shortened to reduce the size of the source file if such high precision
-      is not required.
-    </p>
     <p>To get the value of pi:</p>
     <pre>
-pi = Decimal.acos(-1)</pre>
+Decimal.set({ precision: 50 })
+pi = Decimal.acos(-1)
+pi.toString()                  // '3.1415926535897932384626433832795028841971693993751'</pre>
     <p>
-      As <code>atan(1)</code> is calculated without <code>PI</code> when the precision of
-      <code>PI</code> is not sufficient, pi can also be calculated to a greater precision, although
-      much more slowly. The result of <code>atan(1)</code> is rounded, and multiplying it by
-      <code>4</code> can round it again, so calculate it to a few more digits than required and then
-      round it:
+      The trigonometric methods and <a href='#Datan2'><code>atan2</code></a> also use pi internally. Its
+      digits are calculated when they are first needed, and then kept for use by all Decimal
+      constructors. They are only calculated again if more of them are needed later.
+    </p>
+    <p>
+      The digits can be calculated in advance if preferred. For example, to have them ready for a
+      <a href='#precision'><code>precision</code></a> of up to <code>5000</code>:
+    </p>
+    <pre>Decimal.clone({ precision: 5000 }).acos(-1)</pre>
+    <p>
+      The <a href='#cos'><code>cosine</code></a>, <a href='#sin'><code>sine</code></a> and
+      <a href='#tan'><code>tangent</code></a> methods need as many digits of pi as the
+      <code>precision</code>, plus the number of digits that their argument has before the decimal point
+      when it is written without an exponent. For example, <code>1e10000</code> has
+      <code>10001</code> of them, so its sine takes thousands of times as long to calculate as that of a
+      small number.
+    </p>
+    <p>
+      So that a very large argument does not take a very long time, these three methods throw an error if
+      its exponent is more than <code>10000</code>:
     </p>
     <pre>
-Decimal.set({ precision: 2005 })
-pi = Decimal.atan(1).times(4).toSD(2000)</pre>
+Decimal.set({ precision: 20 })
+Decimal.sin('1e10000')         // '-0.52079374561575516553'
+Decimal.sin('1e10001')         // throws '[DecimalError] Precision limit exceeded'</pre>
+    <p>
+      This limit is the value of <code>MAX_ANGLE_EXPONENT</code>, near the top of the source file, which
+      can be edited. There is no other limit on the precision of the trigonometric methods.
+    </p>
 
 
 
@@ -3254,11 +3223,6 @@ toRadians(180).sin().toDecimalPlaces(20)                  // '0'</pre>
     <p>
       Similarly, the tangent of <code>90</code> degrees will be a very large value rather than
       <code>Infinity</code>.
-    </p>
-    <p>
-      The precision limit described in <a href='#Pi'><code>Pi</code></a> applies. For angles such as
-      these, where the result is close to zero or is very large, it is reached at a
-      <code>precision</code> of about <code>500</code>.
     </p>
 
 

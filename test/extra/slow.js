@@ -11,7 +11,8 @@ console.log('\n Testing decimal.js (slow tests)\n');
   'asin',
   'atan',
   'ln',
-  'tan'
+  'tan',
+  'trig'
 ]
 .forEach(function (module) {
   require('./slow/' + module);

@@ -117,11 +117,11 @@ Decimal.asinh('1e200000000')                 // 460517019.29195631736
 
 The `-e` option doesn't use exponents above these:
 
-| Functions           | Greatest exponent | Reason                                                                |
-|:--------------------|:------------------|:----------------------------------------------------------------------|
-| `sin` `cos` `tan`   | 900               | decimal.js throws an error, as it needs more digits of pi than it has |
-| `sinh` `cosh` `exp` | 16                | The result is always infinite, or zero for `exp`                      |
-| `tanh`              | 3                 | MPFR is slow, as it needs many more bits                              |
+| Functions           | Greatest exponent | Reason                                                 |
+|:--------------------|:------------------|:-------------------------------------------------------|
+| `sin` `cos` `tan`   | 10000             | decimal.js throws an error if the exponent is greater  |
+| `sinh` `cosh` `exp` | 16                | The result is always infinite, or zero for `exp`       |
+| `tanh`              | 3                 | MPFR is slow, as it needs many more bits               |
 
 It also doesn't apply to the degree of `rootn` or to the power of `pow`.
 

@@ -21,8 +21,9 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
   // Base conversion alphabet.
   NUMERALS = '0123456789abcdef',
 
-  // Pi (1025 digits).
-  PI = '3.1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679821480865132823066470938446095505822317253594081284811174502841027019385211055596446229489549303819644288109756659334461284756482337867831652712019091456485669234603486104543266482133936072602491412737245870066063155881748815209209628292540917153643678925903600113305305488204665213841469519415116094330572703657595919530921861173819326117931051185480744623799627495673518857527248912279381830119491298336733624406566430860213949463952247371907021798609437027705392171762931767523846748184676694051320005681271452635608277857713427577896091736371787214684409012249534301465495853710507922796892589235420199561121290219608640344181598136297747713099605187072113499999983729780499510597317328160963185950244594553469083026425223082533446850352619311881710100031378387528865875332083814206171776691473035982534904287554687311595628638823537875937519577818577805321712268066130019278766111959092164201989380952572010654858632789',
+  // The maximum exponent of the argument to `cos`, `sin` and `tan`, as they need that many more digits
+  // of pi. If it is increased they may take a very long time if the argument is very large.
+  MAX_ANGLE_EXPONENT = 1e4,
 
 
   // The initial configuration properties of the Decimal constructor.
@@ -142,7 +143,8 @@ var EXP_LIMIT = 9e15,                      // 0 to 9e15
   // The digits of ln(10), as an array of base 1e7 words. See `getLn10`.
   LN10 = [],
 
-  PI_PRECISION = PI.length - 1,
+  // The digits of pi, as an array of base 1e7 words. See `getPi`.
+  PI = [],
 
   // Decimal.prototype object
   // Each instance shadows its `constructor` property by assignment, which would throw if it were
@@ -757,8 +759,7 @@ P.inverseTangent = P.atan = function () {
   if (!x.d) return getAngle(Ctor, 0.5, x.s);
   if (x.isZero()) return new Ctor(x);
 
-  // Beyond the precision of pi, calculate pi/4 as for any other argument.
-  if (x.abs().eq(1) && Ctor.precision + 4 <= PI_PRECISION) return getAngle(Ctor, 0.25, x.s);
+  if (x.abs().eq(1)) return getAngle(Ctor, 0.25, x.s);
 
   // If x is tiny, atan(x) rounds as sin(x) does, as both are x less at most abs(x)^3/2.
   // `trig` has the same condition.
@@ -2117,7 +2118,6 @@ P.valueOf = P.toJSON = function () {
  *  argumentList             maxOrMin, hypot, sum
  *  arsinh                   P.inverseHyperbolicSine, arcosh
  *  artanh                   P.inverseHyperbolicTangent
- *  calculateLn10            getLn10
  *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
@@ -2148,12 +2148,11 @@ P.valueOf = P.toJSON = function () {
  *                           floor, random, round, trunc
  *  getAngle                 P.inverseCosine, P.inverseSine, P.inverseTangent, atan2
  *  getBase10Exponent        addAll, addTo, multiplyBy, parseNonDecimal, subtractFrom
- *  getExtraDigits           trig
  *  getFormat                P.toFormat, config
  *  getLn10                  P.logarithm, naturalLogarithm
- *  getPi                    arctangent2, tangent, toLessThanHalfPi
- *  getPrecision             P.precision, P.toFraction, correctlyRound, getExtraDigits,
- *                           parseNonDecimal, root, trig
+ *  getPi                    arctangent2, getAngle, tangent, toLessThanHalfPi
+ *  getPrecision             P.precision, P.toFraction, correctlyRound, parseNonDecimal, root,
+ *                           trig
  *  getZeroString            P.toBigInt, digitsToString, root, toStringExponential, toStringFixed
  *  hyperbolicCosine         P.hyperbolicCosine
  *  hyperbolicSine           P.hyperbolicSine, hyperbolicCosine, hyperbolicTangent
@@ -2174,13 +2173,14 @@ P.valueOf = P.toJSON = function () {
  *  parseNonDecimal          Decimal
  *  plus                     most of those that calculate a value
  *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arccotangent, arcosh,
- *                           arcoth, arcsine, arctangent2, arsinh, hyperbolicTangent,
- *                           isExactPower, tangent, hypot
+ *                           arcoth, arcsine, arsinh, hyperbolicTangent, isExactPower,
+ *                           tangent, hypot
  *  roundTo                  most of those that calculate a value
  *  setToZero                subtractFrom
  *  sine                     P.hyperbolicTangent, P.inverseHyperbolicSine, P.inverseTangent,
  *                           P.sine, tangent, trig
  *  subtractFrom             P.minus, addTo, minus
+ *  sumArctangents           getLn10, getPi
  *  tangent                  P.hyperbolicSine, P.inverseHyperbolicTangent, P.inverseSine,
  *                           P.tangent, trig
  *  taylorSeries             cosine, hyperbolicSine, sine
@@ -2199,10 +2199,10 @@ P.valueOf = P.toJSON = function () {
  *                           P.inverseHyperbolicSine, P.inverseHyperbolicTangent, P.inverseSine,
  *                           P.inverseTangent, P.sine, P.tangent
  *  truncate                 intPow
+ *  truncateConstant         getLn10, getPi
  *
  *  Throws:                  P.clampedTo, P.precision, P.toFormat, P.toFraction, checkInt32,
- *                           compareWithin, getAngle, getFormat, getPi, toLessThanHalfPi, trig,
- *                           config, Decimal, random
+ *                           compareWithin, getFormat, trig, config, Decimal, random
  */
 
 
@@ -2494,13 +2494,10 @@ function arctangent(x, p) {
  * non-zero. For use by `correctlyRound`.
  *
  * cot(a) = abs(x/y)
- * cot((pi - a)/2) = tan(a/2) = 1 / (cot(a) + sqrt(cot(a)^2 + 1))
  *
- * If x < 0, subtract a from pi if the precision of pi is sufficient, as that is faster than
- * calculating (pi - a)/2, which is at least pi/4. As pi - a > pi/2 > a, the relative error is then at
- * most 3 units of 10^(1-p) more than that of a, which with the smaller error of c is within the error
- * bound in `arccotangent`. If abs(x/y) > 10^(p+1), a < 10^-(p+1) is negligible, so it is not
- * calculated.
+ * As pi - a > pi/2 > a, the relative error of pi - a is at most 3 units of 10^(1-p) more than that of
+ * a, which with the smaller error of c is within the error bound in `arccotangent`.
+ * If abs(x/y) > 10^(p+1), a < 10^-(p+1) is negligible, so it is not calculated.
  *
  * The exponent of abs(x/y), and of its square, may be too large in magnitude to be exact, i.e. more
  * than 2^53. If so, abs(x/y) is either so small or so large that the angle differs from pi/2 or pi, or
@@ -2513,14 +2510,9 @@ function arctangent2(x, p, y) {
 
   if (x.s > 0) return arccotangent(c, p);
 
-  if (p <= PI_PRECISION) {
-    pi = getPi(p, 1);
-    return c.e > p ? pi : minus(pi, arccotangent(c, p), p, 1);
-  }
+  pi = getPi(p);
 
-  c = plus(root(plus(times(c, c, p, 1), 1, p, 1), 2, p, 1), c, p, 1);
-
-  return times(arccotangent(divide(ONE, c, p, 1), p), 2, p, 1);
+  return c.e > p ? pi : minus(pi, arccotangent(c, p), p, 1);
 }
 
 
@@ -2589,76 +2581,6 @@ function digitsToString(d) {
   for (; w % 10 === 0;) w /= 10;
 
   return str + w;
-}
-
-
-/*
- * Return the digits of ln(10), as an array of base 1e7 words, the first of which is its integer part.
- * They are accurate to at least `sd` significant digits. For use by `getLn10`.
- *
- * ln(10) = 46 * atanh(1/31) + 34 * atanh(1/49) + 20 * atanh(1/161)
- * atanh(1/n) = 1/n + 1/(3n^3) + 1/(5n^5) + ...
- *
- * Each term needs only two divisions of an array by a small integer, both done in one pass, and as
- * the terms get smaller there are fewer words to divide.
- *
- * Error bound:
- * All the divisions are truncated, so each term is too small by less than 2 units of the last word.
- * There are fewer terms than digits, and at least 14 more digits than `sd`, so for any `sd` up to 1.5e9
- * the result is too small by less than 10^-(sd + 4).
- */
-function calculateLn10(sd) {
-  var carry, i,
-    digits = [],
-    len = Math.ceil(sd / LOG_BASE) + 3;
-
-  // Add c * atanh(1/n) to digits.
-  function addArtanh(c, n) {
-    var q, s,
-      k = 1,
-      n2 = n * n,
-      r = c,
-      start = 0,
-      t = [];
-
-    // The first term, t = c/n.
-    for (i = 0; i < len; i++) {
-      t[i] = r / n | 0;
-      r = r % n * BASE;
-      digits[i] = (digits[i] || 0) + t[i];
-    }
-
-    // t = t/n^2, digits = digits + t/k, where r and s are the remainders of the two divisions.
-    while (start < len) {
-      k += 2;
-
-      for (i = start, r = s = 0; i < len; i++) {
-        r = r * BASE + t[i];
-        t[i] = q = r / n2 | 0;
-        r -= q * n2;
-        s = s * BASE + q;
-        q = s / k | 0;
-        s -= q * k;
-        digits[i] += q;
-      }
-
-      // Skip the leading zero words of t. This ends the loop when they are all zero.
-      while (t[start] === 0) start++;
-    }
-  }
-
-  addArtanh(46, 31);
-  addArtanh(34, 49);
-  addArtanh(20, 161);
-
-  // The words of digits may now be more than 1e7, so carry.
-  for (i = len; --i;) {
-    carry = digits[i] / BASE | 0;
-    digits[i] -= carry * BASE;
-    digits[i - 1] += carry;
-  }
-
-  return digits;
 }
 
 
@@ -2897,8 +2819,7 @@ function convertBase(str, baseIn, baseOut) {
  * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
  * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic, and so are acosh(x), asinh(x) and
  * atanh(x), as e to the power of each is algebraic, and cosh(x), sinh(x) and tanh(x), as each is
- * algebraic in e^x. The precision of pi is not relevant, as pi is only used by `arctangent2` when its
- * precision is sufficient. For `P.pow` and `P.log`, see `isExactPower`.
+ * algebraic in e^x. For `P.pow` and `P.log`, see `isExactPower`.
  */
 function correctlyRound(Ctor, x, fn, s, y, isExact) {
   var r, sd, t,
@@ -3364,14 +3285,15 @@ function toStringFixed(x, sd) {
 
 // Return pi * k with the sign s, rounded to `precision` using rounding mode `rounding`.
 // k is 0.25, 0.5, 0.75 or 1.
+// 20 more digits of pi than the precision are enough for the result to be correctly rounded unless
+// about 17 digits in a row of pi * k are zeros or nines. For each k, there are at most 7 in a row in
+// its first million digits.
 function getAngle(Ctor, k, s) {
-  var r,
-    p = Ctor.precision;
+  var p = Ctor.precision,
 
-  if ((k == 1 ? p : p + 4) > PI_PRECISION) throw Error(precisionLimitExceeded);
+    // Multiply exactly, so that the result is only rounded once, after its sign has been set.
+    r = times(getPi(p + 20), k);
 
-  // Multiply exactly, so that the result is only rounded once, after its sign has been set.
-  r = times(PI, k);
   r.s = s;
 
   return new Ctor(roundTo(r, p, Ctor.rounding, true));
@@ -3391,31 +3313,25 @@ function getBase10Exponent(digits, e) {
 // Return ln(10) truncated to `sd` significant digits.
 // `LN10` is empty until it is first needed. If it has too few digits, replace it with one that has half
 // as many again as are needed, so that it is not often recalculated if the precision keeps increasing.
-// Its last two words are not used, as they may be inaccurate (see `calculateLn10`).
-// Copy only the words of `LN10` needed for the sd digits and the rounding digit (its first word,
-// the units, is one digit).
+// Its last two words are not used, as they may be inaccurate (see `sumArctangents`).
+// ln(10) = 46 * atanh(1/31) + 34 * atanh(1/49) + 20 * atanh(1/161)
 function getLn10(sd) {
-  if (sd > (LN10.length - 3) * LOG_BASE) LN10 = calculateLn10(sd * 1.5);
-  return roundTo(new F(1, 0, LN10.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
+  if (sd > (LN10.length - 3) * LOG_BASE) {
+    LN10 = sumArctangents(sd * 1.5, [46, 31, 34, 49, 20, 161], true);
+  }
+
+  return truncateConstant(LN10, sd);
 }
 
 
-// Return the number of extra digits to use when `trig` needs to recalculate a result as its rounding
-// digits are all zeros or nines, etc.
-// Such a run of digits occurs when `x` is close to an argument that has a short result, e.g.
-// sin(pi/6) = 0.5, and it is not usually longer than the number of digits of `x`.
-// `sd` is the working precision set by `toLessThanHalfPi` for the last calculation. The number is
-// limited so that the recalculation does not exceed the precision of pi.
-function getExtraDigits(x, sd) {
-  return Math.min(getPrecision(x.d) + 10, PI_PRECISION - Math.max(x.e, 0) - sd);
-}
+// Return pi truncated to `sd` significant digits. `PI` is calculated as `LN10` is in `getLn10`.
+// pi = 176 * atan(1/57) + 28 * atan(1/239) - 48 * atan(1/682) + 96 * atan(1/12943)
+function getPi(sd) {
+  if (sd > (PI.length - 3) * LOG_BASE) {
+    PI = sumArctangents(sd * 1.5, [176, 57, 28, 239, -48, 682, 96, 12943]);
+  }
 
-
-// Return pi rounded to `sd` significant digits using rounding mode `rm`, or throw if `sd` exceeds
-// its precision. As in `getLn10`, copy only the words of `PI` that are needed.
-function getPi(sd, rm) {
-  if (sd > PI_PRECISION) throw Error(precisionLimitExceeded);
-  return roundTo(new F(1, 0, PI.d.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, rm, true);
+  return truncateConstant(PI, sd);
 }
 
 
@@ -4605,6 +4521,78 @@ function subtractFrom(x, y, p, rm) {
 
 
 /*
+ * Return the sum of c * atan(1/n), or of c * atanh(1/n) if `isHyperbolic` is true, for each c and n in
+ * `terms`, i.e. [c, n, c, n, ...], as an array of base 1e7 words, the first of which is its integer
+ * part. It is accurate to at least `sd` significant digits. For use by `getLn10` and `getPi`.
+ *
+ * atan(1/n)  = 1/n - 1/(3n^3) + 1/(5n^5) - ...
+ * atanh(1/n) = 1/n + 1/(3n^3) + 1/(5n^5) + ...
+ *
+ * Each term of a series needs only two divisions of an array by a small integer, both done in one
+ * pass, and as the terms get smaller there are fewer words to divide. n must be less than 30000, so
+ * that the remainders multiplied by 1e7 are less than 2^53.
+ *
+ * Error bound:
+ * All the divisions are truncated, so the error of each term is less than 2 units of the last word.
+ * There are fewer terms than digits, and at least 14 more digits than `sd`, so for any `sd` up to 1.5e9
+ * the error is less than 10^-(sd + 4).
+ */
+function sumArctangents(sd, terms, isHyperbolic) {
+  var carry, i, k, n, q, r, s, sign, start, t,
+    j = 0,
+    digits = [],
+    len = Math.ceil(sd / LOG_BASE) + 3;
+
+  while (j < terms.length) {
+    r = terms[j++];
+    n = terms[j++];
+    sign = r < 0 ? -1 : 1;
+    r *= sign;
+    t = [];
+
+    // The first term of the series, t = c/n.
+    for (i = 0; i < len; i++) {
+      t[i] = r / n | 0;
+      r = r % n * BASE;
+      digits[i] = (digits[i] || 0) + sign * t[i];
+    }
+
+    n *= n;
+    k = 1;
+    start = 0;
+
+    // t = t/n^2, digits = digits ± t/k, where r and s are the remainders of the two divisions.
+    while (start < len) {
+      k += 2;
+      if (!isHyperbolic) sign = -sign;
+
+      for (i = start, r = s = 0; i < len; i++) {
+        r = r * BASE + t[i];
+        t[i] = q = r / n | 0;
+        r -= q * n;
+        s = s * BASE + q;
+        q = s / k | 0;
+        s -= q * k;
+        digits[i] += sign * q;
+      }
+
+      // Skip the leading zero words of t. This ends the loop when they are all zero.
+      while (t[start] === 0) start++;
+    }
+  }
+
+  // The words of digits may now be negative or more than 1e7, so carry.
+  for (i = len; --i;) {
+    carry = mathfloor(digits[i] / BASE);
+    digits[i] -= carry * BASE;
+    digits[i - 1] += carry;
+  }
+
+  return digits;
+}
+
+
+/*
  * Return tan(x) to `wp` significant digits, where 0 < x <= pi/2, and `x` and `p`, its precision, are
  * as returned by `toLessThanHalfPi` for `wp`.
  *
@@ -4618,7 +4606,7 @@ function subtractFrom(x, y, p, rm) {
  */
 function tangent(x, p, wp) {
   var cos, isCot, sin,
-    y = minus(times(getPi(p, 1), 0.5, p, 1), x, p, 1);
+    y = minus(times(getPi(p), 0.5, p, 1), x, p, 1);
 
   isCot = compareTo(y, x) < 0;
   sin = roundTo(sine(isCot ? y : x, p), wp, 1, true);
@@ -4697,7 +4685,6 @@ function toF(v) {
 // Return [r, sd, quadrant], where r is the absolute value of `x` reduced to less than or equal to half
 // pi, with enough digits for a trigonometric function of it to be calculated to `p` significant digits
 // plus 10 guard digits, sd is the working precision required by r, and quadrant, 1 to 4, is that of `x`.
-// Throw if the precision of pi is insufficient.
 //
 // Error bound, for use by `trig`:
 // The working precision is p + 10 + d, and the absolute error of the returned value is less than
@@ -4716,10 +4703,7 @@ function toLessThanHalfPi(x, p) {
   p += 10;
 
   // If abs(x) < 1 no reduction is needed, so x is exact and d = 0.
-  if (x.e < 0) {
-    if (p > PI_PRECISION) throw Error(precisionLimitExceeded);
-    return [x, p, isNeg ? 4 : 1];
-  }
+  if (x.e < 0) return [x, p, isNeg ? 4 : 1];
 
   // The reduction loses about e + d digits, where e is the exponent of x, as the error in pi is
   // multiplied by the size of x, and d is the number of leading zeros in the distance from x to the
@@ -4728,12 +4712,8 @@ function toLessThanHalfPi(x, p) {
   e = x.e;
 
   for (;;) {
-    sd = p + e + d;
-
-    // The spare digits must not cause the precision limit to be exceeded.
-    if (sd < PI_PRECISION) sd = Math.min(sd + 20, PI_PRECISION);
-
-    pi = getPi(sd, 1);
+    sd = p + e + d + 20;
+    pi = getPi(sd);
     halfPi = times(pi, 0.5, sd, 1);
     isOddT = false;
     r = x;
@@ -4919,7 +4899,7 @@ function toStringBinary(x, baseOut, sd, rm) {
  * Return a new Decimal whose value is the cosine, sine or tangent of `x`, as given by `fn`, correctly
  * rounded to `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
  * `x` is finite and non-zero.
- * Throw if the precision of pi is insufficient.
+ * Throw if the exponent of `x` is more than `MAX_ANGLE_EXPONENT`.
  *
  * Calculate the result to p + n significant digits plus 10 guard digits, starting with n = 0.
  * From the error bounds in `toLessThanHalfPi`, `cosine`, `sine` and `tangent`, the error is then
@@ -4938,8 +4918,7 @@ function toStringBinary(x, baseOut, sd, rm) {
  * so unless the 5 are 00000 or 99999 the digits before them are correct, whatever the rounding mode,
  * and the exact value is not on a rounding boundary, so the result is correctly rounded.
  * This ends, as the cosine, sine and tangent of a non-zero decimal number are transcendental
- * (Lindemann-Weierstrass), so they are never on a rounding boundary, unless the precision of pi is
- * insufficient.
+ * (Lindemann-Weierstrass), so they are never on a rounding boundary.
  */
 function trig(Ctor, x, fn) {
   var isNeg, k, quadrant, r, wp,
@@ -4947,6 +4926,8 @@ function trig(Ctor, x, fn) {
     e = x.e,
     p = Ctor.precision,
     rm = Ctor.rounding;
+
+  if (e > MAX_ANGLE_EXPONENT) throw Error(precisionLimitExceeded);
 
   // If x is tiny, the difference between the result and x (sin and tan) or 1 (cos) is too small to
   // reach a rounding boundary, so use x nudged down (sin) or up (tan), or 1 nudged down (cos).
@@ -4965,7 +4946,6 @@ function trig(Ctor, x, fn) {
       wp = p + n;
       if (fn === tangent) wp += 10;
 
-      // Throws if the precision of pi is insufficient.
       k = toLessThanHalfPi(x, wp);
       quadrant = k[2];
       r = fn(k[0], k[1], wp);
@@ -4982,9 +4962,10 @@ function trig(Ctor, x, fn) {
         }
       }
 
-      k = getExtraDigits(x, k[1]);
-      if (k < 1) throw Error(precisionLimitExceeded);
-      n += k;
+      // Usually a few more digits are enough. If not, x is close to an argument that has a short
+      // result, e.g. sin(pi/6) = 0.5, and the run of zeros or nines is not usually longer than the
+      // number of digits of x.
+      n += n ? getPrecision(x.d) + 10 : 10;
     }
   }
 
@@ -5004,6 +4985,14 @@ function truncate(arr, len) {
     arr.length = len;
     return true;
   }
+}
+
+
+// Return the constant whose digits are given, `LN10` or `PI`, truncated to `sd` significant digits.
+// Copy only the words needed for the sd digits and the rounding digit (the first word, the units, is
+// one digit).
+function truncateConstant(digits, sd) {
+  return roundTo(new F(1, 0, digits.slice(0, Math.ceil(sd / LOG_BASE) + 1)), sd, 1, true);
 }
 
 
@@ -6275,8 +6264,7 @@ P[Symbol.toStringTag] = 'Decimal';
 // Create and configure initial Decimal constructor.
 export var Decimal = P.constructor.prototype.constructor = clone(DEFAULTS);
 
-// Create the internal constants.
-PI = toF(PI);
+// Create the internal constant.
 ONE = toF(1);
 
 export default Decimal;
