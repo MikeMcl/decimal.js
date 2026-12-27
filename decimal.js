@@ -1889,7 +1889,7 @@
     // If y is a small integer use the 'exponentiation by squaring' algorithm.
     // Calculate x^k to sd = p + e significant digits plus guard digits, starting with e = 0. If no
     // value was truncated, x^k is exact, so round it, or for a negative y divide 1 by it, which is
-    // also correctly rounded. Otherwise, as `correctlyRound` does, check the 5 digits after sd,
+    // also correctly rounded. Otherwise, as `trig` does, check the 5 digits after sd,
     // which by the error bound in `intPow` are correct to within one unit in the last of them,
     // and if the result may be at or near a rounding boundary, recalculate it with more digits.
     // This ends, as with enough digits nothing is truncated.
@@ -2807,12 +2807,19 @@
    * used by `P.pow` and `P.log`, whose results, unlike those of the other functions, can be exact.
    * As the error is less than one unit in the 5th digit after sd, rounding to sd + 1 digits gives the
    * exact value if it has at most sd + 1 significant digits, including if it is on a rounding boundary,
-   * which has at most p + 1. Without the test, an exact value would make the check below repeat
-   * forever: one on a boundary, and any other with up to sd digits, as its rounding digits are zeros.
+   * which has at most p + 1. Without the test, an exact value on a rounding boundary would make the
+   * check below repeat forever.
    *
-   * Calculate the result to p + n significant digits plus guard digits, starting with n = 0, and check
-   * the 5 digits from p + n + 1, as `trig` does. See `trig` for why that is sufficient.
-   * The error must be less than one unit in the last of those 5 digits. With sd = p + n, that
+   * Calculate the result to sd = p + n significant digits plus guard digits, starting with n = 0, and
+   * check the digits after p in windows of five, up to the 5th digit after sd at most.
+   * If n = 0, there is only one window, which is checked as in `trig`. See `trig` for why that is
+   * sufficient. If n > 0, the calculated value can only be on the wrong side of a rounding boundary if
+   * the digits after p + 1 are all zeros or all nines, so if a window is neither, the result is
+   * correctly rounded, whatever the rounding mode.
+   * Each window is only checked once. A more accurate result may turn its zeros into nines, or the
+   * reverse, but it is then still a run of one or the other.
+   *
+   * The error must be less than one unit in the 5th digit after sd. That
    * requires 3k + 7m + 75 < 10^(wp-sd-6), from the error bounds in
    * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(wp-sd-6), from those in `hyperbolicCosine`,
    * `hyperbolicSine` and `hyperbolicTangent`. wp - sd - 6 is 2 plus the number of digits of sd, so the
@@ -2832,14 +2839,17 @@
       isInexact = true,
       n = 0,
       p = Ctor.precision,
+      i = p,
       rm = Ctor.rounding;
 
     for (;;) {
       sd = p + n;
       r = fn(x, sd + 8 + (sd + '').length, y, sd);
 
-      // After the first check only a run of zeros or nines matters, so pass 1 as the rounding mode.
-      if (!checkRoundingDigits(r.d, sd, n ? 1 : rm)) break;
+      // Check the digits after p in windows of five, each starting straight after the last. After the
+      // first window only a run of zeros or nines matters, so pass 1 as the rounding mode.
+      while (i <= sd && checkRoundingDigits(r.d, i, i > p ? 1 : rm)) i += 5;
+      if (i <= sd) break;
 
       if (isExact) {
         t = roundTo(toF(r), sd + 1, 4);

@@ -268,6 +268,14 @@ T('pow', function () {
   // +x is 1.
   t('1.00000000000000000001', '1e30', '1.0777506079046773798e+4342944819', 20, 4);
 
+  // Results with many runs of nines, such as 2.99999999999849999999999962499999999981..., in which the
+  // digits after the first run settle the rounding. The precision limit must not be exceeded.
+  t('8.999999999991', '0.5', '2.999999e+0', 7, 1);
+  t('8.999999999991', '0.5', '3e+0', 7, 2);
+  x = '7.6784300308352642768038128393662036280978465221159902499999999232156996916473572319618716063379637190215347788400975e+193';
+  t(x, '0.5', '8.76266513729428341254161095e+96', 28, 0);
+  t(x, '0.5', '8.762665137294283412541610949e+96', 28, 1);
+
   // Results whose exponents have 16 digits.
   t('0.0000238274440269386308429155520013120779288337', '-1327836050931963.5', '8.532541090166777e+6138483211908871', 17, 1);
   t('99.2423195737239184755473185635144336173030151048817224', '2831257116170560.5', '7.57144982782345442807413e+5653162325107017', 24, 3);
@@ -285,4 +293,53 @@ T('pow', function () {
   t('0.9999999999999999999999999999999999999999999999999', '-1e+32', '1.00000000000000001000000000000000005e+0', 36, 1);
   t('0.9999999999999999', '-1e+50', 'Infinity', 40, 1);
   t('0.9999999999999999999999999999999899999999999999994403269002375809806554775739676251993670310626872684', '-1.49181945463118148622657269735650603014891811120124843379694396257337810020127409048127397077199569e+271', 'Infinity', 100, 1);
+
+  // Test pow(1/n) against rootn(n), which uses a different method. x is random, but it is equal to or very
+  // close to the nth power of a number with few digits, so the root is at or very close to a value with
+  // few digits, as that is where incorrect rounding is most likely.
+  //
+  // These cannot exceed the precision limit. As n <= 10 and the precision p <= 40, x has less than 500
+  // digits, and the nth power of a rounding boundary has at most 410. If they are not equal, they differ
+  // by at least one unit in the last digit of the longer, so any run of zeros or nines from the rounding
+  // position of the root ends before the 500th digit. So pow needs less than 900 digits of LN10, which
+  // has 1025.
+  for (var digits, e, i = 0, n, p, root, y; i < 100; i++) {
+    n = [2, 4, 5, 8, 10][i % 5];
+    p = Math.random() * 40 + 1 | 0;
+
+    // A random integer with p or p + 1 digits, and then a 5 half of the time.
+    digits = '' + (Math.random() * 9 + 1 | 0);
+    for (e = p - 1 + (Math.random() * 2 | 0); e--;) digits += Math.random() * 10 | 0;
+    if (Math.random() < 0.5) digits += 5;
+
+    // Its nth power, which is exact with this precision.
+    Decimal.precision = 1000;
+    x = new Decimal(digits).pow(n);
+
+    // Usually change it by a relative amount of 10^-(p + 5) to 10^-(p + 34).
+    if (Math.random() < 0.6) {
+      e = p + 5 + (Math.random() * 30 | 0);
+      x = x.times(new Decimal((Math.random() < 0.5 ? '-1e-' : '1e-') + e).plus(1));
+    }
+
+    // Multiply it by the nth power of 10^e or 10^-e, where e has up to 14 digits.
+    e = Math.floor(Math.pow(10, Math.random() * 14));
+    x = x.times('1e' + (Math.random() < 0.5 ? -n : n) * e);
+
+    Decimal.precision = p;
+    Decimal.rounding = Math.random() * 9 | 0;
+    root = x.rootn(n).valueOf();
+    y = x.pow(1 / n).valueOf();
+    T.assertEqual(root, y);
+
+    // The values are random, so show what is needed to reproduce a failure.
+    if (y !== root) {
+      console.log(
+        '\n  x:         ' + x.valueOf() +
+        '\n  n:         ' + n +
+        '\n  precision: ' + p +
+        '\n  rounding:  ' + Decimal.rounding
+      );
+    }
+  }
 });
