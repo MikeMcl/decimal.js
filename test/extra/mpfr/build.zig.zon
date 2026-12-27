@@ -1,0 +1,21 @@
+.{
+    .name = .mpfr_shim,
+    .version = "0.0.0",
+    .fingerprint = 0x4bc83623e79b326e,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        // The packages of the MSYS2 project, https://packages.msys2.org, which are only used on Windows.
+        // To update one, run `zig fetch --save=mpfr <url>` or `zig fetch --save=gmp <url>`.
+        .mpfr = .{
+            .url = "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-mpfr-4.2.2-5-any.pkg.tar.zst",
+            .hash = "N-V-__8AACjXIQCRCPeJoHBQM04PukQOW-hguEkmUqNNBKAa",
+            .lazy = true,
+        },
+        .gmp = .{
+            .url = "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gmp-6.3.0-3-any.pkg.tar.zst",
+            .hash = "N-V-__8AAB65LgCQPGTFVlo9EcsC5hOhhpuuPbZr6FL0WFyr",
+            .lazy = true,
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "shim.zig" },
+}

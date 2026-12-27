@@ -1,0 +1,5 @@
+.zig-cache
+mpfrFailures.txt
+node_modules
+zig-out
+zig-pkg

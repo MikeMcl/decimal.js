@@ -1,0 +1,11 @@
+{
+  "name": "decimal.js-mpfr-test",
+  "description": "Compares the results of decimal.js with those of MPFR.",
+  "private": true,
+  "scripts": {
+    "build": "zig build"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  }
+}

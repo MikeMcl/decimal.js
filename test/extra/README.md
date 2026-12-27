@@ -31,6 +31,30 @@ From the root directory:
 node test/extra/powSqrt
 ```
 
+### exactTest.js
+
+Compares the results of `plus`, `minus`, `times`, `div`, `mod`, `sum`, `hypot`, the roots, `pow` with an integer
+power, and the methods that round, compare, format or convert a value, with those of exact calculations
+that use BigInt. It is the only one of these programs that tests `sum` and `hypot` with more than two
+arguments.
+
+Each test has a random precision, up to 60, and a random rounding mode. Many of the arguments are chosen
+so that the result is at, or very close to, a rounding boundary, and some have exponents that are close to
+the limits. It also checks that the arguments are not changed.
+
+Requires Node.js 18.3 or later. It takes about ten seconds.
+
+From the root directory:
+
+```bash
+node test/extra/exactTest
+node test/extra/exactTest hypot sum -n 1000000
+node test/extra/exactTest --file decimal.mjs
+node test/extra/exactTest --help
+```
+
+The seed is shown at the start of each run. To repeat a run, use `--seed` with the same options.
+
 ### mpmathTest.py
 
 Compares the results of the trigonometric, hyperbolic, exponential, logarithmic and root functions, and
@@ -54,6 +78,55 @@ python3 test/extra/mpmathTest.py sin -n 1000000 -j 8
 python3 test/extra/mpmathTest.py ln -p 20 -r 4 --file decimal.mjs
 python3 test/extra/mpmathTest.py all -n 10000
 python3 test/extra/mpmathTest.py --help
+```
+
+The seed is shown at the start of each run. To repeat a run, use `--seed` with the same options.
+
+### mpfr/mpfrTest.js
+
+Compares the results of the same functions, and of `rootn`, `hypot` and `div`, with those of the C library
+[MPFR](https://www.mpfr.org). It is much faster than `mpmathTest.py`: with the default of four threads it can run about
+50,000 tests a second.
+
+The tests are chosen in much the same way, with random precisions and rounding modes. MPFR is called from
+`mpfr/shim.zig`, which calculates thousands of results at a time. MPFR rounds in binary, and doesn't have the `HALF_UP`,
+`HALF_DOWN`, `HALF_CEIL` and `HALF_FLOOR` rounding modes, so it is only used to find bounds on each result. The shim
+does the rounding to decimal digits, and repeats a calculation with more bits until the rounding is certain.
+
+Use `-e` to set the range of the exponents of the arguments: `-e 100` for -100 to 100, or `-e -5:20`, for example. It
+applies to both arguments, except for the degree of `rootn` and the power of `pow`. If only part of the range can be
+used for a function, as for `asin`, that part is shown with the results.
+
+Otherwise, about one in a thousand of the random arguments has an extreme exponent. MPFR can't calculate some of those
+results, because of the limits on its exponents and on the number of bits used. They are counted but not checked. See
+[limitations.md](mpfr/limitations.md) for the details, with examples.
+
+Each test for which the results differ, or for which MPFR fails for any other reason but decimal.js doesn't, is shown as
+code that can be run, followed by both results. Only the first few are shown for each function, unless `--show` is used.
+With `-w` they are all added to the file `mpfr/mpfrFailures.txt` instead, which is created if necessary.
+
+Requires Node.js 18.3 or later, and [Zig](https://ziglang.org/download/) 0.17. On Windows, building the shim downloads
+MPFR and GMP. On other systems they must be installed first, for example by `apt install libmpfr-dev` or
+`brew install mpfr`.
+
+To install [Koffi](https://koffi.dev), which is used to call the shim, and to build the shim:
+
+```bash
+cd test/extra/mpfr
+npm install
+zig build
+```
+
+Then, from the root directory (all the functions are tested if none is given):
+
+```bash
+node test/extra/mpfr/mpfrTest
+node test/extra/mpfr/mpfrTest asin acos atan
+node test/extra/mpfr/mpfrTest sin -n 1000000 -j 8
+node test/extra/mpfr/mpfrTest ln -p 20 -r 4 --file decimal.mjs
+node test/extra/mpfr/mpfrTest div -e 100 -p 20
+node test/extra/mpfr/mpfrTest -n 1000000 --write
+node test/extra/mpfr/mpfrTest --help
 ```
 
 The seed is shown at the start of each run. To repeat a run, use `--seed` with the same options.
