@@ -896,17 +896,16 @@ P.logarithm = P.log = function (base) {
 
   // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
   // (u5), where a relative error d is less than d * 10^(sd+5) u5:
-  // ln(arg) and ln(base) calculated to sd + 10 significant digits each have a relative error less
-  // than 5 * 10^-(sd+9) (see `naturalLogarithm`), and ln(10) truncated to sd + 10 digits, and the
-  // quotient truncated to sd + 10 digits, each have one less than 10^-(sd+9). The total, less than
-  // 1.1 * 10^-(sd+8), is less than 0.0011 u5.
+  // ln(arg) and ln(base) each have a relative error less than (0.9wp + 25) * 10^(1-wp) (see
+  // `naturalLogarithm`), and ln(10) and the quotient, truncated to wp digits, each have one less than
+  // 10^(1-wp). The total is less than (1.8wp + 51) * 10^(sd+6-wp) u5, which is less than 0.09 u5 for
+  // any sd.
   //
   // log[base](arg) is either rational, n/q, when arg^q = base^n, or transcendental
   // (Gelfond-Schneider), so only an exact result can be on a rounding boundary or have a run of
   // zeros or nines that never ends, and `isExactPower` checks for one.
-  return correctlyRound(Ctor, arg, function (x, wp, b, sd) {
-    b = isBase10 ? getLn10(sd + 10) : naturalLogarithm(b, sd);
-    return divide(naturalLogarithm(x, sd), b, sd + 10, 1);
+  return correctlyRound(Ctor, arg, function (x, wp, b) {
+    return divide(naturalLogarithm(x, wp), isBase10 ? getLn10(wp) : naturalLogarithm(b, wp), wp, 1);
 
   // The result is negative if one of arg and base is less than 1 and the other is not.
   }, (arg.e < 0) == (base.e < 0) ? 1 : -1, base, function (t) {
@@ -1107,7 +1106,7 @@ P.naturalExponential = P.exp = function () {
   // it zero.
   if (x.e < -p - 2) return x.plus(1);
 
-  return new Ctor(naturalExponential(x, p, Ctor.rounding));
+  return correctlyRound(Ctor, x, naturalExponential, 1);
 };
 
 
@@ -1134,7 +1133,7 @@ P.naturalLogarithm = P.ln = function () {
     return new Ctor(xd && !xd[0] ? -1 / 0 : x.s != 1 ? NaN : xd ? 0 : x);
   }
 
-  return new Ctor(naturalLogarithm(x, Ctor.precision, Ctor.rounding));
+  return correctlyRound(Ctor, x, naturalLogarithm, x.e < 0 ? -1 : 1);
 };
 
 
@@ -1858,7 +1857,7 @@ P.toOctal = function (sd, rm) {
  *
  */
 P.toPower = P.pow = function (y) {
-  var e, k, p, r, rm, rn, s,
+  var e, k, p, r, rm, rn, s, wp,
     Ctor = this.constructor,
     x = new Ctor(this),
     yn = +(y = new Ctor(y));
@@ -1949,13 +1948,15 @@ P.toPower = P.pow = function (y) {
     return new Ctor(k > 0 ? s / 0 : s * 0);
   }
 
-  // Calculate ln(x) to p + k significant digits plus guard digits, where k is the number of digits
-  // of the integer part of r, so that the error of ln(x) multiplied by y is small enough. See the
-  // error bound below. Start with k from the estimate, and recalculate ln(x) if r has more digits.
+  // Calculate ln(x) using wp + k digits, where wp is the working precision that `correctlyRound` starts
+  // with, as it uses this r, and k is the number of digits of the integer part of r, so that the error
+  // of ln(x) multiplied by y is small enough. See the error bound below. Start with k from the
+  // estimate, and recalculate ln(x) if r has more digits.
   k = Math.max(0, mathfloor(e + 1e-3) + 1);
-  r = times(y, naturalLogarithm(x, p + k));
+  wp = p + 8 + (p + '').length;
+  r = times(y, naturalLogarithm(x, wp + k));
   e = Math.max(0, r.e + 1);
-  if (e > k) r = times(y, naturalLogarithm(x, p + e));
+  if (e > k) r = times(y, naturalLogarithm(x, wp + e));
   k = e;
 
   // Overflow or underflow, if r is more than (maxE + 4)*ln(10) or less than (minE - 4)*ln(10).
@@ -1973,24 +1974,20 @@ P.toPower = P.pow = function (y) {
     return new Ctor(roundTo(r, p, rm));
   }
 
-  e = Math.abs(rn) < 3.3 ? 1 : 0;
-
   // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
   // (u5), where a relative error d is less than d * 10^(sd+5) u5:
-  // L = ln(x) calculated to at least W = sd + k + 10 significant digits (more on the first pass if k
-  // is less than estimated) has a relative error less than 5 * 10^(1-W) (see `naturalLogarithm`),
-  // and r = y*L is exact, so the error of r is less than abs(r) * 5 * 10^(1-W), which is less than
-  // 5 * 10^-(sd+9) as abs(r) < 10^k. That is a relative error of exp(r) of the same size, less than
-  // 0.0005 u5. By the error bound of `naturalExponential`, it adds less than 1.12 u5 if abs(r) < 0.1,
-  // 0.66 u5 if abs(r) < 3.2, and 0.021 u5 otherwise, when called with sd, so call it with sd + 1 if
-  // abs(r) < 3.3, which allows for r changing slightly when recalculated. Then it adds less than
-  // 0.112 u5, and the total is less than 0.113 u5.
+  // L = ln(x) calculated using at least W = wp + k digits (more on the first pass if k is less than
+  // estimated) has a relative error less than (0.9W + 25) * 10^(1-W) (see `naturalLogarithm`), and
+  // r = y*L is exact, so the error of r is less than abs(r) times that, which is less than
+  // (0.9wp + 41) * 10^(1-wp) as abs(r) < 10^k and k <= 17. That is a relative error of exp(r) of the
+  // same size, and `naturalExponential` adds less than (0.45wp + 12) * 10^(1-wp). The total is less
+  // than (1.35wp + 53) * 10^(sd+6-wp) u5, which is less than 0.08 u5 for any sd.
   //
   // x^y is exact only if y = n/q in lowest terms and x is the qth power of a rational number
   // (Gelfond-Schneider), so only an exact x^y can be on a rounding boundary or have a run of zeros
   // or nines that never ends, and `isExactPower` checks for one.
   return correctlyRound(Ctor, x, function (x, wp, y, sd) {
-    return naturalExponential(sd == p ? r : times(y, naturalLogarithm(x, sd + k)), sd + e);
+    return naturalExponential(sd == p ? r : times(y, naturalLogarithm(x, wp + k)), wp);
   }, s, y, function (t) {
     return isExactPower(x, y, t);
   });
@@ -2121,8 +2118,7 @@ P.valueOf = P.toJSON = function () {
  *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
  *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
  *                           random
- *  checkRoundingDigits      P.toPower, correctlyRound, naturalExponential, naturalLogarithm,
- *                           trig
+ *  checkRoundingDigits      P.toPower, correctlyRound, trig
  *  compareTo                P.comparedTo, P.hyperbolicTangent, P.toFraction, compareWithin,
  *                           tangent, toLessThanHalfPi, trig
  *  compareWithin            P.comparedTo
@@ -2130,12 +2126,12 @@ P.valueOf = P.toJSON = function () {
  *  correctlyRound           P.hyperbolicCosine, P.hyperbolicSine, P.hyperbolicTangent,
  *                           P.inverseCosine, P.inverseHyperbolicCosine, P.inverseHyperbolicSine,
  *                           P.inverseHyperbolicTangent, P.inverseSine, P.inverseTangent,
- *                           P.logarithm, P.toPower, atan2
+ *                           P.logarithm, P.naturalExponential, P.naturalLogarithm, P.toPower,
+ *                           atan2
  *  cosine                   P.cosine, trig
  *  Dec                      most of those that calculate a value
  *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
- *                           naturalExponential, naturalLogarithm, parseNonDecimal, root,
- *                           toStringExponential, toStringFixed
+ *                           parseNonDecimal, root, toStringExponential, toStringFixed
  *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
  *                           P.toFraction, P.toNearest, P.toPower, arccosine, arccotangent,
  *                           arcosh, arcoth, arcsine, arctangent, arctangent2, arsinh, artanh,
@@ -2165,7 +2161,7 @@ P.valueOf = P.toJSON = function () {
  *  maxOrMin                 max, min
  *  minus                    most of those that calculate a value
  *  multiplyBy               P.times, times
- *  naturalExponential       P.naturalExponential, P.toPower
+ *  naturalExponential       P.naturalExponential, P.toPower, naturalLogarithm
  *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower
  *  nonFiniteToString        toStringBinary, toStringExponential, toStringFixed
  *  parseDecimal             toDec, Decimal
@@ -2188,7 +2184,7 @@ P.valueOf = P.toJSON = function () {
  *  tinyPow                  cosine, sine
  *  toDec                    most of those that calculate a value
  *  toLessThanHalfPi         trig
- *  toNumber                 P.toPower, hyperbolicSine
+ *  toNumber                 P.toPower, hyperbolicSine, naturalLogarithm
  *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arcsine, arctangent,
  *                           arctangent2, arsinh, artanh, hyperbolicSine, root, toLessThanHalfPi,
  *                           trig
@@ -2655,21 +2651,15 @@ function getFormat(base, obj) {
 
 
 /*
- * Return true if the rounding digits of `d`, the first of which is at index `i`, show that the
+ * Return true if the five rounding digits of `d`, the first of which is at index `i`, show that the
  * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
  *
- * Check 5 rounding digits if `repeating` is null, 4 otherwise.
- * `repeating == null` if caller is `correctlyRound`, `pow` or `trig`,
- * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
- *
- * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
- * [49]999, [50]000 or [00]000.
+ * If `rm < 4`, look for 99999, 50000 or 00000, otherwise look for 49999, 50000 or 00000.
  *
  * In a check after the first, the first rounding digit is no longer in the window, so whatever the
- * rounding mode only runs of nines or zeros matter: pass a truthy `repeating` or, if `repeating`
- * is null, pass `rm` as 1.
+ * rounding mode only runs of nines or zeros matter: pass `rm` as 1.
  */
-function checkRoundingDigits(d, i, rm, repeating) {
+function checkRoundingDigits(d, i, rm) {
   var di, k, r, rd;
 
   // Get the length of the first word of the array d.
@@ -2690,29 +2680,14 @@ function checkRoundingDigits(d, i, rm, repeating) {
   k = mathpow(10, LOG_BASE - i);
   rd = d[di] % k | 0;
 
-  if (repeating == null) {
-    if (i < 3) {
-      if (i == 0) rd = rd / 100 | 0;
-      else if (i == 1) rd = rd / 10 | 0;
-      r = rm < 4 && rd == 99999 || rm > 3 && rd == 49999 || rd == 50000 || rd == 0;
-    } else {
-      r = (rm < 4 && rd + 1 == k || rm > 3 && rd + 1 == k / 2) &&
-        (d[di + 1] / k / 100 | 0) == mathpow(10, i - 2) - 1 ||
-          (rd == k / 2 || rd == 0) && (d[di + 1] / k / 100 | 0) == 0;
-    }
+  if (i < 3) {
+    if (i == 0) rd = rd / 100 | 0;
+    else if (i == 1) rd = rd / 10 | 0;
+    r = rm < 4 && rd == 99999 || rm > 3 && rd == 49999 || rd == 50000 || rd == 0;
   } else {
-    if (i < 4) {
-      if (i == 0) rd = rd / 1000 | 0;
-      else if (i == 1) rd = rd / 100 | 0;
-      else if (i == 2) rd = rd / 10 | 0;
-      r = (repeating || rm < 4) && rd == 9999 || !repeating && rm > 3 && rd == 4999
-        || rd == 5000 || rd == 0;
-    } else {
-      r = ((repeating || rm < 4) && rd + 1 == k ||
-      (!repeating && rm > 3) && rd + 1 == k / 2) &&
-        (d[di + 1] / k / 1000 | 0) == mathpow(10, i - 3) - 1
-        || (rd == k / 2 || rd == 0) && (d[di + 1] / k / 1000 | 0) == 0;
-    }
+    r = (rm < 4 && rd + 1 == k || rm > 3 && rd + 1 == k / 2) &&
+      (d[di + 1] / k / 100 | 0) == mathpow(10, i - 2) - 1 ||
+        (rd == k / 2 || rd == 0) && (d[di + 1] / k / 100 | 0) == 0;
   }
 
   return r;
@@ -2784,11 +2759,13 @@ function convertBase(str, baseIn, baseOut) {
  * Return a new Decimal whose value is fn(x, wp, y, sd) with the sign `s`, correctly rounded to
  * `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
  * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh`, `artanh`,
- * `hyperbolicCosine`, `hyperbolicSine` or `hyperbolicTangent`, and returns the absolute value of
- * acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x), atanh(x), cosh(x), sinh(x) or tanh(x),
- * calculated using a working precision of wp significant digits, or `fn` is the kernel of `P.pow` or
- * `P.log`, which uses `sd` instead of `wp`.
- * `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
+ * `hyperbolicCosine`, `hyperbolicSine`, `hyperbolicTangent`, `naturalExponential` or
+ * `naturalLogarithm`, and returns the value of acos(x), asin(x), atan(x), atan2(y, x), acosh(x),
+ * asinh(x), atanh(x), cosh(x), sinh(x), tanh(x), exp(x) or ln(x), or `fn` is the kernel of `P.pow` or
+ * `P.log`. The value is calculated using a working precision of wp significant digits, and its sign is
+ * ignored. Only the kernel of `P.pow` uses `sd`.
+ * `x`, and `y` if given, are finite and non-zero, and in the domain of the function. For `ln`, x is
+ * not 1.
  *
  * `isExact`, if given, is called when the result may be at or near a rounding boundary, with the
  * result rounded to sd + 1 significant digits, and returns true if that is the exact value. It is
@@ -2807,19 +2784,21 @@ function convertBase(str, baseIn, baseOut) {
  * Each window is only checked once. A more accurate result may turn its zeros into nines, or the
  * reverse, but it is then still a run of one or the other.
  *
- * The error must be less than one unit in the 5th digit after sd. That
- * requires 3k + 7m + 75 < 10^(wp-sd-6), from the error bounds in
- * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(wp-sd-6), from those in `hyperbolicCosine`,
- * `hyperbolicSine` and `hyperbolicTangent`. wp - sd - 6 is 2 plus the number of digits of sd, so the
- * right side is more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31wp + 2 in the
- * first case, and k <= 39 in the second, that is true for any sd. For `P.pow` and `P.log`, see the
- * error bounds there.
+ * The error must be less than one unit in the 5th digit after sd. That requires the following, from
+ * the error bounds in the functions named, to be less than 10^(wp-sd-6):
+ *   3k + 7m + 75           `arccotangent` and `arcoth`, where k < 104 and m < 1.31wp + 2
+ *   18.6k + 12.4           `hyperbolicCosine`, `hyperbolicSine` and `hyperbolicTangent`, where k <= 39
+ *   0.45wp + 12            `naturalExponential`
+ *   0.9wp + 25             `naturalLogarithm`
+ * wp - sd - 6 is 2 plus the number of digits of sd, so 10^(wp-sd-6) is more than 100 * sd, and it is at
+ * least 1000, so that is true for any sd. For `P.pow` and `P.log`, see the error bounds there.
  *
- * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
- * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
- * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic, and so are acosh(x), asinh(x) and
- * atanh(x), as e to the power of each is algebraic, and cosh(x), sinh(x) and tanh(x), as each is
- * algebraic in e^x. For `P.pow` and `P.log`, see `isExactPower`.
+ * This ends, as the arccosine, arcsine, arctangent, natural exponential and natural logarithm of these
+ * decimal numbers are transcendental (Lindemann-Weierstrass), so they are never on a rounding
+ * boundary. So is pi - a, where a is the arctangent of abs(y/x), as its tangent, -abs(y/x), is
+ * algebraic, and so are acosh(x), asinh(x) and atanh(x), as e to the power of each is algebraic, and
+ * cosh(x), sinh(x) and tanh(x), as each is algebraic in e^x. For `P.pow` and `P.log`, see
+ * `isExactPower`.
  */
 function correctlyRound(Ctor, x, fn, s, y, isExact) {
   var r, sd, t,
@@ -3613,22 +3592,24 @@ function maxOrMin(Ctor, args, n) {
 
 
 /*
- * Return a new Dec whose value is the natural exponential of `x`, correctly rounded to `p`
- * significant digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p`
- * significant digits plus guard digits. `x` is finite and non-zero, and its exponent is at most 17.
+ * Return a new Dec whose value is the natural exponential of `x`, unrounded, calculated using a
+ * working precision of `p` significant digits. `p` is at least 7, and `x` is finite and non-zero,
+ * with an exponent of at most 17. For use by `correctlyRound` and `naturalLogarithm`.
  *
  * Taylor/Maclaurin series.
  *
  * exp(x) = x^0/0! + x^1/1! + x^2/2! + x^3/3! + ...
  *
  * Argument reduction:
- *   Repeat x = x / 32, k += 5, until |x| < 0.1
  *   exp(x) = exp(x / 2^k)^(2^k)
  *
- * Previously, the argument was initially reduced by
- * exp(x) = exp(r) * 10^k  where r = x - k * ln10, k = floor(x / ln10)
- * to first put r in the range [0, ln10], before dividing by 32 until |x| < 0.1, but this was
- * found to be slower than just dividing repeatedly by 32 as above.
+ * Increasing k means fewer terms but more squarings. The best k is greater if there are more digits,
+ * but not if only p is large and x is short, as the terms are then quick to calculate.
+ *
+ * Reducing the argument first by
+ * exp(x) = exp(r) * 10^n  where r = x - n * ln10, n = round(x / ln10)
+ * is only faster if abs(x) is about 1000 or more and p is not much more than 100. Otherwise it is no
+ * faster, or slower, as r has about p digits even if x is short.
  *
  * Max integer argument: exp('20723265836946413') = 6.3e+9000000000000000
  * Min integer argument: exp('-20723265836946411') = 1.2e-9000000000000000
@@ -3636,194 +3617,138 @@ function maxOrMin(Ctor, args, n) {
  *
  *  exp(x) is non-terminating for any finite, non-zero x.
  *
- * Error bound, for use by `pow`, when `rm` is omitted:
- * The relative error is less than 1.07 * 10^-(p+4), and the error is less than 1.12 units in the
- * 5th digit after the first p digits (u5).
- * The reduction and the additions are exact, and other values are truncated to W = p + g digits,
- * where g = floor(0.602k + 5), each with a relative error less than u = 10^(1-W).
- * If k = 0, abs(x) < 0.1, so S = exp(x) is in (0.905, 1.106). The truncation of the terms adds less
- * than 0.12 * 10^-W. The discarded term is less than one unit in the Wth digit of the sum, which is
- * 10^(1-W) if S >= 1 and 10^-W if S < 1, and the rest of the tail is less than 0.035 times it if
- * x > 0, and of the opposite sign if x < 0. (The first term is not discarded, as `pow` sends a tiny
- * x to `1 + r` instead.) As W = p + 5, the error is less than 1.05 u5 if S >= 1, where the first
- * digit is in the units place, and less than 1.12 u5 if S < 1, where it is in the tenths place.
- * If k > 0, each of the k squarings doubles the relative error and adds less than u, so the
- * relative error is less than 2.05 * 2^k * u, which, as k >= 5, is less than 0.066 * 10^-(p+4),
- * i.e. less than 0.66 u5.
+ * Error bound, for use by `correctlyRound`, where p is its value on entry:
+ * The relative error is less than (1.3m + 3) * 10^(1-p), where m is the number of terms after the
+ * first two, and that is less than (0.45p + 12) * 10^(1-p).
+ * Values are truncated to W = p + ceil(0.302k) digits, or fewer for the terms. Let u = 10^(1-W), the
+ * limit of the relative error of truncating to W digits, and a = x / 2^k, so abs(a) < 0.001.
+ * - The truncation of x, and of the ceil(k / 53) quotients when it is divided by 2^k, each change the
+ *   sum by less than about 0.001u, so by less than 0.5u in total.
+ * - Each of the m terms is less than 10^(sd-W) / n, where n >= 2. For each, x, the product and the
+ *   quotient are truncated to sd digits, which are errors of less than 0.1u, and the first two are
+ *   divided by n, so with the error of the previous term, multiplied by a / n, the error of the term
+ *   is less than 0.21u.
+ * - Each of the m + 1 additions adds less than u, and the terms left out total less than 0.06u.
+ * - So the relative error of the sum, which is more than 0.999, is less than (1.22m + 1.6)u.
+ * - Each of the k squarings doubles the relative error and adds less than u, so the final relative
+ *   error is less than 2^k * (1.3m + 3)u, and 2^k <= 10^(W-p) as log10(2) < 0.302.
+ * - A term is added only if sd > 0, and sd is at most W - 6 for the first and at least 3 less for
+ *   each one after, so m < W/3 - 1. As k < 70 + 0.7 * sqrt(p), W < p + 22.2 + 0.212 * sqrt(p), which
+ *   gives 1.3m + 3 < 0.45p + 12.
  *
  */
-function naturalExponential(x, p, rm) {
-  var denominator, guard, pow, sum, t, wp,
-    rep = 0,
-    i = 0,
-    k = 0;
+function naturalExponential(x, p) {
+  var i, sd, r, t,
+    n = 1,
 
-  t = toDec(0.03125);
+    // The number of times to halve x. It makes abs(x) less than 2^-10.
+    k = 10 + 0.7 * Math.sqrt(Math.min(p, x.d.length * LOG_BASE)) + 3.33 * (x.e + 1);
 
-  // while abs(x) >= 0.1
-  while (x.e > -2) {
+  k = k < 0 ? 0 : k | 0;
 
-    // x = x / 2^5
-    x = times(x, t);
-    k += 5;
+  // Each squaring doubles the relative error.
+  p += Math.ceil(0.302 * k);
+  x = roundTo(toDec(x), p, 1);
+
+  // x = x / 2^k
+  for (i = k; i > 0; i -= 53) x = divide(x, toDec(mathpow(2, Math.min(i, 53))), p, 1);
+
+  t = x;
+  r = plus(x, 1, p, 1);
+
+  // sd is the number of digits of the next term that can affect r.
+  while ((sd = p + t.e + x.e + 2) > 0) {
+    t = divide(times(t, roundTo(toDec(x), sd, 1), sd, 1), toDec(++n), sd, 1);
+    r = plus(r, t, p, 1);
   }
 
-  // Use 2 * log10(2^k) + 5 (empirically derived) to estimate the increase in precision
-  // necessary to ensure the first 4 rounding digits are correct.
-  guard = Math.log(mathpow(2, k)) * LOG10_E * 2 + 5 | 0;
-  wp = p + guard;
-  denominator = pow = sum = ONE;
+  // Reverse the argument reduction.
+  for (; k--;) r = times(r, r, p, 1);
 
-  for (;;) {
-    pow = times(pow, x, wp, 1);
-    denominator = times(denominator, ++i);
-    t = plus(sum, divide(pow, denominator, wp, 1), wp);
-
-    if (digitsToString(t.d).slice(0, wp) === digitsToString(sum.d).slice(0, wp)) {
-      for (i = k; i--;) sum = times(sum, sum, wp, 1);
-
-      if (rm === void 0) return sum;
-
-      // Check to see if the first 4 rounding digits are [49]999, or, after a repeat, whether the
-      // rounding digits are still a run of nines or zeros.
-      // If so, repeat the summation with a higher precision, otherwise
-      // e.g. with precision: 18, rounding: 1
-      // exp(18.404272462595034083567793919843761) = 98372560.1229999999 (should be 98372560.123)
-      // As x is not zero the result is non-terminating, so it is never exactly at a rounding
-      // boundary and the repeats will end.
-      // `wp - guard` is the index of the first rounding digit.
-      if (!checkRoundingDigits(sum.d, wp - guard, rm, rep)) return roundTo(sum, p, rm, true);
-
-      wp += 10;
-      denominator = pow = t = ONE;
-      i = 0;
-      rep++;
-    }
-
-    sum = t;
-  }
+  return r;
 }
 
 
 /*
- * Return a new Dec whose value is the natural logarithm of `x`, correctly rounded to `p` significant
- * digits using rounding mode `rm`. If `rm` is omitted, return it unrounded, with `p` significant
- * digits plus guard digits. `x` is finite, positive and not 1.
+ * Return a new Dec whose value is the natural logarithm of `x`, unrounded, calculated using a
+ * working precision of `p` significant digits. `p` is at least 7, and `x` is finite, positive and
+ * not 1. For use by `correctlyRound`.
  *
- *  ln(n) (n != 1) is non-terminating.
+ *  ln(x) (x != 1) is non-terminating.
  *
- * Error bound, for use by `pow` and `log`, when `rm` is omitted:
- * The result has W = p + 10 significant digits, and a relative error less than 3.2 * 10^(1-W),
- * which `pow` and `log` round up to 5 * 10^(1-W).
- * Multiplication and addition are exact, so the argument reduction
- * y^n = x * 10^e, where n <= 6 and x is in [0.7, 1.4), is exact. Other values are truncated to W
- * digits, each with a relative error less than u = 10^(1-W).
- * - z = (x - 1)/(x + 1), where abs(z) < 0.18, has a relative error less than u, which gives the sum
- *   of the series, atanh(z) = z + z^3/3 + z^5/5 + ..., a relative error less than 1.03u.
- * - The ith term after the first has a relative error less than (2i + 1)u from truncation, and is
- *   less than z^(2i)/(2i + 1) of the sum, so these errors add less than 0.04u.
- * - The discarded term is less than one unit in the Wth digit of the sum, so less than u of the sum,
- *   and the rest of the tail is less than 0.034 times it, which adds less than 1.04u.
- *   So 2 * atanh(z) = ln(x) has a relative error less than 2.11u.
- * - If e is not 0, adding e * ln(10), with ln(10) truncated to W + 2 digits, does not increase that,
- *   as abs(e * ln(10)) >= 2.30 and abs(ln(x)) < 0.36.
- * - The division by n adds less than u.
+ * Argument reduction:
+ *   ln(c * 10^m) = ln(c) + m * ln(10)    where 0.316 < c < 3.163
+ *   ln(c) = v + ln(c / e^v)              where v = Math.log(c), or 0 if x is near enough to 1
+ *
+ * Taylor series:
+ *   ln(c / e^v) = 2 * atanh(z) = 2(z + z^3/3 + z^5/5 + z^7/7 + ...)
+ *   where z = (c - e^v)/(c + e^v)
+ *
+ * If v has 16 correct digits, each term gives about 32 more digits. The accuracy of `Math.log` only
+ * affects the number of terms needed, not the result.
+ *
+ * Error bound, for use by `correctlyRound`, where p is its value on entry:
+ * The relative error is less than (0.9p + 25) * 10^(1-p).
+ * Let W = p + j be the digits used below, where j = -d, let u = 10^(1-W), and let n be the number of
+ * terms after the first. abs(z) < 0.053, as j >= 2 if v is set to 0, and otherwise if the error of
+ * `Math.log` is less than 0.1.
+ * The absolute error of ln(c) is the total of the following, which is less than 0.45W + 0.38n + 14.5
+ * times u:
+ * - Less than u from truncating c to W digits.
+ * - Less than (0.45W + 12)u from the relative error of e^v (see `naturalExponential`), if v is not 0.
+ * - Less than 0.4u from the three truncations in calculating z, as 2 * abs(z) < 0.106.
+ * - Less than 0.38u from each of the n terms: less than 0.17u from truncating z^2, the product and the
+ *   quotient to sd digits, as in `naturalExponential`, and 0.01u from the addition, all doubled.
+ * - Less than 0.07u from the terms left out, and less than u from adding v.
+ * A term is added only if sd > 0, so n < 0.4p + 2, as each term is less than 0.0029 times the last.
+ * (If j is large, abs(z) is less than 0.53 * 10^(1-j) if v is 0, so n is smaller.) If v is not 0,
+ * j < 0.006p + 2, as W >= 170j - 290, so in either case the error is less than (0.61p + 17)u.
+ * If m is 0, abs(ln(c)) > 0.69 * 10^-j, so the relative error is less than (0.9p + 25) * 10^(1-p).
+ * If m is not 0, j is 0 and abs(ln(x)) > 1.15 * abs(m), so the relative error is less than
+ * (0.54p + 15)u, plus less than 1.1u from truncating ln(10) and the result.
  *
  */
-function naturalLogarithm(y, p, rm) {
-  var c, c0, denominator, e, numerator, sum, t, x1, x2,
-    rep = 0,
+function naturalLogarithm(x, p) {
+  var d, e, r, sd, t, v, z,
     n = 1,
-    guard = 10,
-    wp = p + guard,
-    x = y;
+    m = x.e;
 
-  c = digitsToString(x.d);
-  c0 = c.charAt(0);
+  // x = c * 10^m, where 0.316 < c < 3.163. x is now c.
+  x = times(x, '1e' + -m);
 
-  if (Math.abs(e = x.e) < 1.5e15) {
+  if (x.d[0] > 3 || x.d[0] == 3 && x.d[1] > 1620000) {
+    x = times(x, 0.1);
+    m++;
+  }
 
-    // Argument reduction.
-    // The series converges faster the closer the argument is to 1, so using
-    // ln(a^b) = b * ln(a),   ln(a) = ln(a^b) / b
-    // multiply the argument by itself until the leading digits of the significand are 7, 8, 9,
-    // 10, 11, 12 or 13, recording the number of multiplications so the sum of the series can
-    // later be divided by this number, then separate out the power of 10 using
-    // ln(a*10^b) = ln(a) + b*ln(10).
+  // If m is 0 the result is about x - 1, which may be small, so use that many more digits.
+  d = m ? 0 : Math.min(0, minus(x, 1).e);
+  p -= d;
+  x = roundTo(x, p, 1);
 
-    // max n is 21 (gives 0.9, 1.0 or 1.1) (9e15 / 21 = 4.2e14).
-    //while (c0 < 9 && c0 != 1 || c0 == 1 && c.charAt(1) > 1) {
-    // max n is 6 (gives 0.7 - 1.3)
-    while (c0 < 7 && c0 != 1 || c0 == 1 && c.charAt(1) > 3) {
-      x = times(x, y);
-      c = digitsToString(x.d);
-      c0 = c.charAt(0);
-      n++;
-    }
+  // If x is near 1, the series alone is faster than calculating e^v. How near depends on p, as the
+  // series then needs more terms. From timing, abs(x - 1) must be less than 0.1 if p is under 50, less
+  // than 0.01 if p is under 220, and so on. This is never true if d is more than -2.
+  v = toDec(p < -170 * d - 290 ? 0 : Math.log(toNumber(x)));
+  e = v.d[0] ? naturalExponential(v, p) : ONE;
+  r = minus(x, e, p, 1);
 
-    e = x.e;
+  // r is 0 if x is a power of 10. t is the z of the series, and z is its square.
+  if (r.d[0]) {
+    r = t = divide(r, plus(x, e, p, 1), p, 1);
+    z = times(t, t, p, 1);
 
-    if (c0 > 1) {
-      x = toDec('0.' + c);
-      e++;
-    } else {
-      x = toDec(c0 + '.' + c.slice(1));
-    }
-  } else {
-
-    // The exponents in the argument reduction above may be too large to be exact if the argument y is a
-    // massive number with exponent >= 1500000000000000 (9e15 / 6 = 1.5e15), so instead recall this
-    // function using ln(x*10^e) = ln(x) + e*ln(10).
-    // Repeat with a higher precision if the rounding digits are a run of nines or zeros, etc., as below.
-    for (;; wp += guard, rep = 1) {
-      t = times(getLn10(wp + 2), e);
-      if (c != 1) t = plus(naturalLogarithm(toDec(c0 + '.' + c.slice(1)), wp - guard), t, wp);
-      if (rm === void 0) return t;
-      if (!checkRoundingDigits(t.d, wp - guard, rm, rep)) return roundTo(t, p, rm, true);
+    // sd is the number of digits of the next term, before the division by n, that can affect r.
+    while ((sd = p + t.e + z.e + 2) > 0) {
+      t = times(t, roundTo(toDec(z), sd, 1), sd, 1);
+      r = plus(r, divide(t, toDec(n += 2), sd, 1), p, 1);
     }
   }
 
-  // x1 is x reduced to a value near 1.
-  x1 = x;
+  // Reverse the argument reduction.
+  r = plus(times(r, 2), v, p, 1);
 
-  // Taylor series.
-  // ln(y) = ln((1 + x)/(1 - x)) = 2(x + x^3/3 + x^5/5 + x^7/7 + ...)
-  // where x = (y - 1)/(y + 1)    (|x| < 1)
-  sum = numerator = x = divide(minus(x, 1, wp), plus(x, 1, wp), wp, 1);
-  x2 = times(x, x, wp, 1);
-  denominator = 3;
-
-  for (;;) {
-    numerator = times(numerator, x2, wp, 1);
-    t = plus(sum, divide(numerator, toDec(denominator), wp, 1), wp);
-
-    if (digitsToString(t.d).slice(0, wp) === digitsToString(sum.d).slice(0, wp)) {
-      sum = times(sum, 2);
-
-      // Reverse the argument reduction. Check that e is not 0 because, besides preventing an
-      // unnecessary calculation, -0 + 0 = +0 and to ensure correct rounding -0 needs to stay -0.
-      if (e !== 0) sum = plus(sum, times(getLn10(wp + 2), e), wp);
-      sum = divide(sum, toDec(n), wp, 1);
-
-      if (rm === void 0) return sum;
-
-      // Is rm > 3 and the first 4 rounding digits 4999, or rm < 4 (or the summation has
-      // been repeated previously) and the first 4 rounding digits 9999?
-      // If so, restart the summation with a higher precision, otherwise
-      // e.g. with precision: 12, rounding: 1
-      // ln(135520028.6126091714265381533) = 18.7246299999 when it should be 18.72463.
-      // `wp - guard` is the index of the first rounding digit.
-      if (!checkRoundingDigits(sum.d, wp - guard, rm, rep)) return roundTo(sum, p, rm, true);
-
-      wp += guard;
-      t = numerator = x = divide(minus(x1, 1, wp), plus(x1, 1, wp), wp, 1);
-      x2 = times(x, x, wp, 1);
-      denominator = rep = 1;
-    }
-
-    sum = t;
-    denominator += 2;
-  }
+  return m ? plus(r, times(getLn10(p + 2), m), p, 1) : r;
 }
 
 
@@ -4221,7 +4146,7 @@ function roundTo(x, sd, rm, isTruncated) {
     if (xdi >= k) {
       if (isTruncated) {
 
-        // Needed by `naturalExponential`, `naturalLogarithm` and `root`.
+        // Needed by `root`.
         for (; k++ <= xdi;) xd.push(0);
         w = rd = 0;
         digits = 1;

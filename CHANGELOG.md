@@ -32,7 +32,7 @@
 * `config` and `set` now change nothing if any value is invalid, and #298 `clone` accepts a frozen object.
 
 **Faster**
-* `times`, and so most other methods, e.g. with a `precision` of `20`, `times` is about 1.3 times as fast, `log` 1.5 times and `atan` over three times. The gain is much greater at higher precisions.
+* `times`, and so most other methods, e.g. with a `precision` of `20`, `times` is about 1.3 times as fast, `exp`, `ln`, `log`, and `pow` with a non-integer power, about twice, and `atan` over three times. The gain is much greater at higher precisions, e.g. with a `precision` of `100` those four are over five times as fast.
 * `acosh`, `asinh` and `atanh` can be slower at low precisions.
 
 **Documentation**
