@@ -2122,8 +2122,7 @@
    *  checkInt32               P.rootn, P.toDecimalPlaces, P.toExponential, P.toFixed, P.toFormat,
    *                           P.toNearest, P.toPrecision, P.toSignificantDigits, toStringBinary,
    *                           random
-   *  checkRoundingDigits      P.toPower, correctlyRound, naturalExponential, naturalLogarithm,
-   *                           trig
+   *  checkRoundingDigits      P.toPower, correctlyRound, trig
    *  compareTo                P.comparedTo, P.hyperbolicTangent, P.toFraction, compareWithin,
    *                           tangent, toLessThanHalfPi, trig
    *  compareWithin            P.comparedTo
@@ -2131,12 +2130,12 @@
    *  correctlyRound           P.hyperbolicCosine, P.hyperbolicSine, P.hyperbolicTangent,
    *                           P.inverseCosine, P.inverseHyperbolicCosine, P.inverseHyperbolicSine,
    *                           P.inverseHyperbolicTangent, P.inverseSine, P.inverseTangent,
-   *                           P.logarithm, P.toPower, atan2
+   *                           P.logarithm, P.naturalExponential, P.naturalLogarithm, P.toPower,
+   *                           atan2
    *  cosine                   P.cosine, trig
    *  Dec                      most of those that calculate a value
    *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
-   *                           naturalExponential, naturalLogarithm, parseNonDecimal, root,
-   *                           toStringExponential, toStringFixed
+   *                           parseNonDecimal, root, toStringExponential, toStringFixed
    *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
    *                           P.toFraction, P.toNearest, P.toPower, arccosine, arccotangent,
    *                           arcosh, arcoth, arcsine, arctangent, arctangent2, arsinh, artanh,
@@ -2166,7 +2165,7 @@
    *  maxOrMin                 max, min
    *  minus                    most of those that calculate a value
    *  multiplyBy               P.times, times
-   *  naturalExponential       P.naturalExponential, P.toPower
+   *  naturalExponential       P.naturalExponential, P.toPower, naturalLogarithm
    *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower
    *  nonFiniteToString        toStringBinary, toStringExponential, toStringFixed
    *  parseDecimal             toDec, Decimal
@@ -2189,7 +2188,7 @@
    *  tinyPow                  cosine, sine
    *  toDec                    most of those that calculate a value
    *  toLessThanHalfPi         trig
-   *  toNumber                 P.toPower, hyperbolicSine
+   *  toNumber                 P.toPower, hyperbolicSine, naturalLogarithm
    *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arcsine, arctangent,
    *                           arctangent2, arsinh, artanh, hyperbolicSine, root, toLessThanHalfPi,
    *                           trig
@@ -2656,21 +2655,15 @@
 
 
   /*
-   * Return true if the rounding digits of `d`, the first of which is at index `i`, show that the
+   * Return true if the five rounding digits of `d`, the first of which is at index `i`, show that the
    * result may be at or near a rounding boundary, so it needs to be calculated to a higher precision.
    *
-   * Check 5 rounding digits if `repeating` is null, 4 otherwise.
-   * `repeating == null` if caller is `correctlyRound`, `pow` or `trig`,
-   * `repeating != null` if caller is `naturalLogarithm` or `naturalExponential`.
-   *
-   * If `repeating` is truthy or `rm < 4`, look for [99]999, [50]000 or [00]000, otherwise look for
-   * [49]999, [50]000 or [00]000.
+   * If `rm < 4`, look for 99999, 50000 or 00000, otherwise look for 49999, 50000 or 00000.
    *
    * In a check after the first, the first rounding digit is no longer in the window, so whatever the
-   * rounding mode only runs of nines or zeros matter: pass a truthy `repeating` or, if `repeating`
-   * is null, pass `rm` as 1.
+   * rounding mode only runs of nines or zeros matter: pass `rm` as 1.
    */
-  function checkRoundingDigits(d, i, rm, repeating) {
+  function checkRoundingDigits(d, i, rm) {
     var di, k, r, rd;
 
     // Get the length of the first word of the array d.
@@ -2691,29 +2684,14 @@
     k = mathpow(10, LOG_BASE - i);
     rd = d[di] % k | 0;
 
-    if (repeating == null) {
-      if (i < 3) {
-        if (i == 0) rd = rd / 100 | 0;
-        else if (i == 1) rd = rd / 10 | 0;
-        r = rm < 4 && rd == 99999 || rm > 3 && rd == 49999 || rd == 50000 || rd == 0;
-      } else {
-        r = (rm < 4 && rd + 1 == k || rm > 3 && rd + 1 == k / 2) &&
-          (d[di + 1] / k / 100 | 0) == mathpow(10, i - 2) - 1 ||
-            (rd == k / 2 || rd == 0) && (d[di + 1] / k / 100 | 0) == 0;
-      }
+    if (i < 3) {
+      if (i == 0) rd = rd / 100 | 0;
+      else if (i == 1) rd = rd / 10 | 0;
+      r = rm < 4 && rd == 99999 || rm > 3 && rd == 49999 || rd == 50000 || rd == 0;
     } else {
-      if (i < 4) {
-        if (i == 0) rd = rd / 1000 | 0;
-        else if (i == 1) rd = rd / 100 | 0;
-        else if (i == 2) rd = rd / 10 | 0;
-        r = (repeating || rm < 4) && rd == 9999 || !repeating && rm > 3 && rd == 4999
-          || rd == 5000 || rd == 0;
-      } else {
-        r = ((repeating || rm < 4) && rd + 1 == k ||
-        (!repeating && rm > 3) && rd + 1 == k / 2) &&
-          (d[di + 1] / k / 1000 | 0) == mathpow(10, i - 3) - 1
-          || (rd == k / 2 || rd == 0) && (d[di + 1] / k / 1000 | 0) == 0;
-      }
+      r = (rm < 4 && rd + 1 == k || rm > 3 && rd + 1 == k / 2) &&
+        (d[di + 1] / k / 100 | 0) == mathpow(10, i - 2) - 1 ||
+          (rd == k / 2 || rd == 0) && (d[di + 1] / k / 100 | 0) == 0;
     }
 
     return r;
@@ -2785,11 +2763,13 @@
    * Return a new Decimal whose value is fn(x, wp, y, sd) with the sign `s`, correctly rounded to
    * `Ctor.precision` significant digits using rounding mode `Ctor.rounding`.
    * `fn` is `arccosine`, `arcsine`, `arctangent`, `arctangent2`, `arcosh`, `arsinh`, `artanh`,
-   * `hyperbolicCosine`, `hyperbolicSine` or `hyperbolicTangent`, and returns the absolute value of
-   * acos(x), asin(x), atan(x), atan2(y, x), acosh(x), asinh(x), atanh(x), cosh(x), sinh(x) or tanh(x),
-   * calculated using a working precision of wp significant digits, or `fn` is the kernel of `P.pow` or
-   * `P.log`, which uses `sd` instead of `wp`.
-   * `x`, and `y` if given, are finite and non-zero, and in the domain of the function.
+   * `hyperbolicCosine`, `hyperbolicSine`, `hyperbolicTangent`, `naturalExponential` or
+   * `naturalLogarithm`, and returns the value of acos(x), asin(x), atan(x), atan2(y, x), acosh(x),
+   * asinh(x), atanh(x), cosh(x), sinh(x), tanh(x), exp(x) or ln(x), or `fn` is the kernel of `P.pow` or
+   * `P.log`. The value is calculated using a working precision of wp significant digits, and its sign is
+   * ignored. Only the kernel of `P.pow` uses `sd`.
+   * `x`, and `y` if given, are finite and non-zero, and in the domain of the function. For `ln`, x is
+   * not 1.
    *
    * `isExact`, if given, is called when the result may be at or near a rounding boundary, with the
    * result rounded to sd + 1 significant digits, and returns true if that is the exact value. It is
@@ -2808,19 +2788,21 @@
    * Each window is only checked once. A more accurate result may turn its zeros into nines, or the
    * reverse, but it is then still a run of one or the other.
    *
-   * The error must be less than one unit in the 5th digit after sd. That
-   * requires 3k + 7m + 75 < 10^(wp-sd-6), from the error bounds in
-   * `arccotangent` and `arcoth`, or 18.6k + 12.4 < 10^(wp-sd-6), from those in `hyperbolicCosine`,
-   * `hyperbolicSine` and `hyperbolicTangent`. wp - sd - 6 is 2 plus the number of digits of sd, so the
-   * right side is more than 100 * sd, and it is at least 1000. As k < 104 and m < 1.31wp + 2 in the
-   * first case, and k <= 39 in the second, that is true for any sd. For `P.pow` and `P.log`, see the
-   * error bounds there.
+   * The error must be less than one unit in the 5th digit after sd. That requires the following, from
+   * the error bounds in the functions named, to be less than 10^(wp-sd-6):
+   *   3k + 7m + 75           `arccotangent` and `arcoth`, where k < 104 and m < 1.31wp + 2
+   *   18.6k + 12.4           `hyperbolicCosine`, `hyperbolicSine` and `hyperbolicTangent`, where k <= 39
+   *   0.45wp + 12            `naturalExponential`
+   *   0.9wp + 25             `naturalLogarithm`
+   * wp - sd - 6 is 2 plus the number of digits of sd, so 10^(wp-sd-6) is more than 100 * sd, and it is at
+   * least 1000, so that is true for any sd. For `P.pow` and `P.log`, see the error bounds there.
    *
-   * This ends, as the arccosine, arcsine and arctangent of these decimal numbers are transcendental
-   * (Lindemann-Weierstrass), so they are never on a rounding boundary. So is pi - a, where a is the
-   * arctangent of abs(y/x), as its tangent, -abs(y/x), is algebraic, and so are acosh(x), asinh(x) and
-   * atanh(x), as e to the power of each is algebraic, and cosh(x), sinh(x) and tanh(x), as each is
-   * algebraic in e^x. For `P.pow` and `P.log`, see `isExactPower`.
+   * This ends, as the arccosine, arcsine, arctangent, natural exponential and natural logarithm of these
+   * decimal numbers are transcendental (Lindemann-Weierstrass), so they are never on a rounding
+   * boundary. So is pi - a, where a is the arctangent of abs(y/x), as its tangent, -abs(y/x), is
+   * algebraic, and so are acosh(x), asinh(x) and atanh(x), as e to the power of each is algebraic, and
+   * cosh(x), sinh(x) and tanh(x), as each is algebraic in e^x. For `P.pow` and `P.log`, see
+   * `isExactPower`.
    */
   function correctlyRound(Ctor, x, fn, s, y, isExact) {
     var r, sd, t,
@@ -3616,7 +3598,7 @@
   /*
    * Return a new Dec whose value is the natural exponential of `x`, unrounded, calculated using a
    * working precision of `p` significant digits. `p` is at least 7, and `x` is finite and non-zero,
-   * with an exponent of at most 17. For use by `correctlyRound`.
+   * with an exponent of at most 17. For use by `correctlyRound` and `naturalLogarithm`.
    *
    * Taylor/Maclaurin series.
    *
@@ -4168,7 +4150,7 @@
       if (xdi >= k) {
         if (isTruncated) {
 
-          // Needed by `naturalExponential`, `naturalLogarithm` and `root`.
+          // Needed by `root`.
           for (; k++ <= xdi;) xd.push(0);
           w = rd = 0;
           digits = 1;
