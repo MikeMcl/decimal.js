@@ -568,7 +568,7 @@
    * Domain: [-1, 1]
    * Range: [0, pi]
    *
-   * acos(x) = 2*acot(sqrt((1 + x)/(1 - x)))
+   * acos(x) = 2*atan(sqrt(1 - x^2)/(1 + x))
    *
    * acos(0)       = pi/2
    * acos(-0)      = pi/2
@@ -700,7 +700,7 @@
    * Domain: [-1, 1]
    * Range: [-pi/2, pi/2]
    *
-   * asin(x) = acot(sqrt(1 - x^2)/x)    (x > 0)
+   * asin(x) = atan(x/sqrt(1 - x^2))
    *
    * asin(0)       = 0
    * asin(-0)      = -0
@@ -744,6 +744,7 @@
    * Domain: [-Infinity, Infinity]
    * Range: [-pi/2, pi/2]
    *
+   * atan(x) = v + atan((x - tan(v))/(1 + x*tan(v)))    where v is close to atan(x)
    * atan(x) = x - x^3/3 + x^5/5 - x^7/7 + ...
    *
    * atan(0)         = 0
@@ -2110,11 +2111,11 @@
    *  addAll                   compareWithin, sum
    *  addTo                    P.plus, plus, subtractFrom
    *  arccosine                P.inverseCosine
-   *  arccotangent             arccosine, arcsine, arctangent, arctangent2
    *  arcosh                   P.inverseHyperbolicCosine
    *  arcoth                   arcosh, arsinh, artanh
+   *  arcSeries                arctangent
    *  arcsine                  P.inverseSine
-   *  arctangent               P.inverseTangent
+   *  arctangent               P.inverseTangent, arccosine, arcsine, arctangent2
    *  arctangent2              atan2
    *  argumentList             maxOrMin, hypot, sum
    *  arsinh                   P.inverseHyperbolicSine, arcosh
@@ -2137,8 +2138,8 @@
    *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
    *                           parseNonDecimal, root, toStringExponential, toStringFixed
    *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
-   *                           P.toFraction, P.toNearest, P.toPower, arccosine, arccotangent,
-   *                           arcosh, arcoth, arcsine, arctangent, arctangent2, arsinh, artanh,
+   *                           P.toFraction, P.toNearest, P.toPower, arccosine, arcosh, arcoth,
+   *                           arcSeries, arcsine, arctangent, arctangent2, arsinh, artanh,
    *                           hyperbolicTangent, naturalExponential, naturalLogarithm, root,
    *                           tangent, taylorSeries, toLessThanHalfPi, toStringBinary, atan2
    *  factorTwosAndFives       isExactPower
@@ -2172,8 +2173,8 @@
    *  parseDigits              parseDecimal, Decimal
    *  parseNonDecimal          Decimal
    *  plus                     most of those that calculate a value
-   *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arccotangent, arcosh,
-   *                           arcoth, arcsine, arsinh, hyperbolicTangent, isExactPower,
+   *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arcosh, arcoth,
+   *                           arcsine, arctangent, arsinh, hyperbolicTangent, isExactPower,
    *                           tangent, hypot
    *  roundTo                  most of those that calculate a value
    *  setToZero                subtractFrom
@@ -2188,10 +2189,9 @@
    *  tinyPow                  cosine, sine
    *  toDec                    most of those that calculate a value
    *  toLessThanHalfPi         trig
-   *  toNumber                 P.toPower, hyperbolicSine, naturalLogarithm
-   *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arcsine, arctangent,
-   *                           arctangent2, arsinh, artanh, hyperbolicSine, root, toLessThanHalfPi,
-   *                           trig
+   *  toNumber                 P.toPower, arctangent, hyperbolicSine, naturalLogarithm
+   *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arctangent, arsinh,
+   *                           artanh, hyperbolicSine, root, toLessThanHalfPi, trig
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
    *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf, toNumber
    *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
@@ -2347,52 +2347,15 @@
 
   // Return acos(x), where -1 < x < 1. For use by `correctlyRound`. This and the functions like it below
   // return a Dec calculated using `p` significant digits, with each value truncated to that length.
-  // cot(acos(x) / 2) = sqrt((1 + x) / (1 - x))
+  // tan(acos(x) / 2) = sqrt(1 - x^2) / (1 + x)
+  // 1 - x and 1 + x are calculated exactly before being truncated, so that no digits are lost if x is
+  // close to 1 or -1.
   function arccosine(x, p) {
-    x = divide(plus(x, 1, p, 1), minus(ONE, x, p, 1), p, 1);
-    return times(arccotangent(root(x, 2, p, 1), p), 2, p, 1);
-  }
+    var y = plus(x, 1, p, 1);
 
+    x = root(times(minus(ONE, x, p, 1), y, p, 1), 2, p, 1);
 
-  /*
-   * Return the angle, greater than 0 and at most pi/2, whose cotangent is `c`, where c >= 0.
-   * Calculated using `p` significant digits.
-   *
-   * cot(a/2) = cot(a) + sqrt(cot(a)^2 + 1)
-   * atan(t) = t - t^3/3 + t^5/5 - t^7/7 + ...    where t = 1 / cot(a)
-   *
-   * Error bound, for use by `correctlyRound`:
-   * The relative error, including that of `c` and of the doubling in `arccosine` and `arctangent2`, is
-   * less than (3k + 7m + 75) * 10^(1-p), where k is the number of halvings and m is the number of terms.
-   * In units of 10^(1-p): c has an error of at most 5, and each halving adds at most 3. Neither a
-   * halving nor the final arctangent magnifies a relative error.
-   * Each term is calculated to the last digit of the sum, so it adds at most 7, but as the sum may lose
-   * a digit at the first subtraction, the first term may add ten times that. The division, the
-   * omitted terms and the final multiplications add at most 5.
-   */
-  function arccotangent(c, p) {
-    var i, k, r, sd, t, t2,
-      n = 1;
-
-    // Estimate the optimum number of halvings. Fewer are needed if the angle is already small.
-    // As p >= 10 there are at least two if c < 10, so t <= tan(pi/8) < 0.42.
-    k = Math.sqrt(p) / 2 + 1 - 3.4 * Math.max(c.e, 0);
-    k = k < 0 ? 0 : Math.min(k, MAX_HALVINGS) | 0;
-
-    for (i = k; i--;) c = plus(root(plus(times(c, c, p, 1), 1, p, 1), 2, p, 1), c, p, 1);
-
-    r = t = divide(ONE, c, p, 1);
-    t2 = times(t, t, p, 1);
-
-    // sd is the number of digits of the next power of t that can affect r.
-    while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
-      t = times(t, roundTo(toDec(t2), sd, 1), sd, 1);
-      n += 2;
-      c = divide(t, toDec(n), sd, 1);
-      r = n & 2 ? minus(r, c, p, 1) : plus(r, c, p, 1);
-    }
-
-    return times(r, mathpow(2, k), p, 1);
+    return times(arctangent(divide(x, y, p, 1), p), 2, p, 1);
   }
 
 
@@ -2474,18 +2437,129 @@
   }
 
 
-  // Return asin(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
-  // cot(asin(x)) = sqrt(1 - x^2) / x
-  function arcsine(x, p) {
-    var c = root(times(minus(ONE, x, p, 1), plus(x, 1, p, 1), p, 1), 2, p, 1);
-    return arccotangent(divide(c, toPositive(x), p, 1), p);
+  /*
+   * Return atan(x) if `s` is -1, or atanh(x) if `s` is 1, where abs(x) < 0.1 and x is not zero.
+   * Calculated using `p` significant digits. If `p` is so small that only the first term matters, which
+   * includes zero or less, return x.
+   *
+   * atan(x) = x - x^3/3 + x^5/5 - x^7/7 + ...
+   * atanh(x) = x + x^3/3 + x^5/5 + x^7/7 + ...
+   *
+   * Error bound:
+   * The relative error is less than (1.2m + 0.1) * 10^(1-p), where m is the number of terms after the
+   * first. If abs(x) < 10^-k, m < (p + 3.1) / 2k, as a term is only added if sd > 0.
+   * In units of 10^(1-p), each term adds less than 1.2: less than 0.07 from truncating z and the product
+   * to sd digits, 0.1 from truncating the quotient, and 1 from the addition. The terms left out add less
+   * than 0.1.
+   */
+  function arcSeries(x, p, s) {
+    var sd,
+      n = 1,
+      r = x,
+      t = x,
+      z = times(x, x, Math.max(p, 1), 1);
+
+    // Let z be -x^2 for atan(x), so that the signs of the terms alternate.
+    z.s = s;
+
+    // sd is the number of digits of the next term, before the division by n, that can affect r.
+    while ((sd = p + t.e + z.e + 2 - r.e) > 0) {
+      t = times(t, roundTo(toDec(z), sd, 1), sd, 1);
+      r = plus(r, divide(t, toDec(n += 2), sd, 1), p, 1);
+    }
+
+    return r;
   }
 
 
-  // Return atan(abs(x)), where x is non-zero. For use by `correctlyRound`.
-  // cot(atan(x)) = 1 / x
+  // Return asin(x), ignoring its sign, where 0 < abs(x) < 1. For use by `correctlyRound`.
+  // tan(asin(x)) = x / sqrt(1 - x^2)
+  function arcsine(x, p) {
+    var y = root(times(minus(ONE, x, p, 1), plus(x, 1, p, 1), p, 1), 2, p, 1);
+    return arctangent(divide(x, y, p, 1), p);
+  }
+
+
+  /*
+   * Return atan(abs(x)), where x is finite and non-zero, calculated using a working precision of `p`
+   * significant digits. `p` is at least 10. For use by `correctlyRound`, and by the functions above and
+   * below.
+   *
+   * Argument reduction:
+   *   atan(x) = v + atan(t)
+   *   where v = Math.atan(x) and t = tan(atan(x) - v) = (x * cos(v) - sin(v)) / (cos(v) + x * sin(v))
+   *
+   * If v has 16 correct digits, each term of the series for atan(t) gives about 32 more digits. The
+   * accuracy of `Math.atan` only affects the number of terms needed, not the result.
+   *
+   * cos(v) and sin(v) are found from w, the value of 2cos(a) - 2 for a = v/128, by doubling a:
+   *   w(a) = -a^2 + 2a^4/4! - 2a^6/6! + ...
+   *   w(2a) = w(a) * (w(a) + 4) = -(2sin(a))^2
+   *
+   * Error bound, for use by `correctlyRound`, where u = 10^(1-p):
+   * The relative error, including that of the argument passed by `arccosine`, `arcsine` or
+   * `arctangent2` and of what they do with the result, is less than (0.6p + 21)u.
+   * - Less than 5.5u from those functions, as the error of the argument is at most 4.5u and is not
+   *   magnified, and 1.1u from truncating x, or using 10^p for it.
+   * - If only the series is used, x < 0.1, so there are less than 0.5p + 1.6 terms after the first, and
+   *   the error is less than (0.6p + 2.1)u. See `arcSeries`.
+   * - Otherwise, it is less than (0.4p + 14)u, if the relative error of `Math.atan` is less than 0.001:
+   *   - The error of w is less than (0.24p + 1.1)u before the doublings, as each term adds less than
+   *     1.13u, and as each is less than 0.000015 times the last there are less than 0.21p + 0.9 of them.
+   *     A doubling adds less than 1.6u, and it does not magnify the error of w, as w is not less than
+   *     -2 before any of them. So after seven it is less than (0.24p + 12.3)u.
+   *   - The error of t, as a fraction of v, is then less than 0.65 times that, plus 3.8u from truncating
+   *     cos(v), sin(v) and x * cos(v).
+   *   - Less than (0.22p + 0.8)u from the series, and u from adding v.
+   */
   function arctangent(x, p) {
-    return arccotangent(divide(ONE, toPositive(x), p, 1), p);
+    var c, s, sd, t, v, w,
+      n = 2;
+
+    x = roundTo(toPositive(x), p, 1);
+
+    // If x > 10^p, atan(x) is within 10^-p of pi/2, so the value of x does not matter. Its exponent, if
+    // it is y/x from `arctangent2`, may be more than 2^53, and so too large to be exact.
+    if (x.e > p) x = toDec('1e' + p);
+
+    // If x is small, the series alone is faster. How small depends on p, as more terms are then needed,
+    // or on the length of x if that is short, as the terms are then faster to calculate. From timing, x
+    // must be less than 0.1 if p is under 100 or x has at most 28 digits, less than 0.01 if p is under
+    // 570 or x has at most 189 digits, and so on. If x.e < -300, x may be too small to be a number.
+    if (Math.min(p, 21 * x.d.length) < -470 * x.e - 840 || x.e < -300) return arcSeries(x, p, -1);
+
+    // t is v / 128. It has at most 17 significant digits, so the terms are fast to calculate.
+    t = toDec(Math.atan(toNumber(x)) / 128);
+    v = times(t, 128);
+
+    // Let s be -t^2, the first term, which each term is multiplied by to give the next.
+    w = t = s = times(t, t);
+    s.s = -1;
+
+    // sd is the number of digits of the next term that can affect w.
+    while ((sd = p + t.e + s.e + 2 - w.e) > 0) {
+      t = divide(times(t, roundTo(toDec(s), sd, 1), sd, 1), toDec(++n * ++n), sd, 1);
+      w = plus(w, t, p, 1);
+    }
+
+    // Double the angle eight times. After seven c is 2cos(v) - 2, and after eight w is -(2sin(v))^2.
+    for (n = 8; n--;) {
+      c = w;
+      w = times(w, plus(w, 4, p, 1), p, 1);
+    }
+
+    // c is 2cos(v) and s is 2sin(v).
+    c = plus(c, 2, p, 1);
+    s = root(toPositive(w), 2, p, 1);
+    t = minus(times(x, c, p, 1), s, p, 1);
+
+    // t is 0 if v is atan(x) to p digits.
+    if (!t.d[0]) return v;
+
+    t = divide(t, plus(times(x, s, p, 1), c, p, 1), p, 1);
+
+    // Only the digits of atan(t) that can affect the sum are needed.
+    return plus(v, arcSeries(t, p + t.e - v.e, -1), p, 1);
   }
 
 
@@ -2493,26 +2567,17 @@
    * Return the angle a whose tangent is abs(y/x), or if x < 0, pi - a, where x and y are finite and
    * non-zero. For use by `correctlyRound`.
    *
-   * cot(a) = abs(x/y)
-   *
    * As pi - a > pi/2 > a, the relative error of pi - a is at most 3 units of 10^(1-p) more than that of
-   * a, which with the smaller error of c is within the error bound in `arccotangent`.
-   * If abs(x/y) > 10^(p+1), a < 10^-(p+1) is negligible, so it is not calculated.
+   * a, which with that of y/x is within the error bound in `arctangent`.
    *
-   * The exponent of abs(x/y), and of its square, may be too large in magnitude to be exact, i.e. more
-   * than 2^53. If so, abs(x/y) is either so small or so large that the angle differs from pi/2 or pi, or
-   * from zero, by far less than any working precision could show, so an inexact exponent does not
-   * matter. `atan2` does not use this if x > 0 and abs(x/y) is that large.
+   * The exponent of y/x, and of its square, may be too large in magnitude to be exact, i.e. more than
+   * 2^53. If so, abs(y/x) is either so small or so large that the angle differs from pi or pi/2, or from
+   * zero, by far less than any working precision could show, so an inexact exponent does not matter.
+   * `atan2` does not use this if x > 0 and abs(y/x) is that small.
    */
   function arctangent2(x, p, y) {
-    var pi,
-      c = divide(toPositive(x), toPositive(y), p, 1);
-
-    if (x.s > 0) return arccotangent(c, p);
-
-    pi = getPi(p);
-
-    return c.e > p ? pi : minus(pi, arccotangent(c, p), p, 1);
+    var a = arctangent(divide(y, x, p, 1), p);
+    return x.s < 0 ? minus(getPi(p), a, p, 1) : a;
   }
 
 
@@ -2790,7 +2855,8 @@
    *
    * The error must be less than one unit in the 5th digit after sd. That requires the following, from
    * the error bounds in the functions named, to be less than 10^(wp-sd-6):
-   *   3k + 7m + 75           `arccotangent` and `arcoth`, where k < 104 and m < 1.31wp + 2
+   *   0.6wp + 21             `arccosine`, `arcsine`, `arctangent` and `arctangent2`
+   *   3k + 7m + 20           `arcoth`, where k < 104 and m < 1.31wp + 2
    *   18.6k + 12.4           `hyperbolicCosine`, `hyperbolicSine` and `hyperbolicTangent`, where k <= 39
    *   0.45wp + 12            `naturalExponential`
    *   0.9wp + 25             `naturalLogarithm`
