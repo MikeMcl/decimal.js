@@ -896,9 +896,9 @@
 
     // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
     // (u5), where a relative error d is less than d * 10^(sd+5) u5:
-    // ln(arg) and ln(base) each have a relative error less than (0.9wp + 25) * 10^(1-wp) (see
+    // ln(arg) and ln(base) each have a relative error less than (0.4wp + 13) * 10^(1-wp) (see
     // `naturalLogarithm`), and ln(10) and the quotient, truncated to wp digits, each have one less than
-    // 10^(1-wp). The total is less than (1.8wp + 51) * 10^(sd+6-wp) u5, which is less than 0.09 u5 for
+    // 10^(1-wp). The total is less than (0.8wp + 27) * 10^(sd+6-wp) u5, which is less than 0.05 u5 for
     // any sd.
     //
     // log[base](arg) is either rational, n/q, when arg^q = base^n, or transcendental
@@ -1977,11 +1977,11 @@
     // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
     // (u5), where a relative error d is less than d * 10^(sd+5) u5:
     // L = ln(x) calculated using at least W = wp + k digits (more on the first pass if k is less than
-    // estimated) has a relative error less than (0.9W + 25) * 10^(1-W) (see `naturalLogarithm`), and
+    // estimated) has a relative error less than (0.4W + 13) * 10^(1-W) (see `naturalLogarithm`), and
     // r = y*L is exact, so the error of r is less than abs(r) times that, which is less than
-    // (0.9wp + 41) * 10^(1-wp) as abs(r) < 10^k and k <= 17. That is a relative error of exp(r) of the
-    // same size, and `naturalExponential` adds less than (0.45wp + 12) * 10^(1-wp). The total is less
-    // than (1.35wp + 53) * 10^(sd+6-wp) u5, which is less than 0.08 u5 for any sd.
+    // (0.4wp + 20) * 10^(1-wp) as abs(r) < 10^k and k <= 17. That is a relative error of exp(r) of the
+    // same size, and `naturalExponential` adds less than (0.11wp + 5) * 10^(1-wp). The total is less
+    // than (0.51wp + 25) * 10^(sd+6-wp) u5, which is less than 0.04 u5 for any sd.
     //
     // x^y is exact only if y = n/q in lowest terms and x is the qth power of a rational number
     // (Gelfond-Schneider), so only an exact x^y can be on a rounding boundary or have a run of zeros
@@ -2529,11 +2529,11 @@
    * If 2 * x.e > p, then x^2 >= 10^(p+1), so x is y to within a relative 10^-(p+1).
    *
    * Error bound, for use by `correctlyRound`, where u = 10^(1-p):
-   * The relative error of this, and of `arcosh` and `artanh`, is less than (0.9p + 30)u.
+   * The relative error of this, and of `arcosh` and `artanh`, is less than (0.4p + 18)u.
    * - If the series is used, abs(x) < 0.1, so there are less than 0.5p + 1.5 terms after the first, and
    *   the error is less than (0.09p + 0.5)u (see `arcSeries`). The error of its argument is less than
    *   5u, which is magnified by less than 1.01, and multiplying by 2 adds less than u.
-   * - Otherwise, it is less than (0.9p + 25)u from `naturalLogarithm`, plus less than 4.5u:
+   * - Otherwise, it is less than (0.4p + 13)u from `naturalLogarithm`, plus less than 4.5u:
    *   - The error of x is u from truncating it, or 3u from `arcosh`, neither of which is magnified.
    *   - The other error of x + y is less than 2.6 * 10^x.e * u if x < 1, when asinh(x) > 0.88 * 10^x.e,
    *     and less than 2.2u if x >= 1, when asinh(x) > 0.88. So it adds less than 3u to the error of the
@@ -2807,10 +2807,10 @@
    * The error must be less than one unit in the 5th digit after sd. That requires the following, from
    * the error bounds in the functions named, to be less than 10^(wp-sd-6):
    *   0.1wp + 20             `arccosine`, `arcsine`, `arctangent` and `arctangent2`
-   *   0.9wp + 30             `arcosh`, `arsinh` and `artanh`
+   *   0.4wp + 18             `arcosh`, `arsinh` and `artanh`
    *   18.6k + 12.4           `hyperbolicCosine`, `hyperbolicSine` and `hyperbolicTangent`, where k <= 39
-   *   0.45wp + 12            `naturalExponential`
-   *   0.9wp + 25             `naturalLogarithm`
+   *   0.11wp + 5             `naturalExponential`
+   *   0.4wp + 13             `naturalLogarithm`
    * wp - sd - 6 is 2 plus the number of digits of sd, so 10^(wp-sd-6) is more than 100 * sd, and it is at
    * least 1000, so that is true for any sd. For `P.pow` and `P.log`, see the error bounds there.
    *
@@ -3639,8 +3639,8 @@
    *  exp(x) is non-terminating for any finite, non-zero x.
    *
    * Error bound, for use by `correctlyRound`, where p is its value on entry:
-   * The relative error is less than (1.3m + 3) * 10^(1-p), where m is the number of terms after the
-   * first two, and that is less than (0.45p + 12) * 10^(1-p).
+   * The relative error is less than (0.3m + 3) * 10^(1-p), where m is the number of terms after the
+   * first two, and that is less than (0.11p + 5) * 10^(1-p).
    * Values are truncated to W = p + ceil(0.302k) digits, or fewer for the terms. Let u = 10^(1-W), the
    * limit of the relative error of truncating to W digits, and a = x / 2^k, so abs(a) < 0.001.
    * - The truncation of x, and of the ceil(k / 53) quotients when it is divided by 2^k, each change the
@@ -3649,13 +3649,13 @@
    *   quotient are truncated to sd digits, which are errors of less than 0.1u, and the first two are
    *   divided by n, so with the error of the previous term, multiplied by a / n, the error of the term
    *   is less than 0.21u.
-   * - Each of the m + 1 additions adds less than u, and the terms left out total less than 0.06u.
-   * - So the relative error of the sum, which is more than 0.999, is less than (1.22m + 1.6)u.
+   * - The truncation of 1 + x adds less than u, and the terms left out total less than 0.06u.
+   * - So the relative error of the sum, which is more than 0.999, is less than (0.22m + 1.6)u.
    * - Each of the k squarings doubles the relative error and adds less than u, so the final relative
-   *   error is less than 2^k * (1.3m + 3)u, and 2^k <= 10^(W-p) as log10(2) < 0.302.
+   *   error is less than 2^k * (0.3m + 3)u, and 2^k <= 10^(W-p) as log10(2) < 0.302.
    * - A term is added only if sd > 0, and sd is at most W - 6 for the first and at least 3 less for
    *   each one after, so m < W/3 - 1. As k < 70 + 0.7 * sqrt(p), W < p + 22.2 + 0.212 * sqrt(p), which
-   *   gives 1.3m + 3 < 0.45p + 12.
+   *   gives 0.3m + 3 < 0.11p + 5.
    *
    */
   function naturalExponential(x, p) {
@@ -3677,10 +3677,10 @@
     t = x;
     r = plus(x, 1, p, 1);
 
-    // sd is the number of digits of the next term that can affect r.
+    // sd is the number of digits of the next term that matter. The sum is not rounded, as in `arcSeries`.
     while ((sd = p + t.e + x.e + 2) > 0) {
       t = divide(times(t, roundTo(toDec(x), sd, 1), sd, 1), toDec(++n), sd, 1);
-      r = plus(r, t, p, 1);
+      r = plus(r, t, p);
     }
 
     // Reverse the argument reduction.
@@ -3709,24 +3709,24 @@
    * affects the number of terms needed, not the result.
    *
    * Error bound, for use by `correctlyRound`, where p is its value on entry:
-   * The relative error is less than (0.9p + 25) * 10^(1-p).
+   * The relative error is less than (0.4p + 13) * 10^(1-p).
    * Let W = p + j be the digits used below, where j = -d, let u = 10^(1-W), and let n be the number of
    * terms after the first. abs(z) < 0.053, as j >= 2 if v is set to 0, and otherwise if the error of
    * `Math.log` is less than 0.1.
-   * The absolute error of ln(c) is the total of the following, which is less than 0.45W + 0.34n + 14.6
+   * The absolute error of ln(c) is the total of the following, which is less than 0.11W + 0.34n + 7.6
    * times u:
    * - Less than u from truncating c to W digits.
-   * - Less than (0.45W + 12)u from the relative error of e^v (see `naturalExponential`), if v is not 0.
+   * - Less than (0.11W + 5)u from the relative error of e^v (see `naturalExponential`), if v is not 0.
    * - Less than 0.4u from the three truncations in calculating z, as 2 * abs(z) < 0.106.
    * - Less than (0.34n + 0.2)u from the series, which is calculated to q = W + z.e digits, so its error
    *   before it is doubled is less than (0.17n + 0.1) * 10^(z.e+1-q) (see `arcSeries`).
    * - Less than u from adding v.
    * n < (q + 3) / 2.55 (see `arcSeries`), as abs(z) < 0.053 < 10^-1.275. If v is 0, z.e <= -j, as
    * abs(z) < 0.53 * 10^(1-j), so q <= p. If v is not 0, q <= W - 2, and j < 0.006p + 2 as
-   * W >= 170j - 290. So in either case n < 0.4p + 1.2, and the error is less than (0.6p + 16)u.
-   * If m is 0, abs(ln(c)) > 0.69 * 10^-j, so the relative error is less than (0.9p + 25) * 10^(1-p).
+   * W >= 170j - 290. So in either case n < 0.4p + 1.2, and the error is less than (0.25p + 8.3)u.
+   * If m is 0, abs(ln(c)) > 0.69 * 10^-j, so the relative error is less than (0.4p + 13) * 10^(1-p).
    * If m is not 0, j is 0 and abs(ln(x)) > 1.15 * abs(m), so the relative error is less than
-   * (0.53p + 14)u, plus less than 1.1u from truncating ln(10) and the result.
+   * (0.22p + 7.3)u, plus less than 1.1u from truncating ln(10) and the result.
    *
    */
   function naturalLogarithm(x, p) {
