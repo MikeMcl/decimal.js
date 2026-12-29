@@ -99,6 +99,8 @@ export declare class Decimal {
   div(x: Decimal.Value): Decimal;
 
   dividedToIntegerBy(x: Decimal.Value): Decimal;
+  idiv(x: Decimal.Value): Decimal;
+  /** @deprecated Use `idiv` instead. */
   divToInt(x: Decimal.Value): Decimal;
 
   equals(x: Decimal.Value, tolerance?: Decimal.Value): boolean;

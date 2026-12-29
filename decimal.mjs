@@ -161,7 +161,7 @@ P.toStringTag = tag;
  *  cubeRoot                  cbrt
  *  decimalPlaces             dp
  *  dividedBy                 div
- *  dividedToIntegerBy        divToInt
+ *  dividedToIntegerBy        idiv
  *  equals                    eq
  *  floor
  *  greaterThan               gt
@@ -389,8 +389,10 @@ P.dividedBy = P.div = function (y) {
  * Return a new Decimal whose value is the integer part of dividing the value of this Decimal
  * by the value of `y`, rounded to `precision` significant digits using rounding mode `rounding`.
  *
+ * `divToInt` is a deprecated alias, kept for compatibility. Use `idiv` instead.
+ *
  */
-P.dividedToIntegerBy = P.divToInt = function (y) {
+P.dividedToIntegerBy = P.idiv = P.divToInt = function (y) {
   var x = this,
     Ctor = x.constructor;
   return new Ctor(roundTo(divide(x, new Ctor(y), 0, 1, 1), Ctor.precision, Ctor.rounding));

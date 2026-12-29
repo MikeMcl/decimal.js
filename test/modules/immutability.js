@@ -116,7 +116,7 @@ T('immutability', function () {
     x = a.dividedToIntegerBy(b);
     t(a, aa);
     t(b, bb);
-    y = a.divToInt(b);
+    y = a.idiv(b);
     t(a, aa);
     t(b, bb);
 

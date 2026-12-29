@@ -618,13 +618,13 @@ var OPERATIONS = {
     return { args: [x, y], code: 'x.div(y)', expected: roundRatio(x.m, y.m, x.e - y.e, p, rm), scale: 'first' };
   },
 
-  divToInt: function (p, rm) {
+  idiv: function (p, rm) {
     var y = randomSign(randomValue()),
       x = randomSign(chance(0.7) ? multiply(nearBoundary(p, randomInt(-3, 60)), y) : randomValue()),
       t = align(x, y);
     return {
       args: [x, y],
-      code: 'x.divToInt(y)',
+      code: 'x.idiv(y)',
       expected: roundTo(exact(divideToInteger(t[0], t[1], 1)), p, rm),
       scale: 'none'
     };

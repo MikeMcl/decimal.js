@@ -3,8 +3,12 @@ if (typeof T === 'undefined') require('../setup');
 T('dividedToIntegerBy', function () {
 
   function t(dividend, divisor, expected) {
-    T.assertEqual(expected, new Decimal(dividend).divToInt(divisor).valueOf());
+    T.assertEqual(expected, new Decimal(dividend).idiv(divisor).valueOf());
   }
+
+  // `divToInt` is a deprecated alias.
+  T.assert(Decimal.prototype.divToInt === Decimal.prototype.idiv);
+  T.assert(Decimal.prototype.dividedToIntegerBy === Decimal.prototype.idiv);
 
   Decimal.config({
     precision: 100,

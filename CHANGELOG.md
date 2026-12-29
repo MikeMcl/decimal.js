@@ -16,6 +16,7 @@
 * #251 `toFormat`, which was removed in v5.0.0, is restored. It returns the value as a string with grouped digits, e.g. `'1,234,567.89'`. The format can be set by the new `format` configuration property, or for each call.
 * #156 `rootn`, which returns the nth root.
 * #256 `toBigInt`.
+* `idiv`, as the shorter alias of `dividedToIntegerBy`. The previous alias, `divToInt`, is deprecated but still works.
 * `ln`, `log`, `log2`, `log10`, `pow` and the trigonometric methods are no longer limited by the 1025-digit precision of the internal constants LN10 and PI, and no longer throw if that precision is exceeded. The constants are now calculated when needed.
 * `cos`, `sin` and `tan` accept a value with an exponent of up to 10000, rather than throwing if it is more than about 1000.
 * `toDecimalPlaces`, `toFixed` and `toFormat` accept a negative number of decimal places.

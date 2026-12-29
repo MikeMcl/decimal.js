@@ -122,6 +122,8 @@ export declare class Decimal {
   div(x: DecimalValue): Decimal;
 
   dividedToIntegerBy(x: DecimalValue): Decimal;
+  idiv(x: DecimalValue): Decimal;
+  /** @deprecated Use `idiv` instead. */
   divToInt(x: DecimalValue): Decimal;
 
   equals(x: DecimalValue, tolerance?: DecimalValue): boolean;

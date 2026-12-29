@@ -147,7 +147,7 @@ li span{float:right;margin-right:10px;color:#c0c0c0}
       <li><a href="#cbrt"         >cubeRoot                </a><span>cbrt</span>    </li>
       <li><a href="#dp"           >decimalPlaces           </a><span>dp</span>      </li>
       <li><a href="#div"          >dividedBy               </a><span>div</span>     </li>
-      <li><a href="#divToInt"     >dividedToIntegerBy      </a><span>divToInt</span></li>
+      <li><a href="#idiv"         >dividedToIntegerBy      </a><span>idiv</span>    </li>
       <li><a href="#eq"           >equals                  </a><span>eq</span>      </li>
       <li><a href="#floor"        >floor                   </a>                     </li>
       <li><a href="#gt"           >greaterThan             </a><span>gt</span>      </li>
@@ -1638,8 +1638,8 @@ x.div(5)                   // '71'</pre>
 
 
 
-    <h5 id="divToInt">
-      dividedToIntegerBy<code class='inset'>.divToInt(x) <i>&rArr; Decimal</i></code>
+    <h5 id="idiv">
+      <a id="divToInt"></a>dividedToIntegerBy<code class='inset'>.idiv(x) <i>&rArr; Decimal</i></code>
     </h5>
     <p><code>x</code>: <a href='#value'><i>value</i></a></p>
     <p>
@@ -1651,7 +1651,11 @@ x.div(5)                   // '71'</pre>
 x = new Decimal(5)
 y = new Decimal(3)
 x.dividedToIntegerBy(y)     // '1'
-x.divToInt(0.7)             // '7'</pre>
+x.idiv(0.7)                 // '7'</pre>
+    <p>
+      <code>divToInt</code> is a deprecated alias of this method, kept for compatibility. Use
+      <code>idiv</code> instead.
+    </p>
 
 
 
@@ -3354,7 +3358,7 @@ parse('Infinity')              // throws</pre>
         <code>new Decimal('1e1000000000').toFixed()</code>. This applies to
         <a href='#toFixed'><code>toFixed</code></a>, <a href='#toFormat'><code>toFormat</code></a>,
         <a href='#toBigInt'><code>toBigInt</code></a>,
-        <a href='#divToInt'><code>dividedToIntegerBy</code></a>,
+        <a href='#idiv'><code>dividedToIntegerBy</code></a>,
         <a href='#toFraction'><code>toFraction</code></a>,
         <a href='#toBinary'><code>toBinary</code></a>,
         <a href='#toHex'><code>toHexadecimal</code></a> and
