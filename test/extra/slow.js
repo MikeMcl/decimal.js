@@ -9,6 +9,7 @@ console.log('\n Testing decimal.js (slow tests)\n');
 [
   'acos',
   'asin',
+  'asinh',
   'atan',
   'ln',
   'tan',

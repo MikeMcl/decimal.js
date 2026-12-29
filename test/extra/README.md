@@ -22,8 +22,9 @@ quick. As a guide, `npm test` should take less than a second on most machines, a
 `test/modules` much more than 100 ms. The modules in `slow/` are in the same format, and each can also
 be run on its own. They hold most of the `acos`, `asin` and `atan` tests with a precision above 30 or
 with long runs of zeros or nines after the rounding position, `tan` of arguments near pi/4 with 700 or
-more digits, results of `ln`, `log` and `pow` with 1000 or more digits, and those of `sin`, `cos` and
-`tan` that need more than 1000 digits of pi. They take about a second.
+more digits, results of `ln`, `log` and `pow` with 1000 or more digits, results of `asinh`, `acosh` and
+`atanh` with 7000 or more digits, and those of `sin`, `cos` and `tan` that need more than 1000 digits of
+pi. They take about a second.
 
 From the root directory:
 
