@@ -135,11 +135,6 @@
     // The limit on the argument to `rootn`. It must be less than 2^31 as `checkInt32` is used.
     MAX_ROOT_DEGREE = 1e9,
 
-    // The limit on the number of times an inverse trigonometric function halves its angle, and on
-    // the number of halvings an inverse hyperbolic function adds to those for a large angle.
-    // It must be at most 53, so that 2 to the power of it is exact.
-    MAX_HALVINGS = 50,
-
     LOG10_2 = 0.3010299956639812,  // log[10](2)
     LOG10_5 = 0.6989700043360189,  // log[10](5)
     LOG10_E = 0.4342944819032518,  // log[10](e) = 1/ln(10)
@@ -606,7 +601,7 @@
    * Domain: [1, Infinity]
    * Range: [0, Infinity]
    *
-   * acosh(x) = 2*acoth(sqrt((x + 1)/(x - 1)))
+   * acosh(x) = ln(x + sqrt(x^2 - 1))
    *
    * acosh(x < 1)     = NaN
    * acosh(NaN)       = NaN
@@ -636,7 +631,7 @@
    * Domain: [-Infinity, Infinity]
    * Range: [-Infinity, Infinity]
    *
-   * asinh(x) = 2*acoth((1 + sqrt(1 + x^2))/x)    (x > 0)
+   * asinh(x) = ln(x + sqrt(x^2 + 1))
    *
    * asinh(NaN)       = NaN
    * asinh(Infinity)  = Infinity
@@ -666,7 +661,7 @@
    * Domain: [-1, 1]
    * Range: [-Infinity, Infinity]
    *
-   * atanh(x) = acoth(1/x)
+   * atanh(x) = ln((1 + x)/(1 - x)) / 2
    *
    * atanh(|x| > 1)   = NaN
    * atanh(NaN)       = NaN
@@ -2112,8 +2107,7 @@
    *  addTo                    P.plus, plus, subtractFrom
    *  arccosine                P.inverseCosine
    *  arcosh                   P.inverseHyperbolicCosine
-   *  arcoth                   arcosh, arsinh, artanh
-   *  arcSeries                arctangent
+   *  arcSeries                arctangent, arsinh, artanh, naturalLogarithm
    *  arcsine                  P.inverseSine
    *  arctangent               P.inverseTangent, arccosine, arcsine, arctangent2
    *  arctangent2              atan2
@@ -2138,8 +2132,8 @@
    *  digitsToString           P.toBigInt, P.toFraction, P.toPower, factorTwosAndFives, isIntPow,
    *                           parseNonDecimal, root, toStringExponential, toStringFixed
    *  divide                   P.dividedBy, P.dividedToIntegerBy, P.logarithm, P.modulo,
-   *                           P.toFraction, P.toNearest, P.toPower, arccosine, arcosh, arcoth,
-   *                           arcSeries, arcsine, arctangent, arctangent2, arsinh, artanh,
+   *                           P.toFraction, P.toNearest, P.toPower, arccosine, arcSeries,
+   *                           arcsine, arctangent, arctangent2, arsinh, artanh,
    *                           hyperbolicTangent, naturalExponential, naturalLogarithm, root,
    *                           tangent, taylorSeries, toLessThanHalfPi, toStringBinary, atan2
    *  factorTwosAndFives       isExactPower
@@ -2167,15 +2161,15 @@
    *  minus                    most of those that calculate a value
    *  multiplyBy               P.times, times
    *  naturalExponential       P.naturalExponential, P.toPower, naturalLogarithm
-   *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower
+   *  naturalLogarithm         P.logarithm, P.naturalLogarithm, P.toPower, arsinh, artanh
    *  nonFiniteToString        toStringBinary, toStringExponential, toStringFixed
    *  parseDecimal             toDec, Decimal
    *  parseDigits              parseDecimal, Decimal
    *  parseNonDecimal          Decimal
    *  plus                     most of those that calculate a value
-   *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arcosh, arcoth,
-   *                           arcsine, arctangent, arsinh, hyperbolicTangent, isExactPower,
-   *                           tangent, hypot
+   *  root                     P.cubeRoot, P.rootn, P.squareRoot, arccosine, arcosh, arcsine,
+   *                           arctangent, arsinh, hyperbolicTangent, isExactPower, tangent,
+   *                           hypot
    *  roundTo                  most of those that calculate a value
    *  setToZero                subtractFrom
    *  sine                     P.hyperbolicTangent, P.inverseHyperbolicSine, P.inverseTangent,
@@ -2191,7 +2185,7 @@
    *  toLessThanHalfPi         trig
    *  toNumber                 P.toPower, arctangent, hyperbolicSine, naturalLogarithm
    *  toPositive               P.hyperbolicTangent, P.modulo, P.toFraction, arctangent, arsinh,
-   *                           artanh, hyperbolicSine, root, toLessThanHalfPi, trig
+   *                           hyperbolicSine, root, toLessThanHalfPi, trig
    *  toStringBinary           P.toBinary, P.toHexadecimal, P.toOctal
    *  toStringExponential      P.toExponential, P.toPrecision, P.toString, P.valueOf, toNumber
    *  toStringFixed            P.toFixed, P.toPrecision, P.toString, P.valueOf, toStringBinary
@@ -2362,95 +2356,36 @@
   /*
    * Return acosh(x), where x > 1. For use by `correctlyRound`.
    *
-   * coth(acosh(x)/2) - 1 = sqrt((x + 1)/(x - 1)) - 1 = 2/(d + sqrt(d(d + 2)))    where d = x - 1
+   * acosh(x) = asinh(s)    where s = sqrt(x^2 - 1) = sqrt(d(d + 2)) and d = x - 1
    *
-   * d is calculated exactly, so that no digits are lost if x is close to 1, and then truncated to p
-   * digits. As all the values are positive, the relative error of the argument of `arcoth` is then at
-   * most 5 units of 10^(1-p).
-   * If 2 * x.e > p, then x^2 > 10^(p+1), and asinh(x) - acosh(x) < 1/x^2 < 10^-(p+1), which is
-   * negligible as acosh(x) > 1, so use `arsinh`, which does not square x.
+   * d is calculated exactly before being truncated, so that no digits are lost if x is close to 1. The
+   * relative error of s is then at most 3 units of 10^(1-p). See the error bound in `arsinh`, which is
+   * passed x as the value of sqrt(s^2 + 1).
+   * If 2 * x.e > p, then x^2 >= 10^(p+1), so x is s to within a relative 10^-(p+1).
    */
   function arcosh(x, p) {
-    var d;
+    var d = minus(x, 1, p, 1),
+      s = 2 * x.e > p ? x : root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1);
 
-    if (2 * x.e > p) return arsinh(x, p);
-
-    d = minus(x, 1, p, 1);
-    d = plus(d, root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1), p, 1);
-
-    return times(arcoth(divide(toDec(2), d, p, 1), p), 2, p, 1);
-  }
-
-
-  /*
-   * Return the value a > 0 whose hyperbolic cotangent is 1 + d, where d > 0.
-   * Calculated using `p` significant digits.
-   *
-   * coth(a/2) - 1 = d + sqrt(d(d + 2))    where d = coth(a) - 1
-   * atanh(t) = t + t^3/3 + t^5/5 + ...    where t = tanh(a) = 1 / (1 + d)
-   *
-   * As `arccotangent`, but for the hyperbolic cotangent. Using coth(a) - 1 rather than coth(a) means
-   * that no digits are lost when a is large, and all the values are positive.
-   *
-   * Error bound, for use by `correctlyRound`:
-   * The relative error, including that of `d` and of the doubling or quadrupling in `arcosh` and
-   * `arsinh`, is less than (3k + 7m + 20) * 10^(1-p), where k is the number of halvings and m is the
-   * number of terms.
-   * In units of 10^(1-p): d has an error of at most 9, and each halving adds at most 3, as all its
-   * values are positive. Neither the halvings nor the series magnify the error of d, as the relative
-   * condition number of a halving is between 1/2 and 1, and that of a with respect to d is
-   * 1/((d + 2)a), which is less than 1. 1 + d and t add at most 2, which the series magnifies by less
-   * than 1.1, as t < 0.25.
-   * Each term is calculated to the last digit of the sum, so it adds at most 7. As the terms are all
-   * positive, the sum, unlike that in `arccotangent`, cannot lose a digit. The final multiplications
-   * add at most 3.
-   */
-  function arcoth(d, p) {
-    var c, i, k, r, sd, t, t2,
-      n = 1;
-
-    // Estimate the optimum number of halvings, as in `arccotangent`. If d < 1, a < 1.16m + 1, where
-    // m = -d.e, which may be large, so first halve it about log2(1.16m + 1) more times to make it less
-    // than 1. As p >= 10 there are at least two other halvings if d < 10, so t < tanh(0.25) < 0.25,
-    // and if d >= 10 then t < 1/11. So there are fewer terms than in `arccotangent`.
-    k = Math.sqrt(p) / 2 + 1 - 3.4 * Math.max(d.e, 0);
-    k = k < 0 ? 0 : Math.min(k, MAX_HALVINGS) | 0;
-    if (d.e < 0) k += Math.log(1.16 * -d.e + 1) / Math.LN2 + 1 | 0;
-
-    for (i = k; i--;) d = plus(d, root(times(d, plus(d, 2, p, 1), p, 1), 2, p, 1), p, 1);
-
-    r = t = divide(ONE, plus(d, 1, p, 1), p, 1);
-    t2 = times(t, t, p, 1);
-
-    // sd is the number of digits of the next power of t that can affect r.
-    while ((sd = p + t.e + t2.e + 1 - r.e) > 0) {
-      t = times(t, roundTo(toDec(t2), sd, 1), sd, 1);
-      n += 2;
-      c = divide(t, toDec(n), sd, 1);
-      r = plus(r, c, p, 1);
-    }
-
-    // Multiply by 2^k in parts of at most 2^53, as k may be more than 53 (see `MAX_HALVINGS`).
-    for (; k > 0; k -= 53) r = times(r, mathpow(2, Math.min(k, 53)), p, 1);
-
-    return r;
+    return arsinh(s, p, x);
   }
 
 
   /*
    * Return atan(x) if `s` is -1, or atanh(x) if `s` is 1, where abs(x) < 0.1 and x is not zero.
-   * Calculated using `p` significant digits. If `p` is so small that only the first term matters, which
-   * includes zero or less, return x.
+   * Calculated to about `p` significant digits. If `p` is so small that only the first term matters,
+   * which includes zero or less, return x.
    *
    * atan(x) = x - x^3/3 + x^5/5 - x^7/7 + ...
    * atanh(x) = x + x^3/3 + x^5/5 + x^7/7 + ...
    *
    * Error bound:
-   * The relative error is less than (1.2m + 0.1) * 10^(1-p), where m is the number of terms after the
-   * first. If abs(x) < 10^-k, m < (p + 3.1) / 2k, as a term is only added if sd > 0.
-   * In units of 10^(1-p), each term adds less than 1.2: less than 0.07 from truncating z and the product
-   * to sd digits, 0.1 from truncating the quotient, and 1 from the addition. The terms left out add less
-   * than 0.1.
+   * The error is less than (0.17m + 0.1) * 10^(x.e+1-p), where m is the number of terms after the first,
+   * so the relative error is less than (0.18m + 0.2) * 10^(1-p).
+   * If abs(x) < 10^-k, m < (p + 3) / 2k, as a term is only added if sd > 0.
+   * In units of 10^(x.e+1-p), each term adds less than 0.17: less than 0.07 from truncating z and the
+   * product to sd digits, as they are then divided by n >= 3, and 0.1 from truncating the quotient. The
+   * terms left out add less than 0.1.
    */
   function arcSeries(x, p, s) {
     var sd,
@@ -2462,10 +2397,11 @@
     // Let z be -x^2 for atan(x), so that the signs of the terms alternate.
     z.s = s;
 
-    // sd is the number of digits of the next term, before the division by n, that can affect r.
-    while ((sd = p + t.e + z.e + 2 - r.e) > 0) {
+    // sd is the number of digits of the next term, before the division by n, that matter. The sum is
+    // not rounded, as each term ends only a few digits after the p digits needed, so it stays short.
+    while ((sd = p + t.e + z.e + 2 - x.e) > 0) {
       t = times(t, roundTo(toDec(z), sd, 1), sd, 1);
-      r = plus(r, divide(t, toDec(n += 2), sd, 1), p, 1);
+      r = plus(r, divide(t, toDec(n += 2), sd, 1), p);
     }
 
     return r;
@@ -2498,19 +2434,19 @@
    *
    * Error bound, for use by `correctlyRound`, where u = 10^(1-p):
    * The relative error, including that of the argument passed by `arccosine`, `arcsine` or
-   * `arctangent2` and of what they do with the result, is less than (0.6p + 21)u.
+   * `arctangent2` and of what they do with the result, is less than (0.1p + 20)u.
    * - Less than 5.5u from those functions, as the error of the argument is at most 4.5u and is not
    *   magnified, and 1.1u from truncating x, or using 10^p for it.
-   * - If only the series is used, x < 0.1, so there are less than 0.5p + 1.6 terms after the first, and
-   *   the error is less than (0.6p + 2.1)u. See `arcSeries`.
-   * - Otherwise, it is less than (0.4p + 14)u, if the relative error of `Math.atan` is less than 0.001:
-   *   - The error of w is less than (0.24p + 1.1)u before the doublings, as each term adds less than
-   *     1.13u, and as each is less than 0.000015 times the last there are less than 0.21p + 0.9 of them.
+   * - If only the series is used, x < 0.1, so there are less than 0.5p + 1.5 terms after the first, and
+   *   the error is less than (0.09p + 0.5)u. See `arcSeries`.
+   * - Otherwise, it is less than (0.07p + 13)u, if the relative error of `Math.atan` is less than 0.001:
+   *   - The error of w is less than (0.03p + 0.2)u before the doublings, as each term adds less than
+   *     0.12u, and as each is less than 0.000015 times the last there are less than 0.21p + 0.9 of them.
    *     A doubling adds less than 1.6u, and it does not magnify the error of w, as w is not less than
-   *     -2 before any of them. So after seven it is less than (0.24p + 12.3)u.
+   *     -2 before any of them. So after seven it is less than (0.03p + 11.4)u.
    *   - The error of t, as a fraction of v, is then less than 0.65 times that, plus 3.8u from truncating
    *     cos(v), sin(v) and x * cos(v).
-   *   - Less than (0.22p + 0.8)u from the series, and u from adding v.
+   *   - Less than (0.04p + 0.3)u from the series, and u from adding v.
    */
   function arctangent(x, p) {
     var c, s, sd, t, v, w,
@@ -2536,10 +2472,10 @@
     w = t = s = times(t, t);
     s.s = -1;
 
-    // sd is the number of digits of the next term that can affect w.
+    // sd is the number of digits of the next term that matter. The sum is not rounded, as in `arcSeries`.
     while ((sd = p + t.e + s.e + 2 - w.e) > 0) {
       t = divide(times(t, roundTo(toDec(s), sd, 1), sd, 1), toDec(++n * ++n), sd, 1);
-      w = plus(w, t, p, 1);
+      w = plus(w, t, p);
     }
 
     // Double the angle eight times. After seven c is 2cos(v) - 2, and after eight w is -(2sin(v))^2.
@@ -2582,40 +2518,55 @@
 
 
   /*
-   * Return asinh(abs(x)), where x is non-zero. For use by `correctlyRound` and `arcosh`.
+   * Return asinh(abs(x)), where x is finite and non-zero, calculated using a working precision of `p`
+   * significant digits. `p` is at least 10. `y`, if given, is the value of sqrt(x^2 + 1). For use by
+   * `correctlyRound` and `arcosh`.
    *
-   * coth(asinh(x)/2) - 1 = (1 + sqrt(1 + x^2))/x - 1 = (1 + 1/(x + sqrt(x^2 + 1)))/x
+   * asinh(x) = ln(x + y)                  where y = sqrt(x^2 + 1)
+   *          = 2 * atanh(x / (1 + y))     which is used if x is small
    *
-   * x is truncated to p digits. As all the values are positive, the relative error of the argument of
-   * `arcoth` is then at most 8 units of 10^(1-p).
-   * If 2 * x.e > p, then x^2 > 10^(p+1), so sqrt(x^2 + 1) is x to within a relative 10^-(p+1)/2.
-   * If x.e > 2p, then x > 10^(2p+1), and coth(asinh(x)/4) - 1 is 1/sqrt(x/2) to within a relative
-   * 10^-p, so use that.
+   * If x < 1, x + y is only a little more than 1, so -x.e more digits are used for it.
+   * If 2 * x.e > p, then x^2 >= 10^(p+1), so x is y to within a relative 10^-(p+1).
+   *
+   * Error bound, for use by `correctlyRound`, where u = 10^(1-p):
+   * The relative error of this, and of `arcosh` and `artanh`, is less than (0.9p + 30)u.
+   * - If the series is used, abs(x) < 0.1, so there are less than 0.5p + 1.5 terms after the first, and
+   *   the error is less than (0.09p + 0.5)u (see `arcSeries`). The error of its argument is less than
+   *   5u, which is magnified by less than 1.01, and multiplying by 2 adds less than u.
+   * - Otherwise, it is less than (0.9p + 25)u from `naturalLogarithm`, plus less than 4.5u:
+   *   - The error of x is u from truncating it, or 3u from `arcosh`, neither of which is magnified.
+   *   - The other error of x + y is less than 2.6 * 10^x.e * u if x < 1, when asinh(x) > 0.88 * 10^x.e,
+   *     and less than 2.2u if x >= 1, when asinh(x) > 0.88. So it adds less than 3u to the error of the
+   *     result, or less than 1.2u if y is given, as then it is only from truncating the sum.
+   *   - In `artanh`, the error of the quotient is less than 3.1 * 10^x.e * u, and its logarithm is more
+   *     than 2 * 10^x.e in magnitude, so it adds less than 1.6u, and multiplying by 0.5 adds less than u.
    */
-  function arsinh(x, p) {
-    var y;
+  function arsinh(x, p, y) {
+
+    // As in `arctangent`, but the length of x does not matter, as x / (1 + y) has p digits.
+    var isSmall = p < -470 * x.e - 840,
+      wp = isSmall ? p : p - Math.min(x.e, 0);
 
     x = roundTo(toPositive(x), p, 1);
+    y = y || (2 * x.e > p ? x : root(plus(times(x, x, wp, 1), 1, wp, 1), 2, wp, 1));
 
-    if (x.e > 2 * p) {
-      y = divide(ONE, root(times(x, 0.5, p, 1), 2, p, 1), p, 1);
-      return times(arcoth(y, p), 4, p, 1);
-    }
-
-    y = 2 * x.e > p ? x : root(plus(times(x, x, p, 1), 1, p, 1), 2, p, 1);
-    y = plus(divide(ONE, plus(x, y, p, 1), p, 1), 1, p, 1);
-
-    return times(arcoth(divide(y, x, p, 1), p), 2, p, 1);
+    return isSmall
+      ? times(arcSeries(divide(x, plus(y, 1, p, 1), p, 1), p, 1), 2, p, 1)
+      : naturalLogarithm(plus(x, y, wp, 1), p);
   }
 
 
-  // Return atanh(abs(x)), where 0 < abs(x) < 1. For use by `correctlyRound`.
-  // coth(atanh(x)) - 1 = (1 - x)/x
-  // 1 - x is calculated exactly, so that no digits are lost if x is close to 1, so the relative error
-  // of the argument of `arcoth` is at most 1 unit of 10^(1-p).
+  // Return atanh(x), where 0 < abs(x) < 1. For use by `correctlyRound`.
+  // atanh(x) = ln((1 + x) / (1 - x)) / 2. If x is small its series alone is faster, as in `arctangent`.
+  // 1 - x and 1 + x are calculated exactly before being truncated, so that no digits are lost if x is
+  // close to 1 or -1. As their quotient may be close to 1, -x.e more digits are used for it.
+  // See the error bound in `arsinh`.
   function artanh(x, p) {
-    x = toPositive(x);
-    return arcoth(divide(minus(ONE, x, p), x, p, 1), p);
+    var wp = p - x.e;
+
+    return Math.min(p, 21 * x.d.length) < -470 * x.e - 840
+      ? arcSeries(roundTo(toDec(x), p, 1), p, 1)
+      : times(naturalLogarithm(divide(plus(x, 1, wp, 1), minus(ONE, x, wp, 1), wp, 1), p), 0.5, p, 1);
   }
 
 
@@ -2855,8 +2806,8 @@
    *
    * The error must be less than one unit in the 5th digit after sd. That requires the following, from
    * the error bounds in the functions named, to be less than 10^(wp-sd-6):
-   *   0.6wp + 21             `arccosine`, `arcsine`, `arctangent` and `arctangent2`
-   *   3k + 7m + 20           `arcoth`, where k < 104 and m < 1.31wp + 2
+   *   0.1wp + 20             `arccosine`, `arcsine`, `arctangent` and `arctangent2`
+   *   0.9wp + 30             `arcosh`, `arsinh` and `artanh`
    *   18.6k + 12.4           `hyperbolicCosine`, `hyperbolicSine` and `hyperbolicTangent`, where k <= 39
    *   0.45wp + 12            `naturalExponential`
    *   0.9wp + 25             `naturalLogarithm`
@@ -3742,7 +3693,7 @@
   /*
    * Return a new Dec whose value is the natural logarithm of `x`, unrounded, calculated using a
    * working precision of `p` significant digits. `p` is at least 7, and `x` is finite, positive and
-   * not 1. For use by `correctlyRound`.
+   * not 1. For use by `correctlyRound`, `arsinh` and `artanh`.
    *
    *  ln(x) (x != 1) is non-terminating.
    *
@@ -3762,25 +3713,24 @@
    * Let W = p + j be the digits used below, where j = -d, let u = 10^(1-W), and let n be the number of
    * terms after the first. abs(z) < 0.053, as j >= 2 if v is set to 0, and otherwise if the error of
    * `Math.log` is less than 0.1.
-   * The absolute error of ln(c) is the total of the following, which is less than 0.45W + 0.38n + 14.5
+   * The absolute error of ln(c) is the total of the following, which is less than 0.45W + 0.34n + 14.6
    * times u:
    * - Less than u from truncating c to W digits.
    * - Less than (0.45W + 12)u from the relative error of e^v (see `naturalExponential`), if v is not 0.
    * - Less than 0.4u from the three truncations in calculating z, as 2 * abs(z) < 0.106.
-   * - Less than 0.38u from each of the n terms: less than 0.17u from truncating z^2, the product and the
-   *   quotient to sd digits, as in `naturalExponential`, and 0.01u from the addition, all doubled.
-   * - Less than 0.07u from the terms left out, and less than u from adding v.
-   * A term is added only if sd > 0, so n < 0.4p + 2, as each term is less than 0.0029 times the last.
-   * (If j is large, abs(z) is less than 0.53 * 10^(1-j) if v is 0, so n is smaller.) If v is not 0,
-   * j < 0.006p + 2, as W >= 170j - 290, so in either case the error is less than (0.61p + 17)u.
+   * - Less than (0.34n + 0.2)u from the series, which is calculated to q = W + z.e digits, so its error
+   *   before it is doubled is less than (0.17n + 0.1) * 10^(z.e+1-q) (see `arcSeries`).
+   * - Less than u from adding v.
+   * n < (q + 3) / 2.55 (see `arcSeries`), as abs(z) < 0.053 < 10^-1.275. If v is 0, z.e <= -j, as
+   * abs(z) < 0.53 * 10^(1-j), so q <= p. If v is not 0, q <= W - 2, and j < 0.006p + 2 as
+   * W >= 170j - 290. So in either case n < 0.4p + 1.2, and the error is less than (0.6p + 16)u.
    * If m is 0, abs(ln(c)) > 0.69 * 10^-j, so the relative error is less than (0.9p + 25) * 10^(1-p).
    * If m is not 0, j is 0 and abs(ln(x)) > 1.15 * abs(m), so the relative error is less than
-   * (0.54p + 15)u, plus less than 1.1u from truncating ln(10) and the result.
+   * (0.53p + 14)u, plus less than 1.1u from truncating ln(10) and the result.
    *
    */
   function naturalLogarithm(x, p) {
-    var d, e, r, sd, t, v, z,
-      n = 1,
+    var d, e, r, v,
       m = x.e;
 
     // x = c * 10^m, where 0.316 < c < 3.163. x is now c.
@@ -3803,16 +3753,11 @@
     e = v.d[0] ? naturalExponential(v, p) : ONE;
     r = minus(x, e, p, 1);
 
-    // r is 0 if x is a power of 10. t is the z of the series, and z is its square.
+    // r is 0 if x is a power of 10. Otherwise, r is z and then atanh(z), which is only needed to about p
+    // decimal places, so to p + z.e significant digits.
     if (r.d[0]) {
-      r = t = divide(r, plus(x, e, p, 1), p, 1);
-      z = times(t, t, p, 1);
-
-      // sd is the number of digits of the next term, before the division by n, that can affect r.
-      while ((sd = p + t.e + z.e + 2) > 0) {
-        t = times(t, roundTo(toDec(z), sd, 1), sd, 1);
-        r = plus(r, divide(t, toDec(n += 2), sd, 1), p, 1);
-      }
+      r = divide(r, plus(x, e, p, 1), p, 1);
+      r = arcSeries(r, p + r.e, 1);
     }
 
     // Reverse the argument reduction.
