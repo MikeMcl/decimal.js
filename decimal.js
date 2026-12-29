@@ -4448,7 +4448,10 @@
     for (; xd[--len] === 0;) xd.pop();
 
     // Remove leading zeros and adjust exponent accordingly.
-    for (; xd[0] === 0; xd.shift()) --e;
+    // Use `slice` if there is more than one, as repeated calls of `shift` are slow for a long array.
+    for (i = 0; xd[i] === 0; ++i) --e;
+    if (i == 1) xd.shift();
+    else if (i) xd = xd.slice(i);
 
     // Zero?
     if (!xd[0]) return setToZero(y, rm);

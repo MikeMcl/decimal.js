@@ -33,6 +33,7 @@
 
 **Faster**
 * `times`, and so most other methods, e.g. with a `precision` of `20`, `times` is about 1.3 times as fast, `exp`, `ln`, `log`, `acosh`, `asinh`, `atanh`, and `pow` with a non-integer power, two to three times, and `acos`, `asin`, `atan` and `atan2` over six times. The gain is much greater at higher precisions, e.g. with a `precision` of `100`, over five times and over 20 times.
+* #309 `minus` when many of the leading digits cancel, especially for values with more than about 100000 digits.
 
 **Documentation**
 * #193 How to use degrees with the trigonometric methods, and security considerations.
