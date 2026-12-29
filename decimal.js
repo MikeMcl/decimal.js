@@ -6,7 +6,7 @@
    *  decimal.js v10.6.0
    *  An arbitrary-precision Decimal type for JavaScript.
    *  https://github.com/MikeMcl/decimal.js
-   *  Copyright (c) 2025 Michael Mclaughlin <M8ch88l@gmail.com>
+   *  Copyright (c) Michael Mclaughlin <M8ch88l@gmail.com>
    *  MIT Licence
    */
 
@@ -1731,8 +1731,10 @@
    * Returns a new Decimal whose value is the nearest multiple of `y` in the direction of rounding
    * mode `rm`, or `Decimal.rounding` if `rm` is omitted, to the value of this Decimal.
    *
+   * The sign of `y` is ignored, as the multiples of `y` and `-y` are the same.
+   *
    * The return value will always have the same sign as this Decimal, unless either this Decimal
-   * or `y` is NaN, in which case the return value will be also be NaN.
+   * or `y` is NaN, in which case the return value will also be NaN.
    *
    * The return value is not affected by the value of `precision`.
    *

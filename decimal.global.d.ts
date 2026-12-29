@@ -22,7 +22,7 @@
 //   //import Decimal from "decimal.js"
 //
 //   let r: Decimal.Rounding = Decimal.ROUND_UP;
-//   let c: Decimal.Configuration = {precision: 4, rounding: r};
+//   let c: Decimal.Config = {precision: 4, rounding: r};
 //   Decimal.set(c);
 //   let v: Decimal.Value = '12345.6789';
 //   let d: Decimal = new Decimal(v);

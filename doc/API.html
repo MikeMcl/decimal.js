@@ -2796,8 +2796,12 @@ x.toHex(1)                               // '0x1p+8'</pre>
       <code>rm</code> is omitted, to the value of this Decimal.
     </p>
     <p>
+      The sign of <code>x</code> is ignored, as the multiples of <code>x</code> and
+      <code>-x</code> are the same.
+    </p>
+    <p>
       The return value will always have the same sign as this Decimal, unless either this Decimal
-      or <code>x</code> is <code>NaN</code>, in which case the return value will be also be
+      or <code>x</code> is <code>NaN</code>, in which case the return value will also be
       <code>NaN</code>.
     </p>
     <p>
@@ -2810,7 +2814,9 @@ x.toNearest(0.25)                        // '1.5'
 
 y = new Decimal(9.499)
 y.toNearest(0.5, Decimal.ROUND_UP)       // '9.5'
-y.toNearest(0.5, Decimal.ROUND_DOWN)     // '9'</pre>
+y.toNearest(0.5, Decimal.ROUND_DOWN)     // '9'
+y.toNearest(0.5, Decimal.ROUND_CEIL)     // '9.5'
+y.toNearest(-0.5, Decimal.ROUND_CEIL)    // '9.5'</pre>
 
 
 
