@@ -8,6 +8,7 @@
 * #280 #294 The sign of the result of `mod` now follows the `modulo` mode when it is zero or the divisor is infinite, e.g. `-6 mod 3` is now `-0`.
 * `sqrt(-0)` is now `0`, not `-0`.
 * #287 `toNearest` now ignores the sign of its first argument. Previously, a negative value reversed the direction of the `CEIL`, `FLOOR`, `HALF_CEIL` and `HALF_FLOOR` rounding modes.
+* #310 `log` with a base less than 1 now returns `Infinity` for zero and `-Infinity` for `Infinity`. Previously, the signs were the wrong way round.
 * #300 `toExponential`, `toFixed` and `toPrecision` no longer return `'Infinity'` when rounding takes the value beyond `maxE`.
 * #285 Non-decimal string values with a `p` exponent are now correctly rounded to `precision`.
 * The constructor now accepts an object, except an array, whose string value is a valid number, e.g. a *bignumber.js* number or a Decimal from another copy of this library. It no longer accepts any object that has the `toStringTag` of a Decimal.

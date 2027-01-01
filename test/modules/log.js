@@ -70,6 +70,28 @@ T('log', function () {
   t('-Infinity', 'Infinity', 'NaN', 40, 4);
   t('NaN', '10', 'NaN', 40, 4);
 
+  // #310 The logarithm is decreasing if the base is less than 1, so the sign of an infinite result is
+  // reversed.
+  t('0', '0.5', 'Infinity', 40, 4);
+  t('-0', '0.5', 'Infinity', 40, 4);
+  t('Infinity', '0.5', '-Infinity', 40, 4);
+  t('0', '0.99999999999999999999999999999999999999999999999999', 'Infinity', 20, 4);
+  t('Infinity', '0.99999999999999999999999999999999999999999999999999', '-Infinity', 20, 4);
+  t('0', '1e-9000000000000000', 'Infinity', 20, 4);
+  t('Infinity', '1e-9000000000000000', '-Infinity', 20, 4);
+  t('1', '0.5', '0', 40, 4);
+  t('-1', '0.5', 'NaN', 40, 4);
+  t('-Infinity', '0.5', 'NaN', 40, 4);
+  t('NaN', '0.5', 'NaN', 40, 4);
+
+  // It is not reversed if the base is greater than 1, or is omitted.
+  t('0', '1.00000000000000000000000000000000000000000000000001', '-Infinity', 20, 4);
+  t('-0', '1.00000000000000000000000000000000000000000000000001', '-Infinity', 20, 4);
+  t('Infinity', '1.00000000000000000000000000000000000000000000000001', 'Infinity', 20, 4);
+  t('0', undefined, '-Infinity', 40, 4);
+  t('-0', undefined, '-Infinity', 40, 4);
+  t('Infinity', undefined, 'Infinity', 40, 4);
+
   t('1', '0', 'NaN', 40, 4);           // Math.log(1)  / Math.log(0)  == -0
   t('10', '0', 'NaN', 40, 4);          // Math.log(10) / Math.log(0)  == -0
   t('10', '-0', 'NaN', 40, 4);           // Math.log(10) / Math.log(-0) == -0

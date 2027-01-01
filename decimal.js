@@ -860,18 +860,18 @@
    * log[1](a)        = NaN
    * log[NaN](a)      = NaN
    * log[Infinity](a) = NaN
-   * log[b](0)        = -Infinity
-   * log[b](-0)       = -Infinity
+   * log[b](0)        = -Infinity, or Infinity if b < 1
+   * log[b](-0)       = -Infinity, or Infinity if b < 1
    * log[b](-a)       = NaN
    * log[b](1)        = 0
-   * log[b](Infinity) = Infinity
+   * log[b](Infinity) = Infinity, or -Infinity if b < 1
    * log[b](NaN)      = NaN
    *
    * [base] {number|string|bigint|Decimal} The base of the logarithm.
    *
    */
   P.logarithm = P.log = function (base) {
-    var isBase10, d,
+    var isBase10, d, s,
       arg = this,
       Ctor = arg.constructor;
 
@@ -893,7 +893,11 @@
 
     // Is arg negative, non-finite, 0 or 1?
     if (arg.s < 0 || !d || !d[0] || arg.eq(1)) {
-      return new Ctor(d && !d[0] ? -1 / 0 : arg.s != 1 ? NaN : d ? 0 : 1 / 0);
+
+      // If arg is Infinity the sign of the result is the sign of ln(base).
+      s = base.e < 0 ? -1 : 1;
+
+      return new Ctor(d && !d[0] ? -s / 0 : arg.s != 1 ? NaN : d ? 0 : s / 0);
     }
 
     // Error bound, for use by `correctlyRound`, in units of the 5th digit after the first sd digits
